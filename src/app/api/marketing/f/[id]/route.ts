@@ -44,7 +44,7 @@ export async function POST(request: Request, context: Context) {
 		return formPage(form, { ...input, siteKey, error: "Confirme que você não é um robô." });
 	}
 	const result = await submitForm(db, form, input, {
-		sendConfirmation: (email, _name, token) => sendConfirmationMail(env, db, email, form.name, token),
+		sendConfirmation: (email, _name, token) => sendConfirmationMail(env, db, email, form.name, token, [["form", form.id], ["list", form.listId]]),
 		checkDomain: checkMailDomain,
 	});
 	if (!result.ok) return formPage(form, { ...input, siteKey, error: result.error, status: 422 });

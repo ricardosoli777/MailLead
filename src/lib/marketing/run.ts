@@ -2,7 +2,9 @@
 import { getAwsConfig } from "@/lib/aws/config";
 import { sendSesEmail } from "@/lib/aws/ses";
 import { sendSystemEmail } from "@/lib/email/system-mail";
-import { confirmationMessage, readConfirmationInput } from "./confirmation-utils";
+import { resolveConfirmationText } from "./confirmation";
+import type { ConfirmationRef } from "./confirmation-types";
+import { confirmationMessage } from "./confirmation-utils";
 import { checkBreaker, dropSetting, readSetting, runEngine, writeSetting } from "./engine";
 import { runFlows, type WhatsAppSender } from "./flows";
 import type { SenderSettings } from "./sending-types";
@@ -73,13 +75,13 @@ async function preflight(env: CloudflareEnv, db: D1Database): Promise<string | n
 }
 
 /** The double opt-in message (R6). It leaves under the same protections as campaigns. */
-export async function sendConfirmationMail(env: CloudflareEnv, db: D1Database, to: string, formName: string, token: string): Promise<void> {
+export async function sendConfirmationMail(env: CloudflareEnv, db: D1Database, to: string, formName: string, token: string, refs: ConfirmationRef[] = []): Promise<void> {
 	const settings = await readSetting<SenderSettings>(db, "sender");
 	const config = await getAwsConfig(env);
 	if (!settings || !config) throw new Error("O remetente de marketing não está configurado.");
 	const blocked = (await checkBreaker(db)) ?? (await preflight(env, db));
 	if (blocked) throw new Error(blocked);
-	const message = confirmationMessage(settings.fromName, formName, `${settings.origin}/api/marketing/k/${token}`, readConfirmationInput(await readSetting(db, "confirmation")));
+	const message = confirmationMessage(settings.fromName, formName, `${settings.origin}/api/marketing/k/${token}`, await resolveConfirmationText(db, refs));
 	await sendSesEmail(config, { ...message, from: formatFrom(settings.fromName, settings.fromEmail), to: [to], replyTo: settings.replyTo || undefined, configurationSet: CONFIGURATION_SET });
 }
 

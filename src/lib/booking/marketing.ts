@@ -68,7 +68,7 @@ export async function recordBookingContact(db: D1Database, input: BookingContact
 		const known = await db.prepare("SELECT id FROM marketing_contacts WHERE email = ?").bind(email).first<{ id: string }>();
 		if (!known || !(await canReceive(db, known.id, listId))) {
 			if (!isValidEmail(email) || isRoleAddress(email)) return { confirm: false };
-			const result = await requestConfirmation(db, { formId: `booking:${input.eventId}`, email, name, context: { name: source, listId, tags, consentText: input.noticeText } }, (to, _name, token) => input.sendConfirmation(to, token), now);
+			const result = await requestConfirmation(db, { formId: `booking:${input.eventId}`, email, name, context: { name: source, listId, tags, consentText: input.noticeText } }, (to, _name, token) => input.sendConfirmation(to, token, listId), now);
 			return { confirm: result.ok };
 		}
 	}

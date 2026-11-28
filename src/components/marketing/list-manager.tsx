@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { MailingList } from "@/lib/marketing/contacts-types";
+import { draftConfirmationFor } from "./draft-confirmation";
 import { marketingRequest } from "./marketing-request";
 
 export function ListManager({ onFormCreated }: { onFormCreated: (formId: string) => void }) {
@@ -34,7 +35,9 @@ export function ListManager({ onFormCreated }: { onFormCreated: (formId: string)
 
 	// A new list comes with its capture form, so the next step is to adjust it.
 	const create = () => run(async () => {
-		const { formId } = await marketingRequest<{ formId: string }>("/api/marketing/lists", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+		const { formId, list } = await marketingRequest<{ formId: string; list: MailingList }>("/api/marketing/lists", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+		// Written in the background; a failure only means the standard message stays.
+		void draftConfirmationFor("list", list.id, list.name).catch(() => undefined);
 		onFormCreated(formId);
 	});
 

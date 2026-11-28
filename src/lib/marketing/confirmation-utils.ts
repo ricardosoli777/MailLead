@@ -3,7 +3,7 @@
  * stranger to ignore it are always added, so no wording can turn it into mail that cannot be refused.
  * Pure, so the editor previews exactly what is sent.
  */
-import type { ConfirmationText } from "./confirmation-types";
+import type { ConfirmationKind, ConfirmationText } from "./confirmation-types";
 import { esc } from "./unsubscribe-page";
 
 export const CONFIRMATION_LIMITS = { subject: 150, message: 2000, button: 40 } as const;
@@ -11,9 +11,14 @@ export const CONFIRMATION_IGNORE = "Se não foi você, ignore esta mensagem: nad
 
 export const DEFAULT_CONFIRMATION_TEXT: ConfirmationText = {
 	subject: "Confirme sua inscrição em {remetente}",
-	message: "Alguém pediu para inscrever este endereço em {remetente} ({origem}).",
+	message: "Olá! Recebemos um pedido para inscrever este e-mail em {remetente}.\n\nPara confirmar sua inscrição, clique no botão abaixo.",
 	button: "Confirmar inscrição",
 };
+
+export const isConfirmationKind = (value: unknown): value is ConfirmationKind => value === "booking" || value === "form" || value === "list";
+
+/** Text written by an AI never asks for secrets and never carries an address of its own. */
+export const unsafeConfirmation = (text: ConfirmationText) => /https?:|www\.|senha|password|dados de acesso|cart[aã]o|cpf/i.test(`${text.subject} ${text.message} ${text.button}`);
 
 /** Empty fields fall back to the standard words. */
 export function readConfirmationInput(input: unknown): ConfirmationText {

@@ -67,7 +67,7 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 				name,
 				email,
 				noticeText: notice,
-				sendConfirmation: (to, token) => sendConfirmationMail(getEnv(), db, to, `agendamento ${found.event.name}`, token),
+				sendConfirmation: (to, token, listId) => sendConfirmationMail(getEnv(), db, to, `agendamento ${found.event.name}`, token, [["booking", found.event.id], ["list", listId]]),
 			})).confirm;
 		}
 	} catch (error) {

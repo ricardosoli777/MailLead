@@ -12,6 +12,7 @@ import { RouteLoadingBarPortal } from "@/components/route-loading-bar-portal";
 import { authFetch } from "@/lib/auth/client";
 import { getUserTimeZone } from "@/lib/time/utils";
 import { BookingEditor } from "./booking-editor";
+import { draftConfirmationFor } from "@/components/marketing/draft-confirmation";
 import { EmbedDialog } from "./embed-dialog";
 import { BookingListSkeleton } from "./booking-list-skeleton";
 import { BookingTypeCard } from "./booking-type-card";
@@ -87,6 +88,12 @@ export default function BookingsPage() {
 			setEvents((current) => editingId ? current.map((item) => item.id === editingId ? data.event! : item) : [...current, data.event!]);
 			closeEditor();
 			toast.success(editingId ? t("booking.saved") : t("booking.created"));
+			// The confirmation e-mail is written in the background and waits for approval.
+			if (marketingLists && form.marketingDoubleOptIn) {
+				void draftConfirmationFor("booking", data.event.id, data.event.name, data.event.description)
+					.then((result) => { if (result.drafted) toast.success(t("booking.confirmDrafted")); })
+					.catch(() => toast.error(t("booking.confirmDraftFailed")));
+			}
 		} catch { toast.error(t("booking.saveFailed")); }
 		finally { setSaving(false); }
 	}

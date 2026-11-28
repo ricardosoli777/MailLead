@@ -10,5 +10,5 @@ export type BookingContact = {
 	email: string;
 	noticeText: string;
 	/** Mails the link; used only when the type asks for confirmation. */
-	sendConfirmation: (email: string, token: string) => Promise<void>;
+	sendConfirmation: (email: string, token: string, listId: string) => Promise<void>;
 };

@@ -3105,5 +3105,7 @@
 	"booking.embed.copied": "Copied",
 	"booking.editor.marketingConfirm": "Ask to confirm by e-mail",
 	"booking.editor.marketingConfirmHint": "The person only joins the list after clicking the link sent to them. The meeting is booked either way.",
-	"public.confirmNews": "We also sent an e-mail to confirm whether you want our news."
+	"public.confirmNews": "We also sent an e-mail to confirm whether you want our news.",
+	"booking.confirmDrafted": "The AI wrote the confirmation e-mail. Approve it in Marketing > Confirmação.",
+	"booking.confirmDraftFailed": "The confirmation e-mail was not written. The standard one is used."
 }

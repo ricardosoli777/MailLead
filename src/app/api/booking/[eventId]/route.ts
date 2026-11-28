@@ -14,6 +14,7 @@ import { ConfirmationTemplatesUnavailableError, saveConfirmationTemplate, withCo
 import { parseConfirmationTemplateInput } from "@/lib/booking/confirmation-utils";
 import { parseBookingMarketingInput, saveBookingMarketing, withBookingMarketing } from "@/lib/booking/marketing";
 import { listMailingLists } from "@/lib/marketing/contacts";
+import { removeEntry } from "@/lib/marketing/confirmation";
 
 export async function PATCH(request: Request, { params }: BookingEventRouteContext) {
 	const env = getEnv();
@@ -62,5 +63,6 @@ export async function DELETE(request: Request, { params }: BookingEventRouteCont
 	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
 	const { eventId } = await params;
 	const [event] = await getDb(env).delete(bookingEvents).where(and(eq(bookingEvents.id, eventId), eq(bookingEvents.userId, user.id))).returning();
+	if (event && user.isPrimaryAdmin && env.MARKETING_DB) await removeEntry(env.MARKETING_DB, "booking", event.id);
 	return event ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Booking event not found" }, { status: 404 });
 }

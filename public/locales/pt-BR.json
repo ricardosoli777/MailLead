@@ -3084,5 +3084,7 @@
 	"booking.embed.copied": "Copiado",
 	"booking.editor.marketingConfirm": "Pedir confirmação por e-mail",
 	"booking.editor.marketingConfirmHint": "A pessoa só entra na lista depois de clicar no link que recebe. A reunião fica marcada de qualquer forma.",
-	"public.confirmNews": "Enviamos também um e-mail para você confirmar se quer receber nossas novidades."
+	"public.confirmNews": "Enviamos também um e-mail para você confirmar se quer receber nossas novidades.",
+	"booking.confirmDrafted": "A IA escreveu o e-mail de confirmação. Aprove em Marketing > Confirmação.",
+	"booking.confirmDraftFailed": "O e-mail de confirmação não foi escrito. Vale o texto padrão."
 }
