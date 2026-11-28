@@ -69,12 +69,14 @@ export default function PublicBookingEventPage() {
 			const zone = selection.timeZone ?? getUserTimeZone();
 			const viewerToday = localDateForSlot({ startsAt: new Date().toISOString(), endsAt: "", localDate: "", time: "" }, zone);
 			const slot = slots.find((item) => item.startsAt === selection.slotStartsAt) ?? null;
-			const date = slot ? localDateForSlot(slot, zone) : selection.date ?? viewerToday;
+			// With no date in the address, open on the first day that has a time.
+			const date = slot ? localDateForSlot(slot, zone) : selection.date ?? (slots[0] ? localDateForSlot(slots[0], zone) : viewerToday);
 			setTimeZone(zone);
 			setSelectedDate(date);
 			setSelectedSlot(slot);
 			setMonth(date.slice(0, 7));
-			if (!loading || !selection.slotStartsAt) {
+			// Nothing is written while loading, or today would be kept before the times arrive.
+			if (!loading) {
 				if (selection.date !== date || (new URLSearchParams(window.location.search).has("slot") && !slot) || !selection.timeZone) writeBookingPageSelection(date, slot?.startsAt ?? null, zone, true);
 			}
 		}
