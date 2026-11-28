@@ -8,12 +8,15 @@ import { Button } from "@/components/ui/button";
 import type { AiAnswer, AiDocument, AiFile, AiFunnel, AiMessage, AiStep } from "@/lib/marketing/ai-types";
 import { AI_PROVIDERS, documentsProblem } from "@/lib/marketing/ai-utils";
 import { waitText } from "@/lib/marketing/flows-utils";
+import { AiSeries } from "./ai-series";
 import { readAiSettings, type AiSettings } from "./ai-store";
 import { marketingRequest } from "./marketing-request";
 import { ACCEPTED_FILES, readDocument } from "./read-document";
 import { useDictation } from "./use-dictation";
 
 const EXAMPLES = "Ex.: Funil de boas-vindas para quem baixou meu e-book de receitas. Quero 3 e-mails e, no último, convidar para o curso (https://meusite.com/curso).";
+
+const SERIES_EXAMPLE = "Ex.: 3 e-mails para reaquecer quem baixou meu e-book e ainda não conhece o curso (https://meusite.com/curso), um a cada 3 dias.";
 
 function Steps({ steps }: { steps: AiStep[] }) {
 	return (
@@ -50,7 +53,10 @@ function Steps({ steps }: { steps: AiStep[] }) {
 	);
 }
 
-export function AiFlowChat({ listId, onCreated }: { listId: string; onCreated: (id: string) => Promise<void> }) {
+/** With `onScheduled` the proposal is a series of campaigns; otherwise it becomes a draft funnel. */
+export function AiFlowChat({ listId = "", onCreated, onScheduled }: { listId?: string; onCreated?: (id: string) => Promise<void>; onScheduled?: () => void }) {
+	const series = !!onScheduled;
+	const [notice, setNotice] = useState("");
 	const [settings, setSettings] = useState<AiSettings | null>(null);
 	const [messages, setMessages] = useState<AiMessage[]>([]);
 	const [funnel, setFunnel] = useState<AiFunnel | null>(null);
@@ -106,9 +112,10 @@ export function AiFlowChat({ listId, onCreated }: { listId: string; onCreated: (
 		setMessages(next);
 		setDraft("");
 		setError("");
+		setNotice("");
 		setBusy("asking");
 		try {
-			const answer = await marketingRequest<AiAnswer>("/api/marketing/ai/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider, key: config.key, model: config.model, messages: next, funnel, files, documents }) });
+			const answer = await marketingRequest<AiAnswer>("/api/marketing/ai/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider, key: config.key, model: config.model, messages: next, funnel, files, documents, series }) });
 			setMessages([...next, { role: "assistant", content: answer.reply }]);
 			if (answer.funnel) setFunnel(answer.funnel);
 		} catch (askError) {
@@ -121,16 +128,20 @@ export function AiFlowChat({ listId, onCreated }: { listId: string; onCreated: (
 		}
 	}
 
+	function reset() {
+		setFunnel(null);
+		setMessages([]);
+		setFiles([]);
+		setDocuments([]);
+	}
+
 	async function create() {
 		setBusy("creating");
 		setError("");
 		try {
 			const { id } = await marketingRequest<{ id: string }>("/api/marketing/ai/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ funnel, listId }) });
-			setMessages([]);
-			setFunnel(null);
-			setFiles([]);
-			setDocuments([]);
-			await onCreated(id);
+			reset();
+			await onCreated?.(id);
 		} catch (createError) {
 			setError((createError as Error).message);
 		} finally {
@@ -141,7 +152,8 @@ export function AiFlowChat({ listId, onCreated }: { listId: string; onCreated: (
 	return (
 		<section className="space-y-3 rounded-3xl bg-white p-6">
 			<h2 className="text-base font-semibold">Criar com IA</h2>
-			<p className="text-sm text-neutral-500">Conte o que você oferece, para quem e o objetivo. A IA monta o fluxo e escreve os e-mails. Você revisa antes de criar.</p>
+			<p className="text-sm text-neutral-500">{series ? "Conte o assunto, para quem e o objetivo, ou anexe o conteúdo. A IA escreve a série de e-mails e você escolhe a data de cada um." : "Conte o que você oferece, para quem e o objetivo. A IA monta o fluxo e escreve os e-mails. Você revisa antes de criar."}</p>
+			{notice && <p role="status" className="text-sm text-green-700">{notice}</p>}
 			{settings && !ready && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Abra <Link href="/marketing/ia" className="font-semibold underline">IA</Link> no menu, cole a sua chave e escolha o modelo.</p>}
 			{ready && <p className="text-xs text-neutral-500">Usando {AI_PROVIDERS.find((item) => item.id === provider)?.label} · {config.model}</p>}
 			{messages.length > 0 && (
@@ -157,15 +169,16 @@ export function AiFlowChat({ listId, onCreated }: { listId: string; onCreated: (
 				<div className="space-y-3 rounded-2xl bg-neutral-50 p-4">
 					<h3 className="text-sm font-semibold">Proposta: {funnel.name}</h3>
 					<Steps steps={funnel.steps} />
-					<p className="text-xs text-neutral-500">Confira textos, links e promessas. O funil é criado como rascunho: nada é enviado até você ativar.</p>
+					<p className="text-xs text-neutral-500">{series ? "Confira textos, links e promessas. Nada é enviado até você revisar e agendar." : "Confira textos, links e promessas. O funil é criado como rascunho: nada é enviado até você ativar."}</p>
+					{/* A new proposal starts its dates and templates over. */}
+					{series && <AiSeries key={JSON.stringify(funnel)} funnel={funnel} onScheduled={(count) => {
+						reset();
+						setNotice(`${count} campanha(s) agendada(s).`);
+						onScheduled?.();
+					}} />}
 					<div className="flex flex-wrap gap-2">
-						<Button type="button" disabled={!!busy} onClick={() => void create()}>{busy === "creating" ? "Criando…" : "Criar este funil"}</Button>
-						<Button type="button" variant="ghost" disabled={!!busy} onClick={() => {
-							setFunnel(null);
-							setMessages([]);
-							setFiles([]);
-							setDocuments([]);
-						}}>Começar de novo</Button>
+						{!series && <Button type="button" disabled={!!busy} onClick={() => void create()}>{busy === "creating" ? "Criando…" : "Criar este funil"}</Button>}
+						<Button type="button" variant="ghost" disabled={!!busy} onClick={reset}>Começar de novo</Button>
 					</div>
 				</div>
 			)}
@@ -173,7 +186,7 @@ export function AiFlowChat({ listId, onCreated }: { listId: string; onCreated: (
 				event.preventDefault();
 				void ask();
 			}}>
-				<textarea className="min-h-24 w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm" maxLength={4000} value={draft} aria-label="Mensagem para a IA" placeholder={funnel ? "Peça ajustes. Ex.: deixe o segundo e-mail mais curto." : EXAMPLES} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => {
+				<textarea className="min-h-24 w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm" maxLength={4000} value={draft} aria-label="Mensagem para a IA" placeholder={funnel ? "Peça ajustes. Ex.: deixe o segundo e-mail mais curto." : series ? SERIES_EXAMPLE : EXAMPLES} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => {
 					if (event.key === "Enter" && !event.shiftKey && !busy) {
 						event.preventDefault();
 						void ask();

@@ -136,6 +136,17 @@ export function readAnswer(answer: string): AiAnswer {
 
 export type AiEmail = Extract<AiStep, { type: "email" }>;
 
+export const MAX_SERIES = 12;
+
+/** The e-mails of a proposal as one-off sends, each with the day it falls on. Conditions and tags do not apply. */
+export function seriesFromFunnel(funnel: AiFunnel): { day: number; email: AiEmail }[] {
+	let days = 0;
+	return funnel.steps.flatMap((step) => {
+		if (step.type === "wait") days += step.unit === "days" ? step.amount : step.unit === "hours" ? step.amount / 24 : 0;
+		return step.type === "email" ? [{ day: Math.round(days), email: step }] : [];
+	}).slice(0, MAX_SERIES);
+}
+
 /** The drawing for a proposal. `save` stores each e-mail and returns its template id. */
 export function funnelGraph(funnel: AiFunnel, save: (email: AiEmail) => string): FlowGraph {
 	const tree = (steps: AiStep[]): TreeStep[] => steps.map((step): TreeStep => {

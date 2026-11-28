@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { CampaignReport, CampaignReview, CampaignStatus } from "@/lib/marketing/campaigns-types";
+import { AiFlowChat } from "./ai-flow-chat";
 import { marketingRequest } from "./marketing-request";
 
 const STATUS: Record<CampaignStatus, { label: string; className: string }> = {
@@ -98,6 +99,8 @@ export function CampaignManager() {
 	return (
 		<div className="max-w-3xl space-y-6">
 			{message && <p role="status" className={`fixed inset-x-4 bottom-4 z-50 mx-auto max-w-xl rounded-lg px-4 py-3 text-sm shadow-lg ${message.error ? "bg-red-50 text-red-800" : "bg-green-50 text-green-800"}`}>{message.text}</p>}
+
+			<AiFlowChat onScheduled={load} />
 
 			<section className="space-y-3 rounded-3xl bg-white p-6">
 				<h2 className="text-base font-semibold">Nova campanha</h2>

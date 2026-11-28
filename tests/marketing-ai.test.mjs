@@ -143,3 +143,10 @@ test("every ready-made e-mail is valid, unique and flagged until it is filled in
 	assert.equal(starters.unfilled("Botão (https://exemplo.com)"), "https://exemplo.com");
 	assert.equal(starters.unfilled("Veja [Aqui Está](https://site.com) e {{nome|você}} [1]"), null);
 });
+
+test("a series keeps only the e-mails, each on the day the waits add up to", () => {
+	const funnel = utils.readFunnel({ name: "S", steps: [mail("um"), { type: "wait", amount: 3, unit: "days" }, { type: "tag", tag: "x" }, mail("dois"), { type: "wait", amount: 4, unit: "days" }, mail("tres")] });
+	assert.deepEqual(utils.seriesFromFunnel(funnel).map((item) => [item.day, item.email.name]), [[0, "um"], [3, "dois"], [7, "tres"]]);
+	const long = utils.readFunnel({ name: "S", steps: Array.from({ length: 15 }, (_, index) => mail(String(index))) });
+	assert.equal(utils.seriesFromFunnel(long).length, utils.MAX_SERIES);
+});

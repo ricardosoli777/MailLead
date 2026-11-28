@@ -46,7 +46,15 @@ export async function listAiModels(provider: AiProvider, key: string, request: t
 	return [...new Set(writes)].sort().reverse();
 }
 
-function system(context: { tags: string[]; funnel: AiFunnel | null; files?: AiFile[] }): string {
+const SERIES = `
+
+Agora NÃO é um funil: é uma série de campanhas enviadas, uma a uma, para uma lista que já existe (remarketing ou aquecimento). Vale o seguinte no lugar das regras de passos:
+- Use somente passos "email" e "wait" com unit "days". Sem "condition" e sem "tag".
+- De 1 a 12 e-mails. Comece pelo primeiro "email"; o "wait" diz quantos dias separam um do outro.
+- Se o usuário não disser quantos, faça 3, com 3 dias entre eles.
+- Cada e-mail precisa fazer sentido sozinho, porque a pessoa pode não ter lido os anteriores.`;
+
+function system(context: { tags: string[]; funnel: AiFunnel | null; files?: AiFile[]; series?: boolean }): string {
 	return `Você ajuda a criar funis de e-mail no MailLead, em português do Brasil. Os e-mails vão somente para pessoas que se cadastraram e aceitaram receber.
 
 Responda APENAS com um objeto JSON, sem texto fora dele:
@@ -71,7 +79,7 @@ Regras:
 - Imagens anexadas: coloque cada uma, como bloco "image", no e-mail em que fizer sentido. Você vê só o nome do arquivo.
 Imagens: ${context.files?.length ? JSON.stringify(context.files) : "nenhuma"}.
 Etiquetas já usadas: ${context.tags.join(", ") || "nenhuma"}.
-Proposta atual: ${context.funnel ? JSON.stringify(context.funnel) : "nenhuma"}`;
+Proposta atual: ${context.funnel ? JSON.stringify(context.funnel) : "nenhuma"}${context.series ? SERIES : ""}`;
 }
 
 /** The material goes with the first thing the user said, so it stays put as the talk grows. */
@@ -120,7 +128,7 @@ async function write(account: Account, instructions: string, messages: ModelMess
 	return result.text;
 }
 
-export async function askAi(input: Account & { messages: AiMessage[]; tags: string[]; funnel: AiFunnel | null; files?: AiFile[]; documents?: AiDocument[] }, request?: typeof fetch): Promise<AiAnswer> {
+export async function askAi(input: Account & { messages: AiMessage[]; tags: string[]; funnel: AiFunnel | null; files?: AiFile[]; documents?: AiDocument[]; series?: boolean }, request?: typeof fetch): Promise<AiAnswer> {
 	const answer = readAnswer(await write(input, system(input), withDocuments(input.messages, input.documents ?? []), request));
 	return answer.funnel ? { ...answer, funnel: keepAttachedImages(answer.funnel, input.files ?? [], input.funnel) } : answer;
 }
