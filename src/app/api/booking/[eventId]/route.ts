@@ -12,6 +12,8 @@ import type { BookingEventRouteContext } from "./types";
 import { validBookingHostIds } from "@/lib/booking/hosts";
 import { ConfirmationTemplatesUnavailableError, saveConfirmationTemplate, withConfirmationTemplates } from "@/lib/booking/confirmation-templates";
 import { parseConfirmationTemplateInput } from "@/lib/booking/confirmation-utils";
+import { parseBookingMarketingInput, saveBookingMarketing, withBookingMarketing } from "@/lib/booking/marketing";
+import { listMailingLists } from "@/lib/marketing/contacts";
 
 export async function PATCH(request: Request, { params }: BookingEventRouteContext) {
 	const env = getEnv();
@@ -36,8 +38,14 @@ export async function PATCH(request: Request, { params }: BookingEventRouteConte
 		const [event] = await db.update(bookingEvents).set({ ...input, hostIds: JSON.stringify(hostIds), weekdays: JSON.stringify(input.weekdays), timeRanges: JSON.stringify(input.timeRanges), updatedAt: new Date() }).where(and(eq(bookingEvents.id, eventId), eq(bookingEvents.userId, user.id))).returning();
 		if (!event) return NextResponse.json({ error: "Booking event not found" }, { status: 404 });
 		if (confirmation) await saveConfirmationTemplate(db, event.id, confirmation);
-		const [saved] = await withConfirmationTemplates(db, [event]);
-		return NextResponse.json({ event: saved });
+		let [saved] = await withConfirmationTemplates(db, [event]);
+		const marketing = user.isPrimaryAdmin ? env.MARKETING_DB : undefined;
+		if (marketing) {
+			const settings = parseBookingMarketingInput(body);
+			if (settings) await saveBookingMarketing(marketing, event.id, settings);
+			[saved] = await withBookingMarketing(marketing, [saved]);
+		}
+		return NextResponse.json({ event: saved, marketingLists: marketing ? await listMailingLists(marketing) : null });
 	} catch (error) {
 		if (isUniqueConstraintError(error)) return NextResponse.json({ error: "This event link is already in use." }, { status: 409 });
 		if (error instanceof ConfirmationTemplatesUnavailableError) return NextResponse.json({ error: error.message }, { status: 409 });

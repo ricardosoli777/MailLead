@@ -12,6 +12,7 @@ import type { TranslationKey } from "@/lib/i18n/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Select } from "@/components/ui/select";
 import { FOLDER_COLOR_OPTIONS } from "@/lib/folders/colors";
 import { slugifyBookingName } from "@/lib/booking/utils";
 import type { BookingEditorProps } from "./editor-types";
@@ -25,11 +26,12 @@ const TABS = [
 	{ id: "emails", icon: Mail },
 ] as const;
 const LENGTHS = [15, 30, 45, 60];
+const NEW_LIST = "__new";
 const cardClass = "space-y-2 rounded-2xl border border-neutral-200 p-4";
 const labelClass = "block text-sm font-semibold text-neutral-900";
 const segment = (active: boolean) => clsx("rounded-lg px-3 py-1.5 text-sm font-medium", active ? "bg-white text-neutral-900 shadow-sm" : "text-neutral-600 hover:text-neutral-900");
 
-export function BookingEditor({ form, open, editingId, username, hosts, canManageHosts, currentUserId, saving, onChange, onClose, onSave, onDelete, onToggleEnabled, onClosed }: BookingEditorProps) {
+export function BookingEditor({ form, open, editingId, username, hosts, canManageHosts, currentUserId, marketingLists, saving, onChange, onClose, onSave, onDelete, onToggleEnabled, onClosed }: BookingEditorProps) {
 	const { t, locale } = useLanguage();
 	const builtIn = defaultConfirmation(locale);
 	const [tab, setTab] = useState<BookingEditorSection>("details");
@@ -37,11 +39,12 @@ export function BookingEditor({ form, open, editingId, username, hosts, canManag
 	const [moreOpen, setMoreOpen] = useState(false);
 	const [hostQuery, setHostQuery] = useState("");
 	const [hostError, setHostError] = useState("");
+	const [newList, setNewList] = useState(false);
 	// Opening the editor, or switching it to another booking, starts from the first tab.
 	const [shownFor, setShownFor] = useState({ editingId, open });
 	if (shownFor.editingId !== editingId || shownFor.open !== open) {
 		setShownFor({ editingId, open });
-		if (open) { setTab("details"); setCustomLength(false); setMoreOpen(false); setHostQuery(""); setHostError(""); }
+		if (open) { setTab("details"); setCustomLength(false); setMoreOpen(false); setHostQuery(""); setHostError(""); setNewList(false); }
 	}
 	const custom = customLength || !LENGTHS.includes(form.durationMinutes);
 	const confirmationBodyRef = useRef<HTMLTextAreaElement>(null);
@@ -87,6 +90,14 @@ export function BookingEditor({ form, open, editingId, username, hosts, canManag
 								</label>
 								<div className="flex flex-wrap gap-2 pt-1" role="radiogroup" aria-label={t("booking.editor.color")}>{FOLDER_COLOR_OPTIONS.map((option) => <button key={option.value} type="button" role="radio" aria-label={t(folderColorKeys[option.value])} aria-checked={form.color === option.value} onClick={() => onChange({ ...form, color: option.value })} className={clsx("flex h-7 w-7 items-center justify-center rounded-full border-2 border-white ring-2", form.color === option.value ? "ring-neutral-800" : "ring-transparent hover:ring-neutral-300")} style={{ backgroundColor: option.value }}>{form.color === option.value && <span className="h-2 w-2 rounded-full bg-white" />}</button>)}</div>
 							</div>
+							{marketingLists && <div className={clsx(cardClass, "space-y-4")}>
+								<p className={labelClass}>{t("booking.editor.marketing")}</p>
+								<p className="text-xs text-neutral-500">{t("booking.editor.marketingHint")}</p>
+								<label className="block text-sm font-medium text-neutral-700">{t("booking.editor.marketingList")}<Select value={newList ? NEW_LIST : form.marketingListId} onChange={(event) => { const value = event.target.value; setNewList(value === NEW_LIST); onChange({ ...form, marketingListId: value === NEW_LIST ? "" : value, marketingNewList: "" }); }} containerClassName="mt-2" className="w-full"><option value="">{t("booking.editor.marketingListDefault")}</option>{marketingLists.filter((list) => list.name !== "Agendamentos").map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}<option value={NEW_LIST}>{t("booking.editor.marketingNewList")}</option></Select></label>
+								{newList && <Input aria-label={t("booking.editor.marketingNewListName")} placeholder={t("booking.editor.marketingNewListName")} value={form.marketingNewList} onChange={(event) => onChange({ ...form, marketingNewList: event.target.value })} maxLength={100} autoFocus />}
+								<label className="block text-sm font-medium text-neutral-700">{t("booking.editor.marketingTags")}<Input value={form.marketingTags} onChange={(event) => onChange({ ...form, marketingTags: event.target.value })} maxLength={400} className="mt-2" /></label>
+								<label className="block text-sm font-medium text-neutral-700">{t("booking.editor.marketingNotice")}<Textarea value={form.marketingConsent} onChange={(event) => onChange({ ...form, marketingConsent: event.target.value })} placeholder={t("booking.editor.marketingNoticeDefault")} maxLength={500} rows={3} className="mt-2 resize-y" /></label>
+							</div>}
 							<div className={cardClass}>
 								<p className={labelClass}>{t("booking.editor.duration")}</p>
 								<div role="group" aria-label={t("booking.editor.meetingLength")} className="inline-flex max-w-full flex-wrap rounded-xl bg-neutral-100 p-1">

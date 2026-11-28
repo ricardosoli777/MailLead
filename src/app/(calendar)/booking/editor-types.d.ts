@@ -8,6 +8,8 @@ export type BookingEditorProps = {
 	hosts: BookingHost[];
 	canManageHosts: boolean;
 	currentUserId: string;
+	/** Null when this account has no marketing. */
+	marketingLists: { id: string; name: string }[] | null;
 	saving: boolean;
 	onChange: (form: BookingForm) => void;
 	onClose: () => void;

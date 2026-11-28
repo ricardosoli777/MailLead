@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useBranding } from "@/components/branding-provider";
 import { RouteLoadingBar } from "@/components/route-loading-bar";
+import { TurnstileField } from "@/components/auth/turnstile";
 import { formatUserDate, getUserTimeZone } from "@/lib/time/utils";
 import type { BookingSlot, PublicBookingEvent } from "../types";
 import { bookingTimeZones, calendarDays, formatCalendarDate, localDateForSlot, moveMonth, readBookingPageSelection, submitPublicBooking, writeBookingPageSelection } from "./utils";
@@ -32,6 +33,9 @@ export default function PublicBookingEventPage() {
 	const endpoint = `/api/public/booking/${encodeURIComponent(identifier)}${username ? `?username=${encodeURIComponent(username)}` : ""}`;
 	const [event, setEvent] = useState<PublicBookingEvent | null>(null);
 	const [hostName, setHostName] = useState("");
+	const [notice, setNotice] = useState<string | null>(null);
+	const [siteKey, setSiteKey] = useState<string | null>(null);
+	const [attempt, setAttempt] = useState(0);
 	const [slots, setSlots] = useState<BookingSlot[]>([]);
 	const [timeZone, setTimeZone] = useState("UTC");
 	const [month, setMonth] = useState("");
@@ -89,26 +93,30 @@ export default function PublicBookingEventPage() {
 		let active = true;
 		void fetch(endpoint).then(async (response) => {
 			if (!response.ok) throw new Error();
-			return response.json() as Promise<{ event: PublicBookingEvent; hostName: string; slots: BookingSlot[] }>;
+			return response.json() as Promise<{ event: PublicBookingEvent; hostName: string; slots: BookingSlot[]; notice: string | null; turnstileSiteKey: string | null }>;
 		}).then((data) => {
 			if (!active) return;
 			if (userId && data.event.userId !== userId) throw new Error();
 			setEvent(data.event);
 			setHostName(data.hostName);
 			setSlots(data.slots);
+			setNotice(data.notice);
+			setSiteKey(data.turnstileSiteKey);
 		}).catch(() => { if (active) setError(t("public.unavailable")); }).finally(() => { if (active) setLoading(false); });
 		return () => { active = false; };
 	}, [endpoint, userId, t]);
 
-	async function book() {
+	async function book(turnstileToken?: string) {
 		if (!selectedSlot) return;
 		setSubmitting(true);
 		setError("");
 		try {
-			await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes);
+			await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken);
 			setDone(true);
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : t("public.bookFailed"));
+			// A token works once.
+			setAttempt((value) => value + 1);
 		} finally { setSubmitting(false); }
 	}
 
@@ -236,12 +244,14 @@ export default function PublicBookingEventPage() {
 					{done ? <div className="mt-5 flex flex-col items-center text-center">
 						<div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-green-700"><Check className="h-6 w-6" /></div>
 						<p className="text-sm text-neutral-600">{t("public.scheduledFor", { when: formatUserDate(selectedSlot.startsAt, { dateStyle: "full", timeStyle: "short", timeZone }) })}</p>
-					</div> : <form onSubmit={(formEvent) => { formEvent.preventDefault(); void book(); }} className="mt-4 space-y-4 border-t border-neutral-200 pt-4">
+					</div> : <form onSubmit={(formEvent) => { formEvent.preventDefault(); void book(String(new FormData(formEvent.currentTarget).get("turnstileToken") ?? "")); }} className="mt-4 space-y-4 border-t border-neutral-200 pt-4">
 						<label className="block text-sm font-medium text-neutral-700">{t("public.name")} <span aria-hidden="true">*</span><Input required value={name} onChange={(input) => setName(input.target.value)} maxLength={120} autoComplete="name" className="mt-2" /></label>
 						<label className="block text-sm font-medium text-neutral-700">{t("public.email")} <span aria-hidden="true">*</span><Input required type="email" value={email} onChange={(input) => setEmail(input.target.value)} maxLength={254} autoComplete="email" className="mt-2" /></label>
 						{showGuests ? <label className="block text-sm font-medium text-neutral-700">{t("public.guestEmails")} <span className="font-normal text-neutral-500">{t("public.commaSeparated")}</span><Input type="text" value={guestEmails} onChange={(input) => setGuestEmails(input.target.value)} placeholder="guest@example.com" className="mt-2" /></label> : <Button type="button" variant="outline" onClick={() => setShowGuests(true)} className="rounded-lg">{t("public.addGuests")}</Button>}
 						<label className="block text-sm font-medium text-neutral-700">{t("public.notes")}<Textarea value={notes} onChange={(input) => setNotes(input.target.value)} maxLength={2000} rows={3} className="mt-2 resize-y" /></label>
+						<TurnstileField siteKey={siteKey ?? undefined} action="booking" resetSignal={attempt} />
 						{error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+						{notice && <p className="text-xs leading-5 text-neutral-500">{notice}</p>}
 						<Button type="submit" disabled={submitting || !name.trim() || !email.trim()} className="h-11 w-full rounded-lg text-sm font-semibold text-white hover:brightness-110" style={{ backgroundColor: accent }}>{submitting ? t("public.booking") : t("public.schedule")}</Button>
 					</form>}
 				</DialogFrame>

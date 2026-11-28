@@ -4,6 +4,8 @@ import { getEnv } from "@/lib/cloudflare";
 import { createBookedCalendarEvents } from "@/lib/booking/create";
 import { sendBookingConfirmation } from "@/lib/booking/confirmation";
 import { allowBookingAttempt } from "@/lib/auth/rate-limit";
+import { turnstileSiteKey, verifyTurnstileToken } from "@/lib/auth/turnstile";
+import { readBookingMarketing, recordBookingContact } from "@/lib/booking/marketing";
 import { calendarText } from "@/lib/calendar/mail-text-utils";
 import { resolveLocale } from "@/lib/i18n/utils";
 import type { PublicBookingRouteContext, PublicBookingSubmission } from "./types";
@@ -12,12 +14,22 @@ import { loadPublicBookingEvent, parseBookingGuestEmails } from "./utils";
 /** The language the booking page is shown in: the visitor's choice, else the app default. */
 const pageLocale = (request: Request) => resolveLocale(/(?:^|;\s*)mailflare-locale=([^;]+)/.exec(request.headers.get("cookie") ?? "")?.[1]);
 
+/** What the form says above the button; null when booking adds nobody to marketing. */
+async function marketingNotice(found: { feedsMarketing: boolean; event: { id: string } }, locale: string) {
+	const db = getEnv().MARKETING_DB;
+	if (!db || !found.feedsMarketing) return null;
+	return (await readBookingMarketing(db, found.event.id)).consentText || calendarText(locale).marketingNotice;
+}
+
+/** The widget needs the public key and the check needs the secret: with only one, neither is used. */
+const botCheckKey = () => (getEnv().TURNSTILE_SECRET_KEY ? turnstileSiteKey(getEnv()) : undefined);
+
 export async function GET(request: Request, { params }: PublicBookingRouteContext) {
 	const { eventId } = await params;
 	const found = await loadPublicBookingEvent(eventId, new URL(request.url).searchParams.get("username"));
 	if (!found) return NextResponse.json({ error: calendarText(pageLocale(request)).eventNotFound }, { status: 404 });
 	const slots = await availableBookingSlots(getEnv(), found.event, 60);
-	return NextResponse.json({ event: found.event, hostName: found.hostName, slots });
+	return NextResponse.json({ event: found.event, hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null });
 }
 
 export async function POST(request: Request, { params }: PublicBookingRouteContext) {
@@ -34,10 +46,18 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	const guestEmails = parseBookingGuestEmails(body?.guestEmails, email);
 	const notes = typeof body?.notes === "string" ? body.notes.trim() : "";
 	if (!guestEmails || notes.length > 2000 || (body?.notes !== undefined && typeof body.notes !== "string")) return NextResponse.json({ error: text.invalidDetails }, { status: 400 });
+	if (botCheckKey() && !(await verifyTurnstileToken(getEnv(), request, body.turnstileToken, "booking"))) return NextResponse.json({ error: text.robotCheck }, { status: 403 });
 	const slots = await availableBookingSlots(getEnv(), found.event, 60);
 	const slot = slots.find((item) => item.startsAt === body.startsAt);
 	if (!slot) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
 	if (!(await createBookedCalendarEvents(getEnv(), found.event, name, email, slot.startsAt, slot.endsAt, guestEmails, notes))) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
 	await sendBookingConfirmation(getEnv(), { event: found.event, hostName: found.hostName, guestName: name, guestEmail: email, notes, startsAt: slot.startsAt, endsAt: slot.endsAt, locale, publicOrigin: new URL(request.url).origin });
+	try {
+		const notice = await marketingNotice(found, locale);
+		if (notice) await recordBookingContact(getEnv().MARKETING_DB!, { eventId: found.event.id, eventName: found.event.name, name, email, noticeText: notice });
+	} catch (error) {
+		// The meeting is booked: a marketing failure must not tell the person otherwise.
+		console.error("Booking contact was not recorded", error);
+	}
 	return NextResponse.json({ booked: true, startsAt: slot.startsAt, endsAt: slot.endsAt });
 }

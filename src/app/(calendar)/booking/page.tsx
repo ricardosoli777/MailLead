@@ -36,6 +36,7 @@ export default function BookingsPage() {
 	const [hosts, setHosts] = useState<BookingHost[]>([]);
 	const [canManageHosts, setCanManageHosts] = useState(false);
 	const [currentUserId, setCurrentUserId] = useState("");
+	const [marketingLists, setMarketingLists] = useState<{ id: string; name: string }[] | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [editingId, setEditingId] = useState<string | null>(null);
 	const [form, setForm] = useState<BookingForm | null>(null);
@@ -51,11 +52,11 @@ export default function BookingsPage() {
 		let active = true;
 		void authFetch("/api/booking").then(async (response) => {
 			if (!response.ok) throw new Error();
-			return response.json() as Promise<{ events: BookingEvent[]; username: string | null; currentUser: BookingHost; canManageHosts: boolean; hosts: BookingHost[] }>;
+			return response.json() as Promise<{ events: BookingEvent[]; username: string | null; currentUser: BookingHost; canManageHosts: boolean; hosts: BookingHost[]; marketingLists: { id: string; name: string }[] | null }>;
 		}).then((data) => {
 			if (!active) return;
 			setEvents(data.events); setUsername(data.username ?? ""); setCurrentUserId(data.currentUser.id);
-			setHosts([data.currentUser, ...data.hosts]); setCanManageHosts(data.canManageHosts);
+			setHosts([data.currentUser, ...data.hosts]); setCanManageHosts(data.canManageHosts); setMarketingLists(data.marketingLists);
 		})
 			.catch(() => { if (active) toast.error(t("booking.loadFailed")); })
 			.finally(() => { if (active) setLoading(false); });
@@ -78,7 +79,8 @@ export default function BookingsPage() {
 		setSaving(true);
 		try {
 			const response = await authFetch(editingId ? `/api/booking/${editingId}` : "/api/booking", { method: editingId ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
-			const data = await response.json() as { event?: BookingEvent; error?: string };
+			const data = await response.json() as { event?: BookingEvent; error?: string; marketingLists?: { id: string; name: string }[] | null };
+			if (data.marketingLists) setMarketingLists(data.marketingLists);
 			if (!response.ok || !data.event) { toast.error(data.error ?? t("booking.saveFailed")); return; }
 			setEvents((current) => editingId ? current.map((item) => item.id === editingId ? data.event! : item) : [...current, data.event!]);
 			closeEditor();
@@ -163,6 +165,6 @@ export default function BookingsPage() {
 				</section>
 			</div>
 		</div>
-				{form && <BookingEditor form={form} open={panelOpen} editingId={editingId} username={username} hosts={hosts} canManageHosts={canManageHosts} currentUserId={currentUserId} saving={saving} onChange={setForm} onClose={closeEditor} onSave={() => void save()} onDelete={() => { const event = events.find((item) => item.id === editingId); if (event) void remove(event); }} onToggleEnabled={() => { const event = events.find((item) => item.id === editingId); if (event) void setEnabled(event, !event.enabled); }} onClosed={() => { if (!panelOpen) { setForm(null); setEditingId(null); } }} />}
+				{form && <BookingEditor form={form} open={panelOpen} editingId={editingId} username={username} hosts={hosts} canManageHosts={canManageHosts} currentUserId={currentUserId} marketingLists={marketingLists} saving={saving} onChange={setForm} onClose={closeEditor} onSave={() => void save()} onDelete={() => { const event = events.find((item) => item.id === editingId); if (event) void remove(event); }} onToggleEnabled={() => { const event = events.find((item) => item.id === editingId); if (event) void setEnabled(event, !event.enabled); }} onClosed={() => { if (!panelOpen) { setForm(null); setEditingId(null); } }} />}
 	</div>;
 }

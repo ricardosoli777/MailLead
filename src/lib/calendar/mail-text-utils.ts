@@ -16,6 +16,8 @@ const english = {
 	invalidDetails: "Check the guest emails and meeting notes.",
 	slotTaken: "That time is no longer available.",
 	eventNotFound: "Booking event not found",
+	robotCheck: "Confirm you are not a robot and try again.",
+	marketingNotice: "By booking, you agree to receive e-mails about this meeting and news from us. You can unsubscribe at any time.",
 };
 
 const portuguese: typeof english = {
@@ -33,6 +35,8 @@ const portuguese: typeof english = {
 	invalidDetails: "Confira os e-mails dos convidados e as observações.",
 	slotTaken: "Esse horário não está mais disponível.",
 	eventNotFound: "Agendamento não encontrado",
+	robotCheck: "Confirme que você não é um robô e tente de novo.",
+	marketingNotice: "Ao agendar, você aceita receber e-mails sobre esta reunião e novidades nossas. Você pode sair quando quiser.",
 };
 
 export function calendarText(locale: string) {

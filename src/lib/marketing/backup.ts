@@ -20,7 +20,7 @@ export const BACKUP_TABLES = [
 	"marketing_settings", "marketing_suppressions", "marketing_templates", "marketing_assets", "marketing_audio", "marketing_lists",
 	"marketing_campaigns", "marketing_sends", "marketing_flows", "marketing_flow_runs", "marketing_whatsapp_sends", "marketing_contacts", "marketing_whatsapp",
 	"marketing_consents", "marketing_contact_tags", "marketing_list_members", "marketing_events",
-	"marketing_forms", "marketing_pending", "marketing_api_keys", "marketing_hooks",
+	"marketing_forms", "marketing_pending", "marketing_api_keys", "marketing_hooks", "marketing_booking_targets",
 ] as const;
 
 type Table = (typeof BACKUP_TABLES)[number];

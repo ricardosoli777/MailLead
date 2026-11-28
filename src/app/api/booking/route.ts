@@ -13,6 +13,8 @@ import { listBookingHostCandidates, validBookingHostIds } from "@/lib/booking/ho
 import { calendarAccessError } from "@/lib/calendar/api-auth";
 import { ConfirmationTemplatesUnavailableError, saveConfirmationTemplate, withConfirmationTemplates } from "@/lib/booking/confirmation-templates";
 import { parseConfirmationTemplateInput } from "@/lib/booking/confirmation-utils";
+import { parseBookingMarketingInput, saveBookingMarketing, withBookingMarketing } from "@/lib/booking/marketing";
+import { listMailingLists } from "@/lib/marketing/contacts";
 
 export async function GET(request: Request) {
 	const env = getEnv();
@@ -22,10 +24,12 @@ export async function GET(request: Request) {
 	if (denied) return denied;
 	const username = await ensureBookingUsername(env, user.id, user.email);
 	const db = getDb(env);
-	const events = await withConfirmationTemplates(db, await db.select().from(bookingEvents).where(eq(bookingEvents.userId, user.id)).orderBy(bookingEvents.createdAt));
+	const marketing = user.isPrimaryAdmin ? env.MARKETING_DB : undefined;
+	let events = await withConfirmationTemplates(db, await db.select().from(bookingEvents).where(eq(bookingEvents.userId, user.id)).orderBy(bookingEvents.createdAt));
+	if (marketing) events = await withBookingMarketing(marketing, events);
 	const [currentUser] = await db.select({ avatarKey: users.avatarKey }).from(users).where(eq(users.id, user.id)).limit(1);
 	const canManageHosts = user.role === "admin";
-	return NextResponse.json({ events, username, currentUser: { id: user.id, name: user.name, email: user.email, hasAvatar: !!currentUser?.avatarKey }, canManageHosts, hosts: canManageHosts ? await listBookingHostCandidates(db, user.id) : [] });
+	return NextResponse.json({ events, username, currentUser: { id: user.id, name: user.name, email: user.email, hasAvatar: !!currentUser?.avatarKey }, canManageHosts, hosts: canManageHosts ? await listBookingHostCandidates(db, user.id) : [], marketingLists: marketing ? await listMailingLists(marketing) : null });
 }
 
 export async function POST(request: Request) {
@@ -58,8 +62,14 @@ export async function POST(request: Request) {
 				throw error;
 			}
 		}
-		const [saved] = await withConfirmationTemplates(db, [event]);
-		return NextResponse.json({ event: saved });
+		let [saved] = await withConfirmationTemplates(db, [event]);
+		const marketing = user.isPrimaryAdmin ? env.MARKETING_DB : undefined;
+		if (marketing) {
+			const settings = parseBookingMarketingInput(body);
+			if (settings) await saveBookingMarketing(marketing, event.id, settings);
+			[saved] = await withBookingMarketing(marketing, [saved]);
+		}
+		return NextResponse.json({ event: saved, marketingLists: marketing ? await listMailingLists(marketing) : null });
 	} catch (error) {
 		if (isUniqueConstraintError(error)) return NextResponse.json({ error: "This event link is already in use." }, { status: 409 });
 		throw error;

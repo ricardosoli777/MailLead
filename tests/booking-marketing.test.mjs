@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import test, { after } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "esbuild";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const outDir = mkdtempSync(join(tmpdir(), "maillead-booking-marketing-"));
+after(() => rmSync(outDir, { recursive: true, force: true }));
+
+async function bundle(entry, outfile) {
+	await build({ entryPoints: [join(root, entry)], outfile: join(outDir, outfile), bundle: true, platform: "node", format: "esm", target: "node22", logLevel: "silent", alias: { "@": join(root, "src") } });
+	return import(pathToFileURL(join(outDir, outfile)).href);
+}
+
+const booking = await bundle("src/lib/booking/marketing.ts", "marketing.mjs");
+const store = await bundle("src/lib/marketing/contacts.ts", "contacts.mjs");
+
+function database() {
+	const sqlite = new DatabaseSync(":memory:");
+	for (const file of readdirSync(join(root, "drizzle-marketing")).sort()) sqlite.exec(readFileSync(join(root, "drizzle-marketing", file), "utf8"));
+	const statement = (sql, values = []) => ({
+		bind: (...bound) => statement(sql, bound),
+		all: async () => ({ results: sqlite.prepare(sql).all(...values) }),
+		first: async () => sqlite.prepare(sql).get(...values) ?? null,
+		run: async () => ({ meta: { changes: Number(sqlite.prepare(sql).run(...values).changes) } }),
+	});
+	return { prepare: (sql) => statement(sql), batch: async (statements) => { for (const item of statements) await item.run(); }, sqlite };
+}
+
+const person = { eventId: "book_1", eventName: "Conversa", name: "Ana", email: " Ana@Gmail.com ", noticeText: "Aceito receber" };
+const contacts = async (db) => (await store.listContacts(db)).contacts.map((c) => ({ email: c.email, status: c.status, tags: c.tags, lists: c.lists.map((l) => l.name) }));
+
+test("a booking adds a consented contact to the default list with the free tag (R9.2, R9.5)", async () => {
+	const db = database();
+	await booking.recordBookingContact(db, person);
+	await booking.recordBookingContact(db, person);
+	assert.deepEqual(await contacts(db), [{ email: "ana@gmail.com", status: "subscribed", tags: ["agendou-gratis"], lists: ["Agendamentos"] }]);
+	assert.equal(db.sqlite.prepare("SELECT text FROM marketing_consents LIMIT 1").get().text, "Aceito receber");
+});
+
+test("the type chooses the list and tags, and a deleted list falls back to the default", async () => {
+	const db = database();
+	const list = await store.createMailingList(db, "Clientes");
+	const settings = booking.parseBookingMarketingInput({ marketingListId: list.id, marketingTags: "VIP, mentoria", marketingConsent: "" });
+	await booking.saveBookingMarketing(db, "book_1", settings);
+	await booking.recordBookingContact(db, person);
+	let [contact] = await contacts(db);
+	assert.deepEqual(contact.lists, ["Clientes"]);
+	assert.deepEqual(contact.tags, ["agendou-gratis", "mentoria", "vip"]);
+	await store.deleteMailingList(db, list.id);
+	await booking.recordBookingContact(db, person);
+	[contact] = await contacts(db);
+	assert.deepEqual(contact.lists, ["Agendamentos"]);
+});
+
+test("booking again does not bring back someone who unsubscribed (R9.6)", async () => {
+	const db = database();
+	await booking.recordBookingContact(db, person);
+	const { contacts: [found] } = await store.listContacts(db);
+	await store.unsubscribeAll(db, found.id, "teste");
+	await booking.recordBookingContact(db, person);
+	assert.equal((await contacts(db))[0].status, "unsubscribed");
+});
+
+test("a request without the marketing fields changes nothing, and a new list is created once", async () => {
+	assert.equal(booking.parseBookingMarketingInput({ name: "x" }), null);
+	const db = database();
+	const settings = booking.parseBookingMarketingInput({ marketingNewList: "Mentoria", marketingListId: "", marketingTags: "" });
+	await booking.saveBookingMarketing(db, "book_1", settings);
+	await booking.saveBookingMarketing(db, "book_1", settings);
+	await booking.recordBookingContact(db, person);
+	assert.deepEqual((await store.listMailingLists(db)).map((list) => list.name), ["Mentoria"]);
+	assert.deepEqual((await contacts(db))[0].lists, ["Mentoria"]);
+});

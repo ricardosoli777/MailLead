@@ -3021,5 +3021,14 @@
 	"public.close": "Close",
 	"public.poweredBy": "Powered by",
 	"public.calendarView": "Calendar view",
-	"public.listView": "List view"
+	"public.listView": "List view",
+	"booking.editor.marketing": "List and campaigns",
+	"booking.editor.marketingHint": "Everyone who books this meeting joins the list below. Campaigns and funnels of that list send to them. Unsubscribed or blocked addresses stay that way.",
+	"booking.editor.marketingList": "List",
+	"booking.editor.marketingListDefault": "Agendamentos (default)",
+	"booking.editor.marketingTags": "Extra tags, separated by commas",
+	"booking.editor.marketingNotice": "Notice shown above the booking button",
+	"booking.editor.marketingNoticeDefault": "Empty uses the standard notice.",
+	"booking.editor.marketingNewList": "+ Create a new list",
+	"booking.editor.marketingNewListName": "Name of the new list"
 }

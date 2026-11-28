@@ -1,4 +1,4 @@
-export type TurnstileAction = "login" | "password-reset" | "setup" | "capture";
+export type TurnstileAction = "login" | "password-reset" | "setup" | "capture" | "booking";
 
 export type TurnstileResponse = {
 	success: boolean;

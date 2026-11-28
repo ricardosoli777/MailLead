@@ -3065,5 +3065,14 @@
 	"public.close": "Fechar",
 	"public.poweredBy": "Desenvolvido por",
 	"public.calendarView": "Ver como calendário",
-	"public.listView": "Ver como lista"
+	"public.listView": "Ver como lista",
+	"booking.editor.marketing": "Lista e campanhas",
+	"booking.editor.marketingHint": "Quem agendar esta reunião entra na lista abaixo. As campanhas e os funis dessa lista enviam para essas pessoas. Quem saiu ou está bloqueado continua assim.",
+	"booking.editor.marketingList": "Lista",
+	"booking.editor.marketingListDefault": "Agendamentos (padrão)",
+	"booking.editor.marketingTags": "Etiquetas a mais, separadas por vírgula",
+	"booking.editor.marketingNotice": "Aviso mostrado acima do botão de agendar",
+	"booking.editor.marketingNoticeDefault": "Vazio usa o aviso padrão.",
+	"booking.editor.marketingNewList": "+ Criar lista nova",
+	"booking.editor.marketingNewListName": "Nome da lista nova"
 }

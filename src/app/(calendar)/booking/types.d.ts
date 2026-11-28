@@ -19,6 +19,10 @@ export type BookingEvent = {
 	/** The event's own guest confirmation; empty uses the built-in text. */
 	confirmationSubject?: string;
 	confirmationBody?: string;
+	/** Marketing fields, only sent to the primary administrator. */
+	marketingListId?: string;
+	marketingTags?: string;
+	marketingConsent?: string;
 	isTemplate?: true;
 };
 
@@ -38,6 +42,10 @@ export type BookingForm = {
 	enabled: boolean;
 	confirmationSubject: string;
 	confirmationBody: string;
+	marketingListId: string;
+	marketingNewList: string;
+	marketingTags: string;
+	marketingConsent: string;
 };
 
 export type BookingHost = { id: string; name: string; email: string; hasAvatar?: boolean };

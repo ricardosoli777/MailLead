@@ -23,5 +23,7 @@ export async function loadPublicBookingEvent(eventId: string, username?: string 
 	const hostIds = parseBookingHostIds(event.hostIds, event.userId);
 	const hosts = await db.select({ id: users.id, name: users.name }).from(users).where(and(inArray(users.id, hostIds), eq(users.disabled, false), eq(users.calendarEnabled, true)));
 	if (hosts.length !== hostIds.length) return null;
-	return { event: { ...event, hostIds, weekdays: parseBookingWeekdays(event.weekdays), timeRanges: parseBookingTimeRanges(event.timeRanges, { startTime: event.startTime, endTime: event.endTime }) } as BookingEventRecord, hostName: hostIds.map((id) => hosts.find((host) => host.id === id)?.name).join(", ") };
+	// The marketing list belongs to the primary administrator: only their meeting types feed it.
+	const [owner] = await db.select({ isPrimaryAdmin: users.isPrimaryAdmin }).from(users).where(eq(users.id, event.userId)).limit(1);
+	return { feedsMarketing: !!owner?.isPrimaryAdmin, event: { ...event, hostIds, weekdays: parseBookingWeekdays(event.weekdays), timeRanges: parseBookingTimeRanges(event.timeRanges, { startTime: event.startTime, endTime: event.endTime }) } as BookingEventRecord, hostName: hostIds.map((id) => hosts.find((host) => host.id === id)?.name).join(", ") };
 }
