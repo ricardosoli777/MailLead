@@ -19,11 +19,13 @@ import { formatUserDate, getUserTimeZone } from "@/lib/time/utils";
 import type { BookingSlot, PublicBookingEvent } from "../types";
 import { bookingTimeZones, calendarDays, formatCalendarDate, localDateForSlot, moveMonth, readBookingPageSelection, submitPublicBooking, writeBookingPageSelection } from "./utils";
 import { BookingDetailSkeleton } from "./booking-detail-skeleton";
+import { useEmbed } from "../use-embed";
 import { Select } from "@/components/ui/select";
 
 export default function PublicBookingEventPage() {
 	const { t } = useLanguage();
 	const branding = useBranding();
+	const { embedded, ref } = useEmbed();
 	const params = useParams();
 	const userId = typeof params.userId === "string" ? params.userId : undefined;
 	const eventId = typeof params.eventId === "string" ? params.eventId : undefined;
@@ -150,10 +152,11 @@ export default function PublicBookingEventPage() {
 	const firstCell = monthCells.findIndex(Boolean);
 	const outsideDay = (index: number) => new Date(Date.UTC(Number(visibleMonth.slice(0, 4)), Number(visibleMonth.slice(5)) - 1, index - firstCell + 1)).getUTCDate();
 
-	return <main className="page-transition-enter flex min-h-dvh flex-col bg-white pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-neutral-900">
+	// Inside an iframe the height follows the content; the open dialog needs room of its own.
+	return <main ref={ref} className={clsx(!embedded && "min-h-dvh", embedded && selectedSlot && "min-h-[60rem]", "page-transition-enter flex flex-col bg-white pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-neutral-900")}>
 		{loading && <RouteLoadingBar />}
 		<div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-6 md:px-8">
-			<Link href={username ? `/c/${username}` : `/book/${userId}`} className="inline-flex items-center gap-2 self-start text-sm text-neutral-600 hover:text-blue-700"><ArrowLeft className="h-4 w-4" />{t("public.allMeetings")}</Link>
+			<Link href={username ? `/${embedded ? "embed" : "c"}/${username}` : `/book/${userId}`} className="inline-flex items-center gap-2 self-start text-sm text-neutral-600 hover:text-blue-700"><ArrowLeft className="h-4 w-4" />{t("public.allMeetings")}</Link>
 			{loading ? <BookingDetailSkeleton /> : !event ? <p className="mt-6 rounded-2xl border border-neutral-200 p-8 text-sm text-neutral-600">{error}</p> :
 				<div className="grid flex-1 content-center items-center gap-8 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:gap-12">
 					<section className="min-w-0">
@@ -222,7 +225,7 @@ export default function PublicBookingEventPage() {
 				</div>}
 			<footer className="mt-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-3 pt-6 text-sm text-neutral-600">
 				<span className="flex min-w-0 items-center gap-2">{t("public.poweredBy")}<img src={branding.iconUrl} width={20} height={20} alt="" /><span className="truncate font-semibold text-neutral-800">{branding.appName}</span></span>
-				<div className="w-44"><LanguageSelector /></div>
+				{!embedded && <div className="w-44"><LanguageSelector /></div>}
 			</footer>
 		</div>
 

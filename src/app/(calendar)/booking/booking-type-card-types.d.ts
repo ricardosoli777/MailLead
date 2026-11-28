@@ -11,6 +11,7 @@ export type BookingTypeCardProps = {
 	onEnabled: (enabled: boolean) => void;
 	onCopy: () => void;
 	onShare: () => void;
+	onEmbed: () => void;
 	onDuplicate: () => void;
 	onDelete: () => void;
 };

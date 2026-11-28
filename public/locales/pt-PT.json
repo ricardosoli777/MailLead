@@ -3074,5 +3074,12 @@
 	"booking.editor.marketingNotice": "Aviso mostrado acima do botão de agendar",
 	"booking.editor.marketingNoticeDefault": "Vazio usa o aviso padrão.",
 	"booking.editor.marketingNewList": "+ Criar lista nova",
-	"booking.editor.marketingNewListName": "Nome da lista nova"
+	"booking.editor.marketingNewListName": "Nome da lista nova",
+	"booking.embed.title": "Colocar no meu site",
+	"booking.embed.all": "Todos os meus tipos de reunião",
+	"booking.embed.hint": "Cole este código onde o calendário deve aparecer na sua página. A altura se ajusta sozinha.",
+	"booking.embed.code": "Código para colar",
+	"booking.embed.preview": "Ver como fica",
+	"booking.embed.copy": "Copiar código",
+	"booking.embed.copied": "Copiado"
 }

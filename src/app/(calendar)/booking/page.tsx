@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { confirmDestructive } from "@/components/ui/confirm-dialog";
 import clsx from "clsx";
-import { CalendarDays, Plus, Search } from "@/components/icons";
+import { CalendarDays, Plus, Search, FileCode } from "@/components/icons";
 import toast, { Toaster } from "react-hot-toast";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { RouteLoadingBarPortal } from "@/components/route-loading-bar-portal";
 import { authFetch } from "@/lib/auth/client";
 import { getUserTimeZone } from "@/lib/time/utils";
 import { BookingEditor } from "./booking-editor";
+import { EmbedDialog } from "./embed-dialog";
 import { BookingListSkeleton } from "./booking-list-skeleton";
 import { BookingTypeCard } from "./booking-type-card";
 import type { BookingTypeFilter } from "./booking-type-card-types";
@@ -43,6 +44,7 @@ export default function BookingsPage() {
 	const [panelOpen, setPanelOpen] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [menuId, setMenuId] = useState<string | null>(null);
+	const [embed, setEmbed] = useState<{ slug: string; title: string } | null>(null);
 	const [savingId, setSavingId] = useState<string | null>(null);
 	const listEvents = visibleBookingEvents(events, currentUserId, getUserTimeZone(), locale);
 	const query = search.trim().toLocaleLowerCase(locale);
@@ -152,7 +154,8 @@ export default function BookingsPage() {
 		</>, headerTarget)}
 		<div className="min-w-0 flex-1 overflow-y-auto overscroll-contain scrollbar-gutter-stable">
 			<div className="mx-auto max-w-5xl px-4 pb-10 pt-4 md:px-8">
-				<div className="flex justify-end border-b border-neutral-200 pb-4">
+				<div className="flex flex-wrap items-center justify-end gap-2 border-b border-neutral-200 pb-4">
+					{username && <button type="button" onClick={() => setEmbed({ slug: "", title: t("booking.embed.all") })} className="mr-auto inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"><FileCode className="h-4 w-4" />{t("booking.embed.title")}</button>}
 					<div role="group" aria-label={t("calendar.menu.bookingTypes")} className="flex rounded-xl bg-neutral-100 p-1">
 						{FILTERS.map((option) => <button key={option} type="button" aria-pressed={filter === option} onClick={() => setFilter(option)} className={clsx("rounded-lg px-4 py-1.5 text-sm font-medium", filter === option ? "bg-white text-neutral-900 shadow-sm" : "text-neutral-600 hover:text-neutral-900")}>{t(`booking.types.${option}`)}</button>)}
 					</div>
@@ -161,10 +164,11 @@ export default function BookingsPage() {
 					{loading ? <BookingListSkeleton /> : shownEvents.length === 0 ? <div className="rounded-2xl border border-dashed border-neutral-300 px-6 py-12 text-center"><CalendarDays className="mx-auto mb-3 h-8 w-8 text-neutral-400" /><h2 className="font-medium text-neutral-900">{listEvents.length ? t("booking.types.noMatch") : t("booking.none")}</h2>{!listEvents.length && <p className="mt-1 text-sm text-neutral-500">{t("booking.noneHint")}</p>}</div>
 						: shownEvents.map((event) => <BookingTypeCard key={event.id} event={event} username={username} busy={savingId !== null} menuOpen={menuId === event.id}
 							onMenu={(open) => setMenuId(open ? event.id : null)} onEdit={() => startEdit(event)} onEnabled={(enabled) => void setEnabled(event, enabled)}
-							onCopy={() => void copyLink(event)} onShare={() => void share(event)} onDuplicate={() => void duplicate(event)} onDelete={() => void remove(event)} />)}
+							onCopy={() => void copyLink(event)} onShare={() => void share(event)} onEmbed={() => setEmbed({ slug: event.slug, title: event.name })} onDuplicate={() => void duplicate(event)} onDelete={() => void remove(event)} />)}
 				</section>
 			</div>
 		</div>
+				{embed && <EmbedDialog username={username} slug={embed.slug} title={embed.title} onClose={() => setEmbed(null)} />}
 				{form && <BookingEditor form={form} open={panelOpen} editingId={editingId} username={username} hosts={hosts} canManageHosts={canManageHosts} currentUserId={currentUserId} marketingLists={marketingLists} saving={saving} onChange={setForm} onClose={closeEditor} onSave={() => void save()} onDelete={() => { const event = events.find((item) => item.id === editingId); if (event) void remove(event); }} onToggleEnabled={() => { const event = events.find((item) => item.id === editingId); if (event) void setEnabled(event, !event.enabled); }} onClosed={() => { if (!panelOpen) { setForm(null); setEditingId(null); } }} />}
 	</div>;
 }

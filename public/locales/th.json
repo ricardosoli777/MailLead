@@ -3044,5 +3044,12 @@
 	"booking.editor.marketingNotice": "Notice shown above the booking button",
 	"booking.editor.marketingNoticeDefault": "Empty uses the standard notice.",
 	"booking.editor.marketingNewList": "+ Create a new list",
-	"booking.editor.marketingNewListName": "Name of the new list"
+	"booking.editor.marketingNewListName": "Name of the new list",
+	"booking.embed.title": "Add to my site",
+	"booking.embed.all": "All my meeting types",
+	"booking.embed.hint": "Paste this code where the calendar should appear on your page. It adjusts its height by itself.",
+	"booking.embed.code": "Code to paste",
+	"booking.embed.preview": "Preview",
+	"booking.embed.copy": "Copy code",
+	"booking.embed.copied": "Copied"
 }

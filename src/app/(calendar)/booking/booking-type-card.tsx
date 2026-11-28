@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Clock3, ExternalLink, Link2, MapPin, MoreVertical, Share2 } from "@/components/icons";
+import { Clock3, ExternalLink, FileCode, Link2, MapPin, MoreVertical, Share2 } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { Switch } from "@/components/ui/switch";
 import { normalizeCalendarColor } from "@/lib/calendar/colors";
@@ -12,7 +12,7 @@ const actionClass = "flex h-9 w-9 shrink-0 items-center justify-center rounded-l
 const chipClass = "inline-flex max-w-full items-center gap-1.5 rounded-lg bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-600";
 const menuItemClass = "block w-full rounded-lg px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-100";
 
-export function BookingTypeCard({ event, username, busy, menuOpen, onMenu, onEdit, onEnabled, onCopy, onShare, onDuplicate, onDelete }: BookingTypeCardProps) {
+export function BookingTypeCard({ event, username, busy, menuOpen, onMenu, onEdit, onEnabled, onCopy, onShare, onEmbed, onDuplicate, onDelete }: BookingTypeCardProps) {
 	const { t } = useLanguage();
 	const linkable = event.enabled && Boolean(username);
 	return (
@@ -37,6 +37,7 @@ export function BookingTypeCard({ event, username, busy, menuOpen, onMenu, onEdi
 					<button type="button" onClick={onCopy} aria-label={t("booking.copyLink")} title={t("booking.copyLink")} className={actionClass}><Link2 className="h-4 w-4" /></button>
 					<a href={`/c/${username}/${event.slug}`} target="_blank" rel="noopener noreferrer" aria-label={t("booking.openPage", { name: event.name })} title={t("booking.openPage", { name: event.name })} className={actionClass}><ExternalLink className="h-4 w-4" /></a>
 					<button type="button" onClick={onShare} aria-label={t("booking.types.share")} title={t("booking.types.share")} className={actionClass}><Share2 className="h-4 w-4" /></button>
+					<button type="button" onClick={onEmbed} aria-label={t("booking.embed.title")} title={t("booking.embed.title")} className={actionClass}><FileCode className="h-4 w-4" /></button>
 				</>}
 				{!event.isTemplate && <div className="relative" onBlur={(blur) => { if (!blur.currentTarget.contains(blur.relatedTarget)) onMenu(false); }} onKeyDown={(key) => { if (key.key === "Escape") onMenu(false); }}>
 					<button type="button" aria-label={t("booking.moreOptions", { name: event.name })} aria-expanded={menuOpen} onClick={() => onMenu(!menuOpen)} className={actionClass}><MoreVertical className="h-4 w-4" /></button>

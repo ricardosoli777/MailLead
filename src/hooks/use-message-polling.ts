@@ -17,12 +17,14 @@ import {
 	countsDeltaForNewMessage,
 	showBrowserNewMessageNotification,
 } from "./message-realtime-utils";
+import { isEmbedPath } from "@/lib/security/embed";
 
 export function useMessagePolling(): MessageRealtimeState {
 	const [notification, setNotification] = useState<NewMessageEvent | null>(null);
 	const dismissNotification = useCallback(() => setNotification(null), []);
 
 	useEffect(() => {
+		if (isEmbedPath(window.location.pathname)) return;
 		let socket: WebSocket | null = null;
 		let channel: BroadcastChannel | null = null;
 		let lockAbort: AbortController | null = null;

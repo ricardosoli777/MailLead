@@ -10,6 +10,7 @@ import { LanguageSelector } from "@/components/language-selector";
 import { useBranding } from "@/components/branding-provider";
 import { RouteLoadingBar } from "@/components/route-loading-bar";
 import type { PublicBookingEvent } from "./types";
+import { useEmbed } from "./use-embed";
 import { BookingListSkeleton } from "./booking-list-skeleton";
 
 export default function PublicBookingListPage() {
@@ -19,6 +20,7 @@ export default function PublicBookingListPage() {
 	const userId = typeof params.userId === "string" ? params.userId : undefined;
 	const username = typeof params.username === "string" ? params.username : undefined;
 	const query = username ? `username=${encodeURIComponent(username)}` : `userId=${encodeURIComponent(userId ?? "")}`;
+	const { embedded, ref } = useEmbed();
 	const [name, setName] = useState("");
 	const [events, setEvents] = useState<PublicBookingEvent[]>([]);
 	const [loading, setLoading] = useState(true);
@@ -31,7 +33,7 @@ export default function PublicBookingListPage() {
 		}).then((data) => { if (active) { setName(data.name); setEvents(data.events); } }).catch(() => { if (active) setError(t("public.listUnavailable")); }).finally(() => { if (active) setLoading(false); });
 		return () => { active = false; };
 	}, [query, t]);
-	return <main className="page-transition-enter flex min-h-dvh flex-col bg-white p-4 pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] lg:pt-[max(3rem,env(safe-area-inset-top))] text-neutral-900">
+	return <main ref={ref} className={`${embedded ? "" : "min-h-dvh "}page-transition-enter flex flex-col bg-white p-4 pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] lg:pt-[max(3rem,env(safe-area-inset-top))] text-neutral-900`}>
 		{loading && <RouteLoadingBar />}
 		<div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
 			<div className="mb-8 flex flex-col items-center text-center">
@@ -40,7 +42,7 @@ export default function PublicBookingListPage() {
 				<p className="mt-2 text-sm text-neutral-500">{t("public.chooseMeeting")}</p>
 			</div>
 			{loading ? <BookingListSkeleton /> : error ? <p className="rounded-2xl border border-neutral-200 p-6 text-sm text-neutral-600">{error}</p> : events.length === 0 ? <p className="rounded-2xl border border-neutral-200 p-6 text-center text-sm text-neutral-600">{t("public.noMeetings")}</p> : <div className="page-transition-enter space-y-3">
-				{events.map((event) => <Link key={event.id} href={username ? `/c/${username}/${event.slug}` : `/book/${userId}/${event.id}`} className="group flex items-center gap-4 rounded-2xl border border-neutral-200 p-5 transition-colors hover:border-neutral-300">
+				{events.map((event) => <Link key={event.id} href={username ? `/${embedded ? "embed" : "c"}/${username}/${event.slug}` : `/book/${userId}/${event.id}`} className="group flex items-center gap-4 rounded-2xl border border-neutral-200 p-5 transition-colors hover:border-neutral-300">
 					<div className="min-w-0 flex-1">
 						<h2 className="flex items-center gap-3 font-semibold"><span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: normalizeCalendarColor(event.color) }} /><span className="min-w-0 break-words">{event.name}</span></h2>
 						{event.description && <p className="mt-2 line-clamp-2 whitespace-pre-wrap text-sm text-neutral-600">{event.description}</p>}
@@ -54,7 +56,7 @@ export default function PublicBookingListPage() {
 			</div>}
 			<footer className="mt-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-3 pt-10 text-sm text-neutral-600">
 				<span className="flex min-w-0 items-center gap-2">{t("public.poweredBy")}<img src={branding.iconUrl} width={20} height={20} alt="" /><span className="truncate font-semibold text-neutral-800">{branding.appName}</span></span>
-				<div className="w-44"><LanguageSelector /></div>
+				{!embedded && <div className="w-44"><LanguageSelector /></div>}
 			</footer>
 		</div>
 	</main>;
