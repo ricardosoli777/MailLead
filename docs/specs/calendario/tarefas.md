@@ -43,7 +43,7 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 - [x] 2.5b Editor de tipo em painel lateral com abas (Detalhes, Disponibilidade, E-mails; Pagamentos, Perguntas, Avançado e Aparência entram com as funções delas)
 - [ ] 2.6 Painel inicial (com os números que já existem)
 - [ ] 2.7 Código iframe para páginas externas (R17)
-- [ ] 2.8 Formulário de agendamento vira contato do Marketing, com aviso e proteção contra robôs (R9.2, R9.5, R9.6)
+- [x] 2.8 Formulário de agendamento vira contato do Marketing, com lista escolhida no tipo, aviso e proteção contra robôs (R9.2, R9.5, R9.6). Sem campanha própria: a campanha ou o funil usa a lista. A etiqueta de pagamento entra na onda 6
 
 ### Onda 3: disponibilidade e tipos (R4, R5, R6)
 - [ ] 3.1 Agendas salvas, datas específicas, folgas e extras
