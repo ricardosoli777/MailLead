@@ -3056,5 +3056,14 @@
 	"booking.editor.close": "Fechar",
 	"booking.editor.tab.details": "Detalhes",
 	"booking.editor.tab.availability": "Disponibilidade",
-	"booking.editor.tab.emails": "E-mails"
+	"booking.editor.tab.emails": "E-mails",
+	"public.confirmTitle": "Confirme a reserva",
+	"public.with": "Com",
+	"public.when": "Quando",
+	"public.duration": "Duração",
+	"public.where": "Onde",
+	"public.close": "Fechar",
+	"public.poweredBy": "Desenvolvido por",
+	"public.calendarView": "Ver como calendário",
+	"public.listView": "Ver como lista"
 }

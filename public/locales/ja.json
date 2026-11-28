@@ -3012,5 +3012,14 @@
 	"booking.editor.close": "Close",
 	"booking.editor.tab.details": "Details",
 	"booking.editor.tab.availability": "Availability",
-	"booking.editor.tab.emails": "E-mails"
+	"booking.editor.tab.emails": "E-mails",
+	"public.confirmTitle": "Confirm your booking",
+	"public.with": "With",
+	"public.when": "When",
+	"public.duration": "Duration",
+	"public.where": "Where",
+	"public.close": "Close",
+	"public.poweredBy": "Powered by",
+	"public.calendarView": "Calendar view",
+	"public.listView": "List view"
 }

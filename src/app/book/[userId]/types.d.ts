@@ -4,6 +4,7 @@ export type PublicBookingEvent = {
 	userId: string;
 	name: string;
 	description: string;
+	color?: string;
 	durationMinutes: number;
 	location: string;
 	weekdays: number[] | string;
