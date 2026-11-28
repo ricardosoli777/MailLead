@@ -2,7 +2,7 @@
 import { getAwsConfig } from "@/lib/aws/config";
 import { sendSesEmail } from "@/lib/aws/ses";
 import { sendSystemEmail } from "@/lib/email/system-mail";
-import { confirmationMessage } from "./capture-page";
+import { confirmationMessage, readConfirmationInput } from "./confirmation-utils";
 import { checkBreaker, dropSetting, readSetting, runEngine, writeSetting } from "./engine";
 import { runFlows, type WhatsAppSender } from "./flows";
 import type { SenderSettings } from "./sending-types";
@@ -79,7 +79,7 @@ export async function sendConfirmationMail(env: CloudflareEnv, db: D1Database, t
 	if (!settings || !config) throw new Error("O remetente de marketing não está configurado.");
 	const blocked = (await checkBreaker(db)) ?? (await preflight(env, db));
 	if (blocked) throw new Error(blocked);
-	const message = confirmationMessage(settings.fromName, formName, `${settings.origin}/api/marketing/k/${token}`);
+	const message = confirmationMessage(settings.fromName, formName, `${settings.origin}/api/marketing/k/${token}`, readConfirmationInput(await readSetting(db, "confirmation")));
 	await sendSesEmail(config, { ...message, from: formatFrom(settings.fromName, settings.fromEmail), to: [to], replyTo: settings.replyTo || undefined, configurationSet: CONFIGURATION_SET });
 }
 

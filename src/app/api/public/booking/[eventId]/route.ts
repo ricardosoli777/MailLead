@@ -7,6 +7,8 @@ import { allowBookingAttempt } from "@/lib/auth/rate-limit";
 import { turnstileSiteKey, verifyTurnstileToken } from "@/lib/auth/turnstile";
 import { readBookingMarketing, recordBookingContact } from "@/lib/booking/marketing";
 import { calendarText } from "@/lib/calendar/mail-text-utils";
+import { checkMailDomain } from "@/lib/marketing/domain-check";
+import { sendConfirmationMail } from "@/lib/marketing/run";
 import { resolveLocale } from "@/lib/i18n/utils";
 import type { PublicBookingRouteContext, PublicBookingSubmission } from "./types";
 import { loadPublicBookingEvent, parseBookingGuestEmails } from "./utils";
@@ -18,7 +20,8 @@ const pageLocale = (request: Request) => resolveLocale(/(?:^|;\s*)mailflare-loca
 async function marketingNotice(found: { feedsMarketing: boolean; event: { id: string } }, locale: string) {
 	const db = getEnv().MARKETING_DB;
 	if (!db || !found.feedsMarketing) return null;
-	return (await readBookingMarketing(db, found.event.id)).consentText || calendarText(locale).marketingNotice;
+	const settings = await readBookingMarketing(db, found.event.id);
+	return settings.consentText || calendarText(locale)[settings.doubleOptIn ? "marketingConfirmNotice" : "marketingNotice"];
 }
 
 /** The widget needs the public key and the check needs the secret: with only one, neither is used. */
@@ -52,12 +55,24 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	if (!slot) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
 	if (!(await createBookedCalendarEvents(getEnv(), found.event, name, email, slot.startsAt, slot.endsAt, guestEmails, notes))) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
 	await sendBookingConfirmation(getEnv(), { event: found.event, hostName: found.hostName, guestName: name, guestEmail: email, notes, startsAt: slot.startsAt, endsAt: slot.endsAt, locale, publicOrigin: new URL(request.url).origin });
+	let confirmMarketing = false;
 	try {
 		const notice = await marketingNotice(found, locale);
-		if (notice) await recordBookingContact(getEnv().MARKETING_DB!, { eventId: found.event.id, eventName: found.event.name, name, email, noticeText: notice });
+		const db = getEnv().MARKETING_DB;
+		// An address whose domain takes no mail is not worth keeping.
+		if (notice && db && !(await checkMailDomain(email.slice(email.lastIndexOf("@") + 1)))) {
+			confirmMarketing = (await recordBookingContact(db, {
+				eventId: found.event.id,
+				eventName: found.event.name,
+				name,
+				email,
+				noticeText: notice,
+				sendConfirmation: (to, token) => sendConfirmationMail(getEnv(), db, to, `agendamento ${found.event.name}`, token),
+			})).confirm;
+		}
 	} catch (error) {
 		// The meeting is booked: a marketing failure must not tell the person otherwise.
 		console.error("Booking contact was not recorded", error);
 	}
-	return NextResponse.json({ booked: true, startsAt: slot.startsAt, endsAt: slot.endsAt });
+	return NextResponse.json({ booked: true, confirmMarketing, startsAt: slot.startsAt, endsAt: slot.endsAt });
 }

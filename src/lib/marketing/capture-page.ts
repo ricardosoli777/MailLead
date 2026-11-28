@@ -26,11 +26,4 @@ export const confirmPage = () => page('<h1>Confirmar inscrição</h1><p>Clique n
 
 export const confirmedPage = () => page("<h1>Inscrição confirmada</h1><p>Pronto. Você pode sair quando quiser pelo link no fim de cada mensagem.</p>", 200, "Inscrição confirmada");
 
-export function confirmationMessage(sender: string, formName: string, url: string) {
-	const ignore = "Se não foi você, ignore esta mensagem: nada será enviado.";
-	return {
-		subject: `Confirme sua inscrição em ${sender}`.replace(/[\r\n]+/g, " "),
-		text: `Para confirmar sua inscrição (${formName}), abra:\n${url}\n\n${ignore}`,
-		html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#202124;max-width:480px;margin:0 auto;padding:24px"><p>Alguém pediu para inscrever este endereço em <strong>${esc(sender)}</strong> (${esc(formName)}).</p><p><a href="${esc(url)}" style="display:inline-block;background:#0b57d0;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 28px;border-radius:8px">Confirmar inscrição</a></p><p style="font-size:13px;color:#5f6368">${ignore}</p></div>`,
-	};
-}
+export { confirmationMessage } from "./confirmation-utils";

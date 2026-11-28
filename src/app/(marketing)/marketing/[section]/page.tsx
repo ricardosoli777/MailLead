@@ -6,6 +6,7 @@ import { AiSettingsPanel } from "@/components/marketing/ai-settings-panel";
 import { BackupPanel } from "@/components/marketing/backup-panel";
 import { CampaignManager } from "@/components/marketing/campaign-manager";
 import { CaptureManager } from "@/components/marketing/capture-manager";
+import { ConfirmationPanel } from "@/components/marketing/confirmation-panel";
 import { ContactManager } from "@/components/marketing/contact-manager";
 import { FlowManager } from "@/components/marketing/flow-manager";
 import { HelpPanel } from "@/components/marketing/help-panel";
@@ -27,6 +28,7 @@ function Section({ id }: { id: MarketingSection }) {
 		case "contatos": return <ContactManager />;
 		case "listas": return <ListManager onFormCreated={editForm} />;
 		case "captura": return <CaptureManager editId={formId} onEdit={editForm} />;
+		case "confirmacao": return <ConfirmationPanel />;
 		case "envio": return <SendingPanel />;
 		case "whatsapp": return <WhatsAppPanel />;
 		case "ia": return <AiSettingsPanel />;

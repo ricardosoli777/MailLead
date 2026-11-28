@@ -17,6 +17,7 @@ const english = {
 	slotTaken: "That time is no longer available.",
 	eventNotFound: "Booking event not found",
 	robotCheck: "Confirm you are not a robot and try again.",
+	marketingConfirmNotice: "After booking you will get an e-mail asking whether you also want our news. Nothing is sent unless you confirm.",
 	marketingNotice: "By booking, you agree to receive e-mails about this meeting and news from us. You can unsubscribe at any time.",
 };
 
@@ -36,6 +37,7 @@ const portuguese: typeof english = {
 	slotTaken: "Esse horário não está mais disponível.",
 	eventNotFound: "Agendamento não encontrado",
 	robotCheck: "Confirme que você não é um robô e tente de novo.",
+	marketingConfirmNotice: "Depois de agendar, você recebe um e-mail perguntando se também quer nossas novidades. Nada é enviado sem a sua confirmação.",
 	marketingNotice: "Ao agendar, você aceita receber e-mails sobre esta reunião e novidades nossas. Você pode sair quando quiser.",
 };
 

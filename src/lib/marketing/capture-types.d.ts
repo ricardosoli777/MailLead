@@ -6,4 +6,9 @@ export type CaptureHook = { id: string; name: string; listId: string; tags: stri
 
 export type CaptureKey = { id: string; name: string; createdAt: number; lastUsedAt: number | null };
 
+/** What a pending sign-up without a capture form subscribes to once confirmed. `name` is the recorded origin. */
+export type PendingContext = { name: string; listId: string; tags: string[]; consentText: string };
+
+export type PendingRequest = { formId: string; email: string; name: string; fields?: Record<string, string>; phone?: string; context?: PendingContext };
+
 export type SubmitResult = { ok: true; confirm: boolean } | { ok: false; error: string };

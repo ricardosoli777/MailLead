@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, DatabaseBackup, FileText, HelpCircle, Inbox, Smartphone, Plus, Route, Send, Users, Webhook } from "@/components/icons";
+import { Bot, Check, DatabaseBackup, FileText, HelpCircle, Inbox, Smartphone, Plus, Route, Send, Users, Webhook } from "@/components/icons";
 import { NavItem } from "@/components/components-nav";
 import { SidebarFooter } from "@/components/sidebar-footer";
 import { SidebarHeader } from "@/components/sidebar-header";
@@ -8,7 +8,7 @@ import { SidebarScaffold } from "@/components/sidebar-scaffold";
 import { useSidebar } from "@/components/sidebar-state";
 import { MARKETING_SECTIONS, type MarketingSection } from "./marketing-sections";
 
-const ICONS: Record<MarketingSection, typeof Send> = { funis: Route, campanhas: Send, modelos: FileText, contatos: Users, listas: Plus, captura: Inbox, envio: Send, whatsapp: Smartphone, ia: Bot, backup: DatabaseBackup, ajuda: HelpCircle };
+const ICONS: Record<MarketingSection, typeof Send> = { funis: Route, campanhas: Send, modelos: FileText, contatos: Users, listas: Plus, captura: Inbox, confirmacao: Check, envio: Send, whatsapp: Smartphone, ia: Bot, backup: DatabaseBackup, ajuda: HelpCircle };
 
 export function MarketingNav({ onNavigate }: { onNavigate?: () => void }) {
 	const { minimal } = useSidebar();
@@ -18,7 +18,7 @@ export function MarketingNav({ onNavigate }: { onNavigate?: () => void }) {
 	};
 	const groups: [string, MarketingSection[]][] = [
 		["Criar", ["funis", "campanhas", "modelos"]],
-		["Público", ["contatos", "listas", "captura"]],
+		["Público", ["contatos", "listas", "captura", "confirmacao"]],
 		["Configurações", ["envio", "whatsapp", "ia", "backup"]],
 	];
 	return (

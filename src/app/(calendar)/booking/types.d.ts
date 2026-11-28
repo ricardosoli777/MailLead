@@ -23,6 +23,7 @@ export type BookingEvent = {
 	marketingListId?: string;
 	marketingTags?: string;
 	marketingConsent?: string;
+	marketingDoubleOptIn?: boolean;
 	isTemplate?: true;
 };
 
@@ -46,6 +47,7 @@ export type BookingForm = {
 	marketingNewList: string;
 	marketingTags: string;
 	marketingConsent: string;
+	marketingDoubleOptIn: boolean;
 };
 
 export type BookingHost = { id: string; name: string; email: string; hasAvatar?: boolean };

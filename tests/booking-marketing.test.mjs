@@ -31,11 +31,15 @@ function database() {
 	return { prepare: (sql) => statement(sql), batch: async (statements) => { for (const item of statements) await item.run(); }, sqlite };
 }
 
-const person = { eventId: "book_1", eventName: "Conversa", name: "Ana", email: " Ana@Gmail.com ", noticeText: "Aceito receber" };
+const mails = [];
+const person = { eventId: "book_1", eventName: "Conversa", name: "Ana", email: " Ana@Gmail.com ", noticeText: "Aceito receber", sendConfirmation: async (to, token) => mails.push({ to, token }) };
+const capture = await bundle("src/lib/marketing/capture.ts", "capture.mjs");
+const direct = (db) => booking.saveBookingMarketing(db, "book_1", booking.parseBookingMarketingInput({ marketingDoubleOptIn: false }));
 const contacts = async (db) => (await store.listContacts(db)).contacts.map((c) => ({ email: c.email, status: c.status, tags: c.tags, lists: c.lists.map((l) => l.name) }));
 
 test("a booking adds a consented contact to the default list with the free tag (R9.2, R9.5)", async () => {
 	const db = database();
+	await direct(db);
 	await booking.recordBookingContact(db, person);
 	await booking.recordBookingContact(db, person);
 	assert.deepEqual(await contacts(db), [{ email: "ana@gmail.com", status: "subscribed", tags: ["agendou-gratis"], lists: ["Agendamentos"] }]);
@@ -45,7 +49,7 @@ test("a booking adds a consented contact to the default list with the free tag (
 test("the type chooses the list and tags, and a deleted list falls back to the default", async () => {
 	const db = database();
 	const list = await store.createMailingList(db, "Clientes");
-	const settings = booking.parseBookingMarketingInput({ marketingListId: list.id, marketingTags: "VIP, mentoria", marketingConsent: "" });
+	const settings = booking.parseBookingMarketingInput({ marketingListId: list.id, marketingTags: "VIP, mentoria", marketingConsent: "", marketingDoubleOptIn: false });
 	await booking.saveBookingMarketing(db, "book_1", settings);
 	await booking.recordBookingContact(db, person);
 	let [contact] = await contacts(db);
@@ -59,6 +63,7 @@ test("the type chooses the list and tags, and a deleted list falls back to the d
 
 test("booking again does not bring back someone who unsubscribed (R9.6)", async () => {
 	const db = database();
+	await direct(db);
 	await booking.recordBookingContact(db, person);
 	const { contacts: [found] } = await store.listContacts(db);
 	await store.unsubscribeAll(db, found.id, "teste");
@@ -69,10 +74,23 @@ test("booking again does not bring back someone who unsubscribed (R9.6)", async 
 test("a request without the marketing fields changes nothing, and a new list is created once", async () => {
 	assert.equal(booking.parseBookingMarketingInput({ name: "x" }), null);
 	const db = database();
-	const settings = booking.parseBookingMarketingInput({ marketingNewList: "Mentoria", marketingListId: "", marketingTags: "" });
+	const settings = booking.parseBookingMarketingInput({ marketingNewList: "Mentoria", marketingListId: "", marketingTags: "", marketingDoubleOptIn: false });
 	await booking.saveBookingMarketing(db, "book_1", settings);
 	await booking.saveBookingMarketing(db, "book_1", settings);
 	await booking.recordBookingContact(db, person);
 	assert.deepEqual((await store.listMailingLists(db)).map((list) => list.name), ["Mentoria"]);
 	assert.deepEqual((await contacts(db))[0].lists, ["Mentoria"]);
+});
+
+test("by default the person joins only after confirming, and is not asked twice", async () => {
+	const db = database();
+	mails.length = 0;
+	assert.deepEqual(await booking.recordBookingContact(db, person), { confirm: true });
+	assert.deepEqual(await contacts(db), []);
+	assert.equal(mails.length, 1);
+	assert.equal(await capture.confirmSubscription(db, mails[0].token), true);
+	assert.deepEqual(await contacts(db), [{ email: "ana@gmail.com", status: "subscribed", tags: ["agendou-gratis"], lists: ["Agendamentos"] }]);
+	assert.equal(db.sqlite.prepare("SELECT source, text FROM marketing_consents").get().source, "agendamento Conversa (confirmado por e-mail)");
+	assert.deepEqual(await booking.recordBookingContact(db, person), { confirm: false });
+	assert.equal(mails.length, 1);
 });

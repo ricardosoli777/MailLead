@@ -3081,5 +3081,8 @@
 	"booking.embed.code": "Código para colar",
 	"booking.embed.preview": "Ver como fica",
 	"booking.embed.copy": "Copiar código",
-	"booking.embed.copied": "Copiado"
+	"booking.embed.copied": "Copiado",
+	"booking.editor.marketingConfirm": "Pedir confirmação por e-mail",
+	"booking.editor.marketingConfirmHint": "A pessoa só entra na lista depois de clicar no link que recebe. A reunião fica marcada de qualquer forma.",
+	"public.confirmNews": "Enviamos também um e-mail para você confirmar se quer receber nossas novidades."
 }

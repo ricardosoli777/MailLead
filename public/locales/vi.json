@@ -3037,5 +3037,8 @@
 	"booking.embed.code": "Code to paste",
 	"booking.embed.preview": "Preview",
 	"booking.embed.copy": "Copy code",
-	"booking.embed.copied": "Copied"
+	"booking.embed.copied": "Copied",
+	"booking.editor.marketingConfirm": "Ask to confirm by e-mail",
+	"booking.editor.marketingConfirmHint": "The person only joins the list after clicking the link sent to them. The meeting is booked either way.",
+	"public.confirmNews": "We also sent an e-mail to confirm whether you want our news."
 }

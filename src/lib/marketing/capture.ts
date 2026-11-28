@@ -1,6 +1,6 @@
 /** Capture forms with double opt-in, API keys and signed incoming webhooks (R6, I1-I3). */
 import { newId } from "@/lib/ids";
-import type { CaptureForm, CaptureHook, CaptureKey, FormField, SubmitResult } from "./capture-types";
+import type { CaptureForm, CaptureHook, CaptureKey, FormField, PendingContext, PendingRequest, SubmitResult } from "./capture-types";
 import { importContacts, unsubscribeAll } from "./contacts";
 import { cleanFields, emailHash, isValidEmail, normalizeEmail, normalizeTags, isRoleAddress } from "./contacts-utils";
 import { readPhone } from "./whatsapp";
@@ -185,6 +185,19 @@ export async function submitForm(
 		return { ok: true, confirm: false };
 	}
 
+	return requestConfirmation(db, { formId: form.id, email, name, fields, phone: phone ?? "" }, deps.sendConfirmation, now);
+}
+
+/**
+ * Stores a pending sign-up and mails the link, within the limits that keep it from being used to flood
+ * strangers. `context` is only for sign-ups that do not come from a capture form.
+ */
+export async function requestConfirmation(
+	db: D1Database,
+	{ formId, email, name, fields = {}, phone = "", context }: PendingRequest,
+	sendConfirmation: (email: string, name: string, token: string) => Promise<void>,
+	now = Date.now(),
+): Promise<SubmitResult> {
 	const done: SubmitResult = { ok: true, confirm: true };
 	// Nothing is sent to an address that bounced or complained.
 	const reason = await suppression(db, email);
@@ -196,9 +209,10 @@ export async function submitForm(
 
 	const token = randomSecret();
 	const hash = await sha256(token);
-	await db.prepare("INSERT INTO marketing_pending (token_hash, form_id, email, name, fields, phone, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(hash, form.id, email, name, JSON.stringify(fields), phone ?? "", now).run();
+	await db.prepare("INSERT INTO marketing_pending (token_hash, form_id, email, name, fields, phone, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(hash, formId, email, name, JSON.stringify(fields), phone, now).run();
+	if (context) await db.prepare("UPDATE marketing_pending SET context = ? WHERE token_hash = ?").bind(JSON.stringify(context), hash).run();
 	try {
-		await deps.sendConfirmation(email, name, token);
+		await sendConfirmation(email, name, token);
 	} catch (error) {
 		// Not sent, so a new attempt must not be held back.
 		await db.prepare("DELETE FROM marketing_pending WHERE token_hash = ?").bind(hash).run();
@@ -208,10 +222,10 @@ export async function submitForm(
 	return done;
 }
 
-type Pending = { form_id: string; email: string; name: string; fields: string; phone: string; confirmed_at: number | null };
+type Pending = { form_id: string; email: string; name: string; fields: string; phone: string; confirmed_at: number | null; context?: string };
 
 export async function findPending(db: D1Database, token: string, now = Date.now()): Promise<Pending | null> {
-	return db.prepare("SELECT form_id, email, name, fields, phone, confirmed_at FROM marketing_pending WHERE token_hash = ? AND created_at >= ?").bind(await sha256(token), now - CONFIRM_TTL_MS).first<Pending>();
+	return db.prepare("SELECT * FROM marketing_pending WHERE token_hash = ? AND created_at >= ?").bind(await sha256(token), now - CONFIRM_TTL_MS).first<Pending>();
 }
 
 /** The person clicked the button: consent is recorded now. */
@@ -219,8 +233,10 @@ export async function confirmSubscription(db: D1Database, token: string, now = D
 	const pending = await findPending(db, token, now);
 	if (!pending) return false;
 	if (pending.confirmed_at) return true;
-	const form = await getForm(db, pending.form_id);
+	const context = pending.context ? (JSON.parse(pending.context) as PendingContext) : null;
+	const form = context ?? (await getForm(db, pending.form_id));
 	if (!form) return false;
+	if (context && !(await db.prepare("SELECT 1 AS ok FROM marketing_lists WHERE id = ?").bind(context.listId).first())) return false;
 	const hash = await emailHash(pending.email);
 	const reason = await suppression(db, pending.email);
 	if (reason === "bounce" || reason === "complaint") return false;
@@ -229,8 +245,8 @@ export async function confirmSubscription(db: D1Database, token: string, now = D
 		await db.prepare("UPDATE marketing_list_members SET unsubscribed_at = ? WHERE unsubscribed_at IS NULL AND list_id <> ? AND contact_id IN (SELECT id FROM marketing_contacts WHERE email_hash = ?)").bind(now, form.listId, hash).run();
 		await db.prepare("DELETE FROM marketing_suppressions WHERE email_hash = ?").bind(hash).run();
 	}
-	await importContacts(db, [{ line: 1, email: pending.email, name: pending.name, fields: JSON.parse(pending.fields) }], { listId: form.listId, consent: { source: `formulário ${form.name} (confirmado por e-mail)`, text: form.consentText, consentedAt: now }, tags: form.tags, origin: "confirmação", now });
-	if (pending.phone && form.whatsappText) await allowWhatsApp(db, form, pending.email, pending.phone, true, now);
+	await importContacts(db, [{ line: 1, email: pending.email, name: pending.name, fields: JSON.parse(pending.fields) }], { listId: form.listId, consent: { source: `${context ? context.name : `formulário ${form.name}`} (confirmado por e-mail)`, text: form.consentText, consentedAt: now }, tags: form.tags, origin: "confirmação", now });
+	if (!context && pending.phone && "whatsappText" in form && form.whatsappText) await allowWhatsApp(db, form as CaptureForm, pending.email, pending.phone, true, now);
 	await db.prepare("UPDATE marketing_list_members SET unsubscribed_at = NULL WHERE list_id = ? AND contact_id IN (SELECT id FROM marketing_contacts WHERE email_hash = ?)").bind(form.listId, hash).run();
 	await db.prepare("UPDATE marketing_pending SET confirmed_at = ? WHERE token_hash = ?").bind(now, await sha256(token)).run();
 	return true;

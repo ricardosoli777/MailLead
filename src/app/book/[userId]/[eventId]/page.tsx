@@ -38,6 +38,7 @@ export default function PublicBookingEventPage() {
 	const [notice, setNotice] = useState<string | null>(null);
 	const [siteKey, setSiteKey] = useState<string | null>(null);
 	const [attempt, setAttempt] = useState(0);
+	const [askedToConfirm, setAskedToConfirm] = useState(false);
 	const [slots, setSlots] = useState<BookingSlot[]>([]);
 	const [timeZone, setTimeZone] = useState("UTC");
 	const [month, setMonth] = useState("");
@@ -113,7 +114,8 @@ export default function PublicBookingEventPage() {
 		setSubmitting(true);
 		setError("");
 		try {
-			await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken);
+			const result = await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken);
+			setAskedToConfirm(!!result.confirmMarketing);
 			setDone(true);
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : t("public.bookFailed"));
@@ -247,6 +249,7 @@ export default function PublicBookingEventPage() {
 					{done ? <div className="mt-5 flex flex-col items-center text-center">
 						<div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-green-700"><Check className="h-6 w-6" /></div>
 						<p className="text-sm text-neutral-600">{t("public.scheduledFor", { when: formatUserDate(selectedSlot.startsAt, { dateStyle: "full", timeStyle: "short", timeZone }) })}</p>
+						{askedToConfirm && <p className="mt-3 text-sm text-neutral-600">{t("public.confirmNews")}</p>}
 					</div> : <form onSubmit={(formEvent) => { formEvent.preventDefault(); void book(String(new FormData(formEvent.currentTarget).get("turnstileToken") ?? "")); }} className="mt-4 space-y-4 border-t border-neutral-200 pt-4">
 						<label className="block text-sm font-medium text-neutral-700">{t("public.name")} <span aria-hidden="true">*</span><Input required value={name} onChange={(input) => setName(input.target.value)} maxLength={120} autoComplete="name" className="mt-2" /></label>
 						<label className="block text-sm font-medium text-neutral-700">{t("public.email")} <span aria-hidden="true">*</span><Input required type="email" value={email} onChange={(input) => setEmail(input.target.value)} maxLength={254} autoComplete="email" className="mt-2" /></label>
