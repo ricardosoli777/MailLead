@@ -8,7 +8,7 @@ export const MARKETING_SECTIONS = [
 	{ id: "captura", label: "Captura" },
 	{ id: "confirmacao", label: "Confirmação" },
 	{ id: "envio", label: "Envio" },
-	{ id: "whatsapp", label: "WhatsApp" },
+	{ id: "whatsapp", label: "WhatsApp e avisos" },
 	{ id: "ia", label: "IA" },
 	{ id: "backup", label: "Backup" },
 	{ id: "ajuda", label: "Ajuda" },

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { availableBookingSlots } from "@/lib/booking/availability";
 import { getEnv } from "@/lib/cloudflare";
 import { createBookedCalendarEvents } from "@/lib/booking/create";
@@ -8,6 +8,7 @@ import { turnstileSiteKey, verifyTurnstileToken } from "@/lib/auth/turnstile";
 import { readBookingMarketing, recordBookingContact } from "@/lib/booking/marketing";
 import { calendarText } from "@/lib/calendar/mail-text-utils";
 import { checkMailDomain } from "@/lib/marketing/domain-check";
+import { alertNewLead } from "@/lib/lead-alert-send";
 import { sendConfirmationMail } from "@/lib/marketing/run";
 import { resolveLocale } from "@/lib/i18n/utils";
 import type { PublicBookingRouteContext, PublicBookingSubmission } from "./types";
@@ -73,6 +74,13 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	} catch (error) {
 		// The meeting is booked: a marketing failure must not tell the person otherwise.
 		console.error("Booking contact was not recorded", error);
+	}
+	const marketingDb = getEnv().MARKETING_DB;
+	if (marketingDb) {
+		const env = getEnv();
+		const when = new Date(slot.startsAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: found.event.timeZone });
+		// Sent after the answer, so the visitor never waits for the owner's phone.
+		after(() => alertNewLead(env, marketingDb, { origin: `Agendamento: ${found.event.name}`, name, email, when }));
 	}
 	return NextResponse.json({ booked: true, confirmMarketing, startsAt: slot.startsAt, endsAt: slot.endsAt });
 }

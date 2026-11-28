@@ -1,11 +1,12 @@
 /** Signed incoming webhook (I3): adds the person to the list and tags chosen when it was created. */
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { getEnv } from "@/lib/cloudflare";
 import { getHook, verifyHookSignature } from "@/lib/marketing/capture";
 import { overLimit, readSmallBody } from "@/lib/marketing/capture-public";
 import { importContacts } from "@/lib/marketing/contacts";
 import { cleanFields } from "@/lib/marketing/contacts-utils";
 import { checkMailDomain } from "@/lib/marketing/domain-check";
+import { alertNewLead } from "@/lib/lead-alert-send";
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
@@ -29,5 +30,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 		checkDomain: checkMailDomain,
 	});
 	if (report.rejected.length) return fail(report.rejected[0].reason, 422);
+	if (report.added) after(() => alertNewLead(env, db, { origin: `Webhook: ${hook.name}`, name: typeof input.name === "string" ? input.name : "", email: typeof input.email === "string" ? input.email : "" }));
 	return NextResponse.json({ ok: true, added: report.added, updated: report.updated });
 }

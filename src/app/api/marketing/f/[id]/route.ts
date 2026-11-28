@@ -2,12 +2,14 @@
  * Public capture form (I1). External pages may post to it, so there is no session and no Origin check.
  * GET only shows the form.
  */
+import { after } from "next/server";
 import { turnstileSiteKey, verifyTurnstileToken } from "@/lib/auth/turnstile";
 import { getEnv } from "@/lib/cloudflare";
 import { getForm, submitForm } from "@/lib/marketing/capture";
 import { checkInboxPage, formPage, notFoundPage, subscribedPage } from "@/lib/marketing/capture-page";
 import { overLimit, readSmallBody } from "@/lib/marketing/capture-public";
 import { checkMailDomain } from "@/lib/marketing/domain-check";
+import { alertNewLead } from "@/lib/lead-alert-send";
 import { sendConfirmationMail } from "@/lib/marketing/run";
 
 type Context = { params: Promise<{ id: string }> };
@@ -48,5 +50,7 @@ export async function POST(request: Request, context: Context) {
 		checkDomain: checkMailDomain,
 	});
 	if (!result.ok) return formPage(form, { ...input, siteKey, error: result.error, status: 422 });
+	// Sent after the answer, so the visitor never waits for the owner's phone.
+	after(() => alertNewLead(env, db, { origin: `Formulário: ${form.name}${result.confirm ? " (aguardando confirmação)" : ""}`, name: input.name, email: input.email, phone }));
 	return result.confirm ? checkInboxPage() : subscribedPage();
 }

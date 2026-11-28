@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { AudioRecorder } from "./audio-recorder";
+import { LeadAlertPanel } from "./lead-alert-panel";
 import { marketingRequest } from "./marketing-request";
 
 type State = { url: string; saved: boolean; status: { connected: boolean; name: string } | null; problem: string };
@@ -52,6 +53,8 @@ export function WhatsAppPanel() {
 	return (
 		<div className="max-w-3xl space-y-6">
 			{message && <p role="status" className={`rounded-xl px-4 py-3 text-sm ${message.error ? "bg-red-50 text-red-800" : "bg-green-50 text-green-800"}`}>{message.text}</p>}
+
+			<LeadAlertPanel />
 
 			<form className="space-y-3 rounded-3xl bg-white p-6" onSubmit={(event) => {
 				event.preventDefault();
