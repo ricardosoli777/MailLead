@@ -70,6 +70,7 @@ export function ShareDialog({ username, event, onClose }: ShareDialogProps) {
 					</div>
 					{qr && <div className="mt-4 flex flex-col items-center gap-2">
 						{/* A generated data URL: nothing for an image optimiser to do. */}
+						{/* eslint-disable-next-line @next/next/no-img-element */}
 						<img src={qr} alt={t("booking.share.qr")} className="h-48 w-48 rounded-lg bg-white" />
 						<a href={qr} download={`${event.slug}-qr.png`} className="text-sm font-medium text-blue-700 hover:underline">{t("booking.share.downloadQr")}</a>
 					</div>}
