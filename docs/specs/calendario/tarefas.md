@@ -70,8 +70,8 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 ### Onda 6: pagamentos (R12, R16)
 - [ ] 6.1 Contrato de pagamento e segurada de horário. Construído: booking_payments nos três bancos e backups, estado aguardando pagamento, hold de 31 minutos com expiração e recuperação de holds órfãos, preço imutável por reserva, confirmação idempotente e tratamento manual de pagamento tardio. Testado localmente; falta aceite com conta real
 - [ ] 6.2 Stripe: avulso. Construído: chaves cifradas, teste de API, configuração e guia no Suporte, preço/moeda por tipo do administrador principal, Checkout hospedado em nova aba (cartão), webhook com HMAC/corpo bruto/tempo, aprovação após pagar quando exigida e situação na tela Reservas. Testado com API simulada e webhooks assinados locais; falta validar ponta a ponta com uma conta Stripe de teste. Pix não habilitado
-- [ ] 6.3 Hotmart
-- [ ] 6.4a Ticto
+- ~~6.3 Hotmart~~ — cancelado por Rica em 2026-11-29; fora do escopo
+- ~~6.4a Ticto~~ — cancelado por Rica em 2026-11-29; fora do escopo
 - [ ] 6.4 Cupons
 - [ ] 6.5 Pacotes, assinatura e adicionais
 - [ ] 6.6 Reembolso e taxa de cancelamento

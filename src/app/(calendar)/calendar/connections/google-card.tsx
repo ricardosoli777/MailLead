@@ -62,11 +62,13 @@ export function GoogleCard({ connected }: { connected: boolean }) {
 			{known && <p role="status" className={known === "ok" ? "rounded-xl bg-green-50 px-4 py-3 text-sm text-green-800" : "rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"}>{t(`calendar.google.result.${known}`)}</p>}
 			{setup.configured
 				? (
-					// A plain form: leaving for Google is a full page navigation.
-					<form action="/api/booking/google/connect" method="get" className="flex justify-end">
-						<input type="hidden" name="zone" value={Intl.DateTimeFormat().resolvedOptions().timeZone} />
-						<Button type="submit" className="bg-blue-600 text-white hover:bg-blue-500">{t(connected ? "calendar.google.reconnect" : "calendar.google.connect")}</Button>
-					</form>
+					<div className="flex justify-end">
+						<Button type="button" onClick={() => {
+							// OAuth leaves the app. A GET form redirect can be blocked by form-action 'self'.
+							const query = new URLSearchParams({ zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+							window.location.assign(`/api/booking/google/connect?${query}`);
+						}} className="bg-blue-600 text-white hover:bg-blue-500">{t(connected ? "calendar.google.reconnect" : "calendar.google.connect")}</Button>
+					</div>
 				)
 				: <p className="text-sm text-neutral-700">{t(setup.admin ? "calendar.google.setupFirst" : "calendar.google.askAdmin")}</p>}
 

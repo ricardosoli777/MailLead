@@ -11,7 +11,7 @@ src/app/(calendar)/…           telas internas (menu próprio)
 src/app/book, src/app/c        páginas públicas
 src/app/api/booking, …/public  APIs internas e públicas
 src/lib/booking/               regras: vagas, reserva, ciclo, mensagens
-src/lib/booking/payments/      contrato de pagamento + stripe, hotmart, ticto
+src/lib/booking/payments/      contrato de pagamento + stripe
 src/lib/integrations/          conexões OAuth + google, microsoft, zoom, caldav, ics
 src/lib/messaging/sms/         contrato de SMS + provedor
 ```
@@ -64,10 +64,11 @@ Ao confirmar, o app grava os envios futuros em `booking_messages` com chave úni
 
 ## Integrações
 
+Decisão de Rica em 2026-11-29: manter apenas Stripe para cobrança no MailLead. Hotmart e Ticto saíram do escopo antes de qualquer integração ser implementada. PayPal é uma possibilidade futura, sem implementação autorizada. Os nomes reservados no enum persistido são legado do planejamento e não habilitam provedores.
+
 - Um contrato por tipo: `CalendarProvider` (ocupados, criar, atualizar, excluir), `MeetingProvider` (link), `PaymentProvider` (iniciar, interpretar aviso, reembolsar), `SmsProvider` (enviar, situação). Adicionar provedor não mexe no fluxo de reserva.
 - OAuth com `state` de uso único e PKCE onde houver. Tokens cifrados com a chave `CONFIG_ENCRYPTION_KEY`; nunca voltam à tela nem aos logs.
 - **Stripe:** Checkout hospedado ou elementos do Stripe; confirmação só por webhook com assinatura. Pix depende de a conta Stripe estar habilitada: conferir antes da onda 6.
-- **Hotmart:** o cliente é levado ao checkout do produto; a confirmação vem pelo webhook, casada pela referência da reserva. Conferir na documentação o que a Hotmart permite repassar antes de implementar.
 - **Google:** pedir o menor escopo possível. Com o app em modo de teste o Google expira o acesso em poucos dias, então publicar em produção antes de depender dele.
 - Antes de cada integração, ler a documentação oficial atual do provedor.
 
@@ -87,14 +88,11 @@ Documentação oficial consultada nesta implementação:
 | Provedor | Campos | Aviso recebido | Documentação |
 |---|---|---|---|
 | Stripe | chave secreta (de preferência restrita), segredo do webhook (`whsec_`) | cabeçalho `Stripe-Signature` sobre o corpo bruto; Pix só confirma em `checkout.session.async_payment_succeeded` | https://docs.stripe.com/webhooks |
-| Hotmart | `client_id`, `client_secret`, token Basic, `hottok` | cabeçalho `X-HOTMART-HOTTOK` | https://developers.hotmart.com/docs/en/2.0.0/webhook/purchase-webhook/ |
-| Ticto | token do webhook 2.0; `client_id` e `client_secret` se usarmos a API | campo `token` no corpo; pago = `status: authorized` | https://xavier.ticto.dev/docs/v2 |
 | Google | ID e segredo do cliente OAuth | OAuth | documentação da Google Calendar API |
 | Microsoft | ID do locatário, ID e segredo do aplicativo | OAuth | Microsoft Graph |
 | Zoom | ID e segredo do aplicativo | OAuth | Zoom App Marketplace |
 | Pixels e analytics | identificador de cada um | não se aplica | de cada provedor |
 
-Ticto e Hotmart autenticam o aviso por um segredo fixo, sem assinatura do corpo. Por isso: comparação em tempo constante, conferência de produto, oferta e valor contra a reserva, idempotência pela transação e, quando a API permitir, consulta da transação antes de confirmar. A documentação da Ticto não descreve reenvio; o app precisa de conferência manual da reserva pendente. Falta confirmar como levar a referência da reserva até o checkout e de volta (Ticto: `url_params`/`sck`; Hotmart: `sck`/`xcod`).
 
 ## Incorporação em outros sites
 

@@ -3417,7 +3417,7 @@
 	"payments.step.type": "Teste a conexão. Depois abra Tipos de reunião, ligue Cobrar por esta reunião, escolha preço e moeda e salve. Teste uma reserva e a entrega do webhook no modo de teste antes de usar chaves de produção.",
 	"payments.secretKey": "Chave secreta do Stripe",
 	"payments.webhookSecret": "Segredo de assinatura do webhook",
-	"payments.limits": "Disponível: cobrança avulsa por cartão. Pix, Hotmart, Ticto, cupons, pacotes, assinaturas e reembolsos automáticos ainda estão pendentes. Taxas são do Stripe. Remover as chaves interrompe a integração local e não reembolsa pagamentos.",
+	"payments.limits": "Disponível: cobrança avulsa por cartão. Pix, cupons, pacotes, assinaturas e reembolsos automáticos ainda estão pendentes. Taxas são do Stripe. Remover as chaves interrompe a integração local e não reembolsa pagamentos.",
 	"payments.returnTitle": "Confira a confirmação da sua reserva",
 	"payments.returnBody": "Voltar do checkout não confirma a reunião. Se o pagamento foi aprovado dentro do prazo, aguarde o e-mail do MailLead; alguns tipos também precisam de aprovação do anfitrião. Se você não pagou, o horário será liberado ao fim do prazo. Se pagou e não recebeu confirmação, fale com o anfitrião antes de pagar novamente.",
 	"payments.publicPrice": "Preço: {price}. O horário fica reservado por até 31 minutos para concluir o pagamento.",

@@ -91,7 +91,7 @@ Formato: **QUANDO** acontece algo, **O SISTEMA DEVE** fazer algo. "Aceite" é co
 - R11.1 Google Meet, Zoom e Microsoft Teams: link gerado por reserva, atualizado na remarcação e removido no cancelamento.
 
 ### R12. Pagamentos
-- R12.1 Provedores conectáveis: **Stripe** (cobrança dentro do fluxo), **Hotmart** e **Ticto** (checkout do provedor com confirmação automática) e outros pelo mesmo contrato.
+- R12.1 Provedor de cobrança: **Stripe**. PayPal é uma possibilidade futura, sem implementação autorizada. Hotmart e Ticto foram retirados do escopo por Rica em 2026-11-29.
 - R12.2 Reunião avulsa paga, pacote de sessões, assinatura e adicionais.
 - R12.3 Cupons: percentual, valor fixo ou grátis; por tipo; validade; limite total e por pessoa.
 - R12.4 O horário fica reservado por tempo limitado durante o pagamento e volta a ficar livre se falhar.
@@ -140,12 +140,10 @@ Formato: **QUANDO** acontece algo, **O SISTEMA DEVE** fazer algo. "Aceite" é co
 | App no Microsoft Entra | Outlook e Teams | sem custo |
 | App no Zoom Marketplace | Zoom | depende do plano Zoom |
 | Conta e chaves no Stripe | cobrança | taxas do Stripe |
-| Produto e webhook na Hotmart | cobrança | taxas da Hotmart |
-| Produto e webhook na Ticto | cobrança | taxas da Ticto |
 | Provedor de SMS | SMS | por mensagem |
 | Domínio próprio no Cloudflare | página com seu endereço | o do domínio |
 
 ## Em aberto
 
-- **Q1.** Respondida: a terceira forma de pagamento é a **Ticto**.
+- **Q1.** Revisada por Rica em 2026-11-29: manter somente Stripe; Hotmart e Ticto cancelados porque a cobrança é feita nas próprias plataformas. A escolha anterior da Ticto fica substituída por esta decisão. PayPal pode ser avaliado futuramente, sem compromisso de implementação.
 - **Q2.** Qual provedor de SMS (definir antes da onda 7).

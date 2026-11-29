@@ -3480,7 +3480,7 @@
 	"payments.step.type": "Test the connection. Then open Meeting types, enable Charge for this meeting, set price and currency, and save. Test a booking and webhook delivery in test mode before using live keys.",
 	"payments.secretKey": "Stripe secret key",
 	"payments.webhookSecret": "Webhook signing secret",
-	"payments.limits": "Available: one-time card payments. Pix, Hotmart, Ticto, coupons, packages, subscriptions and automatic refunds are still pending. Stripe charges its own fees. Removing keys stops the local integration and does not refund payments.",
+	"payments.limits": "Available: one-time card payments. Pix, coupons, packages, subscriptions and automatic refunds are still pending. Stripe charges its own fees. Removing keys stops the local integration and does not refund payments.",
 	"payments.returnTitle": "Check your booking confirmation",
 	"payments.returnBody": "Returning from Checkout does not confirm a meeting. If payment was approved within the time limit, wait for the MailLead email; some types also require host approval. If you did not pay, the time is released when the hold expires. If you paid but have no confirmation, contact the host before paying again.",
 	"payments.publicPrice": "Price: {price}. The time is held for up to 31 minutes to complete payment.",

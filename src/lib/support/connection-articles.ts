@@ -23,7 +23,7 @@ export const CONNECTION_ARTICLES: SupportArticle[] = [
 		"Abra um tipo de reunião, ligue Cobrar por esta reunião, informe preço e moeda e salve. O visitante verá o preço antes de continuar ao checkout seguro do Stripe, em outra aba.",
 		"O horário fica reservado por até 31 minutos. A reunião só é confirmada após um aviso válido de pagamento do Stripe, nunca apenas por voltar do checkout. Se houver aprovação manual no tipo, o pagamento encaminha a reserva para aprovação.",
 		"Ao testar, use os cartões de teste fornecidos pelo Stripe, sem cartão real. Para cobrar de verdade, conclua a ativação da sua conta Stripe e substitua a chave e o segredo do webhook pelos do modo de produção.",
-		"Nesta etapa, pagamentos avulsos por cartão estão disponíveis. Pix, Hotmart, Ticto, cupons, pacotes, assinaturas e reembolsos automáticos ainda não foram entregues. Um pagamento recebido após liberar o horário exige conferência e, se necessário, reembolso manual no Stripe.",
+		"Nesta etapa, pagamentos avulsos por cartão estão disponíveis. Pix, cupons, pacotes, assinaturas e reembolsos automáticos ainda não foram entregues. Hotmart e Ticto não fazem parte das integrações do MailLead. Um pagamento recebido após liberar o horário exige conferência e, se necessário, reembolso manual no Stripe.",
 	] },
 	{ id: "connect-google", area: "Calendário", title: "Como conecto o Google Agenda e o Meet pelo botão?", keywords: "conectar google agenda gmail meet selecionar escolher conta botao autorizar oauth", href: "/calendar/connections", steps: [
 		"Abra Calendário > Agendas externas > Google Agenda e Meet.",
@@ -37,6 +37,8 @@ export const CONNECTION_ARTICLES: SupportArticle[] = [
 		"Entre como administrador principal e abra Calendário > Agendas externas > Chaves do app Google. Os links Abrir levam às telas oficiais de cada passo.",
 		"No Google Cloud, crie ou selecione um projeto, ative a Google Calendar API e configure a tela de consentimento. Para atender outras contas, configure o público permitido pelo seu projeto.",
 		"Crie um cliente OAuth do tipo Aplicativo da Web. Copie exatamente a URI de redirecionamento mostrada no MailLead para as URIs autorizadas do cliente.",
+		"Já usar o Google Agenda em outra ferramenta não fornece as chaves dela ao MailLead. Se você já tem um projeto com a Calendar API ativada, pode criar nele um cliente OAuth separado chamado MailLead, sem alterar as credenciais das outras ferramentas.",
+		"Para localizar as credenciais, abra Google Cloud > Google Auth Platform > Clientes e selecione o projeto e o cliente OAuth. O Client ID pode ser consultado depois, mas o Client secret completo só fica visível ao criar o segredo. Se não o guardou, crie um cliente separado para o MailLead ou adicione um novo segredo ao cliente que você administra; não exclua segredos usados por outras ferramentas.",
 		"Copie Client ID e Client secret para os campos correspondentes e clique em Salvar chaves. O segredo fica cifrado e não é mostrado novamente.",
 		"Depois, cada pessoa usa Conectar Google, escolhe a própria conta e autoriza. As chaves da instalação não precisam ser copiadas para cada usuário.",
 		"Em modo de teste, o Google pode exigir usuários de teste e expirar a autorização em poucos dias. Confira o estado de publicação no Google antes de depender da conexão; ele pode exigir verificação do aplicativo.",

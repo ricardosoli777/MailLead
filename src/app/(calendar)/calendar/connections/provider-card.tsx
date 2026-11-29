@@ -50,7 +50,10 @@ export function ProviderCard({ provider, onChange }: { provider: BookingProvider
 				<Button type="button" variant="ghost" disabled={busy} onClick={() => void send("POST")}>{t("calendar.provider.test")}</Button>
 				<Button type="button" variant="ghost" disabled={busy} onClick={() => { if (confirm === "connection") void send("DELETE"); else setConfirm("connection"); }}>{t(confirm === "connection" ? "calendar.external.confirmRemove" : "calendar.external.remove")}</Button>
 			</>}
-			<form action={`${path}/connect`} method="get"><input type="hidden" name="zone" value={Intl.DateTimeFormat().resolvedOptions().timeZone} /><Button type="submit" disabled={busy} className="bg-blue-600 text-white hover:bg-blue-500">{t(setup.connected ? "calendar.google.reconnect" : "calendar.provider.connect")}</Button></form>
+			<Button type="button" disabled={busy} onClick={() => {
+				const query = new URLSearchParams({ zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+				window.location.assign(`${path}/connect?${query}`);
+			}} className="bg-blue-600 text-white hover:bg-blue-500">{t(setup.connected ? "calendar.google.reconnect" : "calendar.provider.connect")}</Button>
 		</div> : <p className="text-sm text-neutral-700">{t(setup?.admin ? "calendar.google.setupFirst" : "calendar.provider.askAdmin")}</p>}
 		{setup?.admin && <details open={!setup.configured} className="rounded-xl bg-neutral-50 p-3">
 			<summary className="cursor-pointer text-sm font-medium text-neutral-800">{t("calendar.provider.setup")}</summary>
