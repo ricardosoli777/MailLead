@@ -85,6 +85,7 @@ Formato: **QUANDO** acontece algo, **O SISTEMA DEVE** fazer algo. "Aceite" é co
 - R10.1 Conectar Google, Microsoft, Apple/CalDAV e URL ICS, várias contas.
 - R10.2 Horários ocupados externos bloqueiam o agendamento.
 - R10.3 A reserva é criada, atualizada e removida no calendário externo escolhido.
+- R10.4 Ao conectar uma agenda externa, ela aparece no Calendário, com opção de mostrar/ocultar e identificação de origem. Pedido explícito de Rica em 2026-11-29: conexão deve aparecer no lugar da agenda. Primeira entrega: títulos/horários da agenda principal Google, consulta sem edição local; outros provedores exibem intervalos ocupados da última leitura.
 - Aceite: se a conexão cair, o dono é avisado e o tipo segue a política escolhida (pausar ou aceitar).
 
 ### R11. Videochamada

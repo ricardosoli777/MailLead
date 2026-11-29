@@ -37,7 +37,7 @@ function DayEventsImpl({ day, events, currentTime, busy, activeEventId, onEdit, 
 				const handleHeight = Math.max(4, Math.min(10, position.height / 3));
 				return (
 					<Fragment key={event.id}>
-						<button type="button" draggable={!busy && !isPendingInvite(event)} onClick={() => onEdit(event)}
+						<button type="button" draggable={!event.externalSource && !busy && !isPendingInvite(event)} onClick={() => onEdit(event)}
 							onDragStart={(dragEvent: DragEvent<HTMLButtonElement>) => onDragStart(dragEvent, event)}
 							onDragEnd={onDragEnd}
 							title={`${event.title} · ${range}`}
@@ -47,7 +47,7 @@ function DayEventsImpl({ day, events, currentTime, busy, activeEventId, onEdit, 
 							{position.height >= 15 && <span className="block w-full truncate text-[12px] font-semibold leading-4">{event.title}</span>}
 							{position.height >= 34 && <span className="block w-full truncate text-[11px] leading-4 opacity-70">{range}</span>}
 						</button>
-						{!isPendingInvite(event) && edges.map((edge: EventResizeEdge) => (
+						{!event.externalSource && !isPendingInvite(event) && edges.map((edge: EventResizeEdge) => (
 							<button key={edge} type="button" draggable={false}
 								aria-label={t(edge === "start" ? "calendar.resizeEdge.start" : "calendar.resizeEdge.end", { title: event.title })}
 								onPointerDown={(pointerEvent: ReactPointerEvent<HTMLButtonElement>) => onResizeStart(pointerEvent, event, day, edge)}

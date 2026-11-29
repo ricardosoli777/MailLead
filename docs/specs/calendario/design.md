@@ -1,5 +1,13 @@
 # Calendário do MailLead: design
 
+## Visualização de agendas conectadas — 2026-11-29
+
+Pedido de Rica: ao conectar uma agenda, ela deve aparecer no Calendário. `/api/calendar/external` é privado por sessão e usuário, sem cache compartilhado, com intervalo máximo de 100 dias. Lê a agenda principal Google por `events.list` (escopo `calendar.events.owned` já concedido), recorrências expandidas pelo Google, paginação limitada, fuso da conexão e datas de dia inteiro. Não grava os compromissos remotos como eventos locais. Cópias de reservas do MailLead são reconhecidas pelo ID determinístico do Google e omitidas para evitar duplicidade.
+
+A grade de dia, semana, mês e lista inclui eventos externos; caixa por conexão controla apenas exibição. Ocultar não revoga nem altera o bloqueio de reservas. Consulta mostra origem e link Google validado; o editor local, arrastar e redimensionar não atuam nesses eventos. Falhas de leitura ficam visíveis por conexão. Google é relido ao mudar período ou clicar Atualizar agendas. Outlook, ICS e CalDAV mostram intervalos ocupados do cache existente, sem títulos; o alcance e atualização desse cache continuam os da conexão e são explicados no Suporte. Não há descoberta de calendários secundários nem novas permissões OAuth nesta entrega.
+
+Documentação oficial: https://developers.google.com/workspace/calendar/api/v3/reference/events/list .
+
 [Requisitos](requisitos.md) · **design** · [tarefas](tarefas.md)
 
 ## Encaixe na arquitetura atual

@@ -1,6 +1,9 @@
 import type { CalendarRepeat } from "@/lib/calendar/types";
 
 export type CalendarEvent = {
+  externalSource?: { id: string; name: string; url?: string };
+  allDay?: boolean;
+  blocksTime?: boolean;
   id: string;
   title: string;
   description: string;

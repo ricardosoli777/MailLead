@@ -14,6 +14,7 @@ await build({
 			export { SqliteDatabase } from "./server/runtime/sqlite-database.ts";
 			export { applyMigrations } from "./server/runtime/migrate.ts";
 			export * from "./src/lib/booking/google.ts";
+			export * from "./src/lib/booking/external-display.ts";
 			export { syncBookingToGoogle, syncNewBooking } from "./src/lib/booking/google-sync.ts";
 			export * from "./src/lib/booking/external.ts";
 			export { recordBooking } from "./src/lib/booking/bookings.ts";
@@ -81,6 +82,44 @@ async function book(env, start = "10:00", end = "11:00") {
 	return record.id;
 }
 const bookingRow = (database, id) => database.db.prepare("SELECT * FROM bookings WHERE id = ?").get(id);
+
+test("external overlays respect all-day timezone, cancellation and safe origin links", () => {
+	const item = {id:"remote",summary:"Title",start:{date:"2026-11-29"},end:{date:"2026-11-30"},htmlLink:"https://calendar.google.com/calendar/event?eid=abc"};
+	const value = lib.googleDisplayEvent(item,"connection","Google","America/Sao_Paulo");
+	assert.equal(value.startsAt,"2026-11-29T03:00:00.000Z");
+	assert.equal(value.allDay,true);
+	assert.equal(value.sourceName,"Google");
+	assert.ok(value.sourceUrl);
+	assert.equal(lib.googleDisplayEvent({...item,status:"cancelled"},"c","G","UTC"),null);
+	assert.equal(lib.googleDisplayEvent({...item,end:{date:"2026-11-28"}},"c","G","UTC"),null);
+	assert.equal(lib.googleDisplayEvent({...item,htmlLink:"https://calendar.google.com.evil.test/"},"c","G","UTC").sourceUrl,undefined);
+	assert.equal(lib.googleDisplayEvent({...item,transparency:"transparent"},"c","G","UTC").blocksTime,false);
+});
+
+test("external overlays paginate read-only, deduplicate local booking copies and isolate owners", async(t) => {
+	const {env}=await fixture(t);
+	await connect(env);
+	const bookingId=await book(env);
+	const ownId=await lib.googleEventId(bookingId);
+	const calls=[];
+	const net={fetch:async(url,init)=>{
+		calls.push({url,method:init.method});
+		if(url.endsWith('/token')) return Response.json({access_token:'access'});
+		const page=new URL(url).searchParams.get('pageToken');
+		const base={start:{dateTime:at('10:00')},end:{dateTime:at('11:00')}};
+		return Response.json(page ? {items:[{...base,id:'second',summary:'Second'}]} : {items:[{...base,id:ownId},{...base,id:'first',summary:'First'}],nextPageToken:'page2'});
+	}};
+	const result=await lib.externalCalendarDisplay(env,'host',new Date(at('00:00')),new Date(at('23:59')),net);
+	assert.equal(result.calendars.length,1);
+	assert.equal(result.calendars[0].error,false);
+	assert.deepEqual(result.events.map(e=>e.title),['First','Second']);
+	assert.ok(calls.every(c=>c.method==='GET'||c.url.endsWith('/token')));
+	assert.ok(!JSON.stringify(result).includes('refresh-token-secret'));
+	assert.deepEqual(await lib.externalCalendarDisplay(env,'other',new Date(at('00:00')),new Date(at('23:59')),net),{events:[],calendars:[]});
+	const failed=await lib.externalCalendarDisplay(env,'host',new Date(at('00:00')),new Date(at('23:59')),{fetch:async()=>Response.json({}, {status:403})});
+	assert.equal(failed.calendars[0].error,true);
+	assert.deepEqual(failed.events,[]);
+});
 
 test("the app keys and the token are sealed, and bad keys are refused", async (t) => {
 	const { env, database } = await fixture(t);

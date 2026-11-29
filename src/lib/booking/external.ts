@@ -119,6 +119,11 @@ export async function listExternalCalendars(env: CloudflareEnv, userId: string):
 	return (await rows(env, [userId])).flatMap((row) => { const item = parse(row); return item ? [view(item)] : []; }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Owner-only overlay support; secrets stay on the server. */
+export async function getExternalDisplayBusy(env: CloudflareEnv, userId: string, id: string): Promise<BusyInterval[]> {
+	return (await rows(env, [userId])).map(parse).find(item => item?.id === id)?.busy ?? [];
+}
+
 /** Reads the link first, so only one that works is kept. */
 export async function addExternalCalendar(env: CloudflareEnv, userId: string, input: { url: unknown; name: unknown; zone: unknown; onError: unknown; kind?: unknown; username?: unknown; password?: unknown }, net: ExternalNet = {}, now = Date.now()): Promise<ExternalCalendarView> {
 	const credentials = input.kind === "caldav" ? readCaldavCredentials(input) : null;

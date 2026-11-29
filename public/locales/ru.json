@@ -3453,5 +3453,14 @@
 	"payments.state.expired": "Payment hold expired",
 	"payments.state.late_paid": "Payment received without a confirmed time: review and manually refund if needed",
 	"payments.state.failed": "Payment not started",
-	"payments.manualRefund": "Cancelling the meeting does not refund the payment. Review and refund in Stripe if applicable."
+	"payments.manualRefund": "Cancelling the meeting does not refund the payment. Review and refund in Stripe if applicable.",
+	"calendar.overlay.title": "External calendars",
+	"calendar.overlay.busy": "Busy",
+	"calendar.overlay.failed": "Could not read the external calendar. Check Connections and try again.",
+	"calendar.overlay.busyOnly": "Busy times only (cached)",
+	"calendar.overlay.loading": "Reading calendars…",
+	"calendar.overlay.refresh": "Refresh calendars",
+	"calendar.overlay.close": "Close",
+	"calendar.overlay.readOnly": "External calendar event. Edit or delete it in the original service. Hiding this calendar only changes its display; busy times still block bookings.",
+	"calendar.overlay.open": "Open in Google Calendar"
 }

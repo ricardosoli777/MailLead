@@ -43,6 +43,7 @@ import {
 import clsx from "clsx";
 import { DialogFrame } from "@/components/dialog-frame";
 import { Select } from "@/components/ui/select";
+import type { ExternalDisplayCalendar, ExternalDisplayEvent } from "@/lib/booking/external-display-types";
 
 const eventFieldClass = "h-9 border-transparent bg-transparent px-2 shadow-none hover:bg-white/60 focus:border-blue-600 focus:bg-white focus:shadow-sm";
 // The header slot is a node in the layout; it never changes once mounted, so there is nothing to subscribe to.
@@ -53,6 +54,13 @@ const getServerHeaderSlot = () => null;
 export default function CalendarPage() {
   const { t } = useLanguage();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [externalEvents, setExternalEvents] = useState<CalendarEvent[]>([]);
+  const [externalCalendars, setExternalCalendars] = useState<ExternalDisplayCalendar[]>([]);
+  const [hiddenExternal, setHiddenExternal] = useState<string[]>([]);
+  const [externalVersion, setExternalVersion] = useState(0);
+  const [externalLoading, setExternalLoading] = useState(false);
+  const [externalFailed, setExternalFailed] = useState(false);
+  const [externalDetail, setExternalDetail] = useState<CalendarEvent | null>(null);
   const [loading, setLoading] = useState(true);
   const [eventsVersion, setEventsVersion] = useState(0);
   const [currentTime, setCurrentTime] = useState(() => Date.now());
@@ -175,12 +183,14 @@ export default function CalendarPage() {
 
   const hasOpenHours = bookingTypes.some((type) => type.enabled);
   const query = search.trim().toLowerCase();
-  const shownEvents = useMemo(() => !showEvents ? [] : !query ? events
-    : events.filter((event) => [event.title, event.location, event.description].some((value) => value?.toLowerCase().includes(query))), [events, showEvents, query]);
+  const shownEvents = useMemo(() => {
+    const visible = [...(showEvents ? events : []), ...externalEvents.filter(event => !hiddenExternal.includes(event.externalSource!.id))];
+    return query ? visible.filter(event => [event.title, event.location, event.description, event.externalSource?.name].some(value => value?.toLowerCase().includes(query))) : visible;
+  }, [events, externalEvents, hiddenExternal, showEvents, query]);
   // A day or longer goes to the "all day" row; the hour grid keeps the rest.
-  const timedEvents = useMemo(() => shownEvents.filter((event) => new Date(event.endsAt).getTime() - new Date(event.startsAt).getTime() < 86_400_000), [shownEvents]);
-  const longEvents = useMemo(() => shownEvents.filter((event) => new Date(event.endsAt).getTime() - new Date(event.startsAt).getTime() >= 86_400_000), [shownEvents]);
-  const meetings = useMemo(() => events.filter((event) => !isPendingInvite(event)), [events]);
+  const timedEvents = useMemo(() => shownEvents.filter((event) => !event.allDay && new Date(event.endsAt).getTime() - new Date(event.startsAt).getTime() < 86_400_000), [shownEvents]);
+  const longEvents = useMemo(() => shownEvents.filter((event) => event.allDay || new Date(event.endsAt).getTime() - new Date(event.startsAt).getTime() >= 86_400_000), [shownEvents]);
+  const meetings = useMemo(() => [...events.filter((event) => !isPendingInvite(event)), ...externalEvents.filter(event => event.blocksTime !== false)], [events, externalEvents]);
   const openByDay = useMemo(() => new Map(days.map((day) => [dateKey(day), openRangesForDay(bookingTypes, day, addDays(day, 1), getUserTimeZone(), timeOff, meetings)])), [days, bookingTypes, timeOff, meetings]);
   // The days the summary counts: what the grid shows, or the whole month.
   const summaryDays = useMemo(() => {
@@ -194,7 +204,7 @@ export default function CalendarPage() {
   const summary = useMemo(() => {
     const first = summaryDays[0];
     const end = addDays(summaryDays[summaryDays.length - 1], 1);
-    const inRange = events.filter((event) => new Date(event.startsAt) < end && new Date(event.endsAt) > first);
+    const inRange = [...events, ...externalEvents].filter((event) => new Date(event.startsAt) < end && new Date(event.endsAt) > first);
     let free = 0;
     for (const day of summaryDays) {
       const next = addDays(day, 1);
@@ -202,11 +212,11 @@ export default function CalendarPage() {
       const open = openRangesForDay(bookingTypes, day, next, getUserTimeZone(), timeOff, meetings);
       if (!open.length) continue;
       const minutes = (value: number) => Math.max(0, Math.min(24 * 60, (value - day.getTime()) / 60_000));
-      const busyTime = inRange.filter((event) => !isPendingInvite(event)).map((event) => ({ start: minutes(new Date(event.startsAt).getTime()), end: minutes(new Date(event.endsAt).getTime()) }));
+      const busyTime = inRange.filter((event) => !isPendingInvite(event) && event.blocksTime !== false).map((event) => ({ start: minutes(new Date(event.startsAt).getTime()), end: minutes(new Date(event.endsAt).getTime()) }));
       free += freeMinutes(open, busyTime, minutes(currentTime));
     }
     return { events: inRange.length, free };
-  }, [summaryDays, events, bookingTypes, currentTime, timeOff, meetings]);
+  }, [summaryDays, events, externalEvents, bookingTypes, currentTime, timeOff, meetings]);
   const effectiveRange: CalendarRangeMode = rangeMode === "open" && !hasOpenHours ? "business" : rangeMode;
   const hours = useMemo(() => {
     if (effectiveRange === "full") return { start: 0, end: 24 };
@@ -282,6 +292,28 @@ export default function CalendarPage() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [today, visibleDate, weekStart, view, eventsVersion, t]);
+
+  const [externalFor, setExternalFor] = useState({ visibleDate, view, externalVersion, eventsVersion, t });
+  if (externalFor.visibleDate !== visibleDate || externalFor.view !== view || externalFor.externalVersion !== externalVersion || externalFor.eventsVersion !== eventsVersion || externalFor.t !== t) {
+    setExternalFor({ visibleDate, view, externalVersion, eventsVersion, t });
+    setExternalLoading(true); setExternalFailed(false); setExternalEvents([]);
+  }
+
+  useEffect(() => {
+    let active = true;
+    const dates = monthGridDates(visibleDate);
+    const start = view === "month" ? dates[0] : view === "week" ? weekStart : startOfDay(visibleDate);
+    const end = view === "month" ? addDays(dates[41], 1) : addDays(start, view === "list" ? 90 : view === "week" ? 7 : 1);
+    void authFetch(`/api/calendar/external?start=${start.toISOString()}&end=${end.toISOString()}`)
+      .then(async response => { if (!response.ok) throw new Error("load"); return response.json() as Promise<{ calendars: ExternalDisplayCalendar[]; events: ExternalDisplayEvent[] }>; })
+      .then(data => {
+        if (!active) return;
+        setExternalCalendars(data.calendars);
+        setExternalEvents(data.events.map(event => ({ id: event.id, title: `${event.title || t("calendar.overlay.busy")} · ${event.sourceName}`, description: "", location: event.location, startsAt: event.startsAt, endsAt: event.endsAt, attendees: "[]", color: "#9333ea", repeat: "none", repeatDays: "[]", repeatAnchorDay: null, repeatUntil: null, excludedOccurrences: "[]", allDay: event.allDay, blocksTime: event.blocksTime, externalSource: { id: event.sourceId, name: event.sourceName, url: event.sourceUrl } })));
+      }).catch(() => { if (active) setExternalFailed(true); })
+      .finally(() => { if (active) setExternalLoading(false); });
+    return () => { active = false; };
+  }, [visibleDate, weekStart, view, externalVersion, eventsVersion, t]);
 
   useEffect(() => {
     if (!eventFromUrl) { openedEventFromUrl.current = null; return; }
@@ -394,6 +426,7 @@ export default function CalendarPage() {
   }
 
   function editEvent(event: CalendarEvent) {
+    if (event.externalSource) { setExternalDetail(event); return; }
     if (isPendingInvite(event)) { setPendingInvite(event); return; }
     setEditing(event);
     setTitle(event.title);
@@ -417,6 +450,7 @@ export default function CalendarPage() {
   }
 
   async function saveEventTimes(event: CalendarEvent, startsAt: Date, endsAt: Date) {
+    if (event.externalSource) return;
     if (startsAt.getTime() === new Date(event.startsAt).getTime() && endsAt.getTime() === new Date(event.endsAt).getTime()) {
       setDraggedEvent(null);
       setResizingEvent(null);
@@ -491,6 +525,7 @@ export default function CalendarPage() {
   }
 
   function startResize(pointerEvent: ReactPointerEvent<HTMLButtonElement>, event: CalendarEvent, day: Date, edge: EventResizeEdge) {
+    if (event.externalSource) return;
     if (pendingAction !== null) return;
     const column = pointerEvent.currentTarget.parentElement;
     if (!column) return;
@@ -543,6 +578,7 @@ export default function CalendarPage() {
   const onResizeEnd = useCallback((pointerEvent: ReactPointerEvent<HTMLButtonElement>) => handlers.current.finishResize(pointerEvent), []);
   const onResizeCancel = useCallback(() => handlers.current.cancelResize(), []);
   const onEventDragStart = useCallback((dragEvent: DragEvent<HTMLButtonElement>, event: CalendarEvent) => {
+    if (event.externalSource) { dragEvent.preventDefault(); return; }
     dragOffsetPixels.current = dragEvent.clientY - dragEvent.currentTarget.getBoundingClientRect().top;
     dragEvent.dataTransfer.setData("text/plain", event.id);
     dragEvent.dataTransfer.effectAllowed = "move";
@@ -568,6 +604,15 @@ export default function CalendarPage() {
       )}
 
       <section aria-busy={loading} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {(externalCalendars.length > 0 || externalLoading || externalFailed) && <div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 px-4 py-2 text-sm">
+          <span className="font-medium">{t("calendar.overlay.title")}</span>
+          {externalCalendars.map(calendar => <label key={calendar.id} className="flex items-center gap-2 rounded-lg bg-purple-50 px-3 py-1 text-purple-900">
+            <input type="checkbox" checked={!hiddenExternal.includes(calendar.id)} onChange={() => setHiddenExternal(current => current.includes(calendar.id) ? current.filter(id => id !== calendar.id) : [...current, calendar.id])} />
+            {calendar.name}{calendar.error ? ` · ${t("calendar.overlay.failed")}` : calendar.limited ? ` · ${t("calendar.overlay.busyOnly")}` : ""}
+          </label>)}
+          <Button type="button" size="sm" variant="ghost" disabled={externalLoading} onClick={() => setExternalVersion(value => value + 1)}>{t(externalLoading ? "calendar.overlay.loading" : "calendar.overlay.refresh")}</Button>
+          {externalFailed && <span role="status" className="text-red-700">{t("calendar.overlay.failed")}</span>}
+        </div>}
         <div className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain">
           <div className="sticky left-0">
             <CalendarToolbar view={view} onView={chooseView} eventCount={summary.events} freeTime={formatMinutes(summary.free)} hasOpenHours={hasOpenHours}
@@ -712,6 +757,15 @@ export default function CalendarPage() {
       </section>
 
       <CalendarSubscribeDialog open={subscribeOpen} onOpenChange={setSubscribeOpen} />
+      {externalDetail && createPortal(<div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/35 p-4">
+        <DialogFrame label={externalDetail.title} onClose={() => setExternalDetail(null)} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-xl">
+          <div className="flex items-start justify-between gap-3"><h2 className="font-semibold">{externalDetail.title}</h2><Button type="button" variant="ghost" onClick={() => setExternalDetail(null)} aria-label={t("calendar.overlay.close")}><X className="h-4 w-4" /></Button></div>
+          <p className="text-sm">{formatEventRange(externalDetail)}</p>
+          {externalDetail.location && <p className="break-words text-sm">{externalDetail.location}</p>}
+          <p className="text-sm text-neutral-600">{t("calendar.overlay.readOnly")}</p>
+          {externalDetail.externalSource?.url && <a href={externalDetail.externalSource.url} target="_blank" rel="noopener noreferrer" className="inline-block text-sm text-blue-700 underline">{t("calendar.overlay.open")}</a>}
+        </DialogFrame>
+      </div>, document.body)}
       <InviteResponseDialog event={pendingInvite} onClose={() => setPendingInvite(null)} onAnswered={() => setEventsVersion((version) => version + 1)} />
 
       {adding && createPortal(

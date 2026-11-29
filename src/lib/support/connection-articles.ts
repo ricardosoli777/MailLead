@@ -2,6 +2,14 @@ import type { SupportArticle } from "./types";
 
 /** Every connection guide states who prepares it, the user's steps and how to verify the result. */
 export const CONNECTION_ARTICLES: SupportArticle[] = [
+	{ id: "external-in-calendar", area: "Calendário", title: "Onde vejo minha agenda Google e os compromissos externos?", keywords: "google conectado nao aparece calendario eventos compromissos visualizar mostrar ocultar agenda externa", href: "/calendar", steps: [
+		"Depois de conectar em Calendário > Agendas externas, abra Calendário. A faixa Agendas externas mostra cada conexão com uma caixa para mostrar ou ocultar seus compromissos.",
+		"A agenda principal do Google mostra os títulos e horários no dia, semana, mês e lista. Navegue até a data do compromisso ou use a busca. Eventos de dia inteiro aparecem na faixa superior da grade.",
+		"Clique no compromisso para consultar horário, origem e local. Quando disponível, Abrir no Google Agenda leva à edição no Google; estes eventos não podem ser arrastados, editados nem excluídos pelo editor local.",
+		"Atualizar agendas relê os eventos do Google no período exibido. Se houver falha, a faixa informa o problema: confira a conexão em Agendas externas. Não é necessário copiar as chaves novamente.",
+		"Nas conexões Outlook, ICS e CalDAV, esta primeira visualização mostra somente os intervalos ocupados da última leitura, identificados pelo nome da agenda. Para atualizar essa leitura, use Ler agora em Agendas externas. Títulos e histórico fora do intervalo já lido não estão disponíveis nesses provedores nesta etapa.",
+		"Ocultar uma agenda altera somente a exibição. Seus horários ocupados continuam bloqueando novas reservas. A conexão Google atual utiliza apenas a agenda principal, não todas as agendas compartilhadas da conta.",
+	] },
 	{ id: "connect-overview", area: "Configurações", title: "Preciso conectar um serviço. Por onde começo?", keywords: "conectar servico integracao preparar configurar conta botao chaves senha teste", href: "/calendar/connections", steps: [
 		"Procure no Suporte pelo nome do serviço: Google Agenda, Outlook, Zoom, CalDAV, ICS, WhatsApp, Stripe, IA ou provedor de e-mail.",
 		"Quando o serviço oferece conexão por botão, o administrador prepara o aplicativo uma vez; depois cada pessoa escolhe sua conta e autoriza no próprio provedor.",

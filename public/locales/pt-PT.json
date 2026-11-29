@@ -3432,5 +3432,14 @@
 	"payments.state.expired": "Prazo de pagamento encerrado",
 	"payments.state.late_paid": "Pagamento recebido sem horário confirmado: confira e reembolse manualmente se necessário",
 	"payments.state.failed": "Pagamento não iniciado",
-	"payments.manualRefund": "Cancelar a reunião não reembolsa o pagamento. Confira e faça o reembolso no Stripe, se aplicável."
+	"payments.manualRefund": "Cancelar a reunião não reembolsa o pagamento. Confira e faça o reembolso no Stripe, se aplicável.",
+	"calendar.overlay.title": "Agendas externas",
+	"calendar.overlay.busy": "Ocupado",
+	"calendar.overlay.failed": "Não foi possível ler a agenda externa. Confira a conexão e tente novamente.",
+	"calendar.overlay.busyOnly": "Somente ocupados (última leitura)",
+	"calendar.overlay.loading": "Lendo agendas…",
+	"calendar.overlay.refresh": "Atualizar agendas",
+	"calendar.overlay.close": "Fechar",
+	"calendar.overlay.readOnly": "Compromisso de agenda externa. Edite ou exclua no serviço de origem. Ocultar esta agenda altera apenas a exibição; os horários ocupados continuam bloqueando reservas.",
+	"calendar.overlay.open": "Abrir no Google Agenda"
 }
