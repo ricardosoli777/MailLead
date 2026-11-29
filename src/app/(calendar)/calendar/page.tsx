@@ -215,8 +215,8 @@ export default function CalendarPage() {
       const busyTime = inRange.filter((event) => !isPendingInvite(event) && event.blocksTime !== false).map((event) => ({ start: minutes(new Date(event.startsAt).getTime()), end: minutes(new Date(event.endsAt).getTime()) }));
       free += freeMinutes(open, busyTime, minutes(currentTime));
     }
-    return { events: inRange.length, free };
-  }, [summaryDays, events, externalEvents, bookingTypes, currentTime, timeOff, meetings]);
+    return { events: shownEvents.filter(event => new Date(event.startsAt) < end && new Date(event.endsAt) > first).length, free };
+  }, [summaryDays, events, externalEvents, shownEvents, bookingTypes, currentTime, timeOff, meetings]);
   const effectiveRange: CalendarRangeMode = rangeMode === "open" && !hasOpenHours ? "business" : rangeMode;
   const hours = useMemo(() => {
     if (effectiveRange === "full") return { start: 0, end: 24 };
@@ -309,7 +309,7 @@ export default function CalendarPage() {
       .then(data => {
         if (!active) return;
         setExternalCalendars(data.calendars);
-        setExternalEvents(data.events.map(event => ({ id: event.id, title: `${event.title || t("calendar.overlay.busy")} · ${event.sourceName}`, description: "", location: event.location, startsAt: event.startsAt, endsAt: event.endsAt, attendees: "[]", color: "#9333ea", repeat: "none", repeatDays: "[]", repeatAnchorDay: null, repeatUntil: null, excludedOccurrences: "[]", allDay: event.allDay, blocksTime: event.blocksTime, externalSource: { id: event.sourceId, name: event.sourceName, url: event.sourceUrl } })));
+        setExternalEvents(data.events.map(event => ({ id: event.id, title: `${event.title || t("calendar.overlay.busy")} · ${event.sourceName}`, description: "", location: event.location, startsAt: event.startsAt, endsAt: event.endsAt, attendees: "[]", color: "#7c3aed", repeat: "none", repeatDays: "[]", repeatAnchorDay: null, repeatUntil: null, excludedOccurrences: "[]", allDay: event.allDay, blocksTime: event.blocksTime, externalSource: { id: event.sourceId, name: event.sourceName, url: event.sourceUrl } })));
       }).catch(() => { if (active) setExternalFailed(true); })
       .finally(() => { if (active) setExternalLoading(false); });
     return () => { active = false; };
