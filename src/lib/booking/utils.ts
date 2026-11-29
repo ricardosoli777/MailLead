@@ -1,4 +1,5 @@
 import { dateFromZonedFields, isValidTimeZone, zonedDateFields } from "@/lib/time/utils";
+import { readDates } from "./hours-utils";
 import type { BookingEventInput, BookingEventRecord, BookingTimeRange } from "./types";
 import { normalizeCalendarColor } from "@/lib/calendar/colors";
 
@@ -43,7 +44,7 @@ export function parseBookingEventInput(value: unknown): BookingEventInput | null
 	const hostIds = input.hostIds === undefined ? [] : input.hostIds;
 	if (!name || name.length > 120 || !isValidBookingSlug(slug) || description.length > 2000 || location.length > 240 || typeof input.durationMinutes !== "number" || !Number.isInteger(input.durationMinutes) || input.durationMinutes < 5 || input.durationMinutes > 480) return null;
 	if (!Array.isArray(hostIds) || hostIds.length > 20 || hostIds.some((id) => typeof id !== "string" || !id) || new Set(hostIds).size !== hostIds.length) return null;
-	if (!Array.isArray(weekdays) || !weekdays.length || weekdays.some((day) => !Number.isInteger(day) || day < 0 || day > 6) || new Set(weekdays).size !== weekdays.length) return null;
+	if (!Array.isArray(weekdays) || (!weekdays.length && !readDates(input.dates)?.some((item) => item.ranges.length)) || weekdays.some((day) => !Number.isInteger(day) || day < 0 || day > 6) || new Set(weekdays).size !== weekdays.length) return null;
 	const timeRanges: unknown = input.timeRanges ?? (typeof input.startTime === "string" && typeof input.endTime === "string" ? [{ startTime: input.startTime, endTime: input.endTime }] : null);
 	if (!Array.isArray(timeRanges) || !timeRanges.length || timeRanges.length > 12) return null;
 	if (timeRanges.some((range) => !range || typeof range !== "object" || typeof range.startTime !== "string" || typeof range.endTime !== "string" || !timePattern.test(range.startTime) || !timePattern.test(range.endTime) || timeToMinutes(range.startTime) % 15 !== 0 || timeToMinutes(range.endTime) % 15 !== 0 || timeToMinutes(range.endTime) - timeToMinutes(range.startTime) < (input.durationMinutes as number))) return null;

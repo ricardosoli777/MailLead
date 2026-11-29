@@ -20,6 +20,7 @@ import type { BookingEditorSection } from "./types";
 import { bookingFormWithName, matchBookingHost, nextBookingTimeRange, WEEKDAYS } from "./utils";
 import { BookingHostAvatar } from "./booking-host-avatar";
 import { BookingRulesCard, TimeOffCard } from "./booking-rules";
+import { SavedScheduleCard, SpecificDatesCard } from "./booking-hours";
 import { FormBuilder } from "@/components/forms/form-builder";
 
 const TABS = [
@@ -125,6 +126,7 @@ export function BookingEditor({ form, open, editingId, username, hosts, canManag
 							</div>
 						</>}
 						{tab === "availability" && <>
+							<SavedScheduleCard form={form} onChange={onChange} />
 							<div className={cardClass}>
 								<p className={labelClass}>{t("booking.editor.availableDays")}</p>
 								<div className="overflow-hidden rounded-xl border border-neutral-200">
@@ -146,6 +148,7 @@ export function BookingEditor({ form, open, editingId, username, hosts, canManag
 					</div>
 								<p className="text-xs text-neutral-500">{t("booking.editor.timesUse", { zone: form.timeZone })}</p>
 							</div>
+							<SpecificDatesCard dates={form.dates} onChange={(dates) => onChange({ ...form, dates })} />
 							<BookingRulesCard rules={form.rules} onChange={(rules) => onChange({ ...form, rules })} />
 							<TimeOffCard />
 						</>}

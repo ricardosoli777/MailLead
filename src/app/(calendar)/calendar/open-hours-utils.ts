@@ -1,6 +1,7 @@
 import { parseBookingTimeRanges, parseBookingWeekdays, timeToMinutes } from "../../../lib/booking/utils";
 import { dateFromZonedFields, zonedDateFields } from "../../../lib/time/utils";
 import { isDayOff } from "../../../lib/booking/rules-utils";
+import { hoursForDate } from "../../../lib/booking/hours-utils";
 import type { TimeOff } from "../../../lib/booking/rules-types";
 import type { BusyTime, MinuteRange, OpenHoursSource } from "./open-hours-types";
 
@@ -37,8 +38,9 @@ export function openRangesForDay(types: OpenHoursSource[], dayStart: Date, dayEn
 		base.setUTCHours(0, 0, 0, 0);
 		for (const offset of [-1, 0, 1]) {
 			const local = new Date(base.getTime() + offset * DAY_MS);
-			if (!weekdays.includes(local.getUTCDay()) || isDayOff(local.toISOString().slice(0, 10), timeOff)) continue;
-			for (const window of windows) {
+			const localDate = local.toISOString().slice(0, 10);
+			if (isDayOff(localDate, timeOff)) continue;
+			for (const window of hoursForDate(localDate, weekdays, windows, type.dates ?? [])) {
 				const at = (time: string) => dateFromZonedFields(new Date(local.getTime() + timeToMinutes(time) * 60_000), type.timeZone);
 				const start = at(window.startTime);
 				const end = at(window.endTime);

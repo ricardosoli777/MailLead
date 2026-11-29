@@ -1,5 +1,6 @@
 import type { BookingIntake } from "@/lib/booking/intake-types";
 import type { BookingRules } from "@/lib/booking/rules-types";
+import type { SpecificDate } from "@/lib/booking/hours-types";
 import type { BookingTimeRange } from "@/lib/booking/types";
 
 export type BookingEvent = {
@@ -28,6 +29,8 @@ export type BookingEvent = {
 	marketingDoubleOptIn?: boolean;
 	rules?: BookingRules;
 	intake?: BookingIntake;
+	dates?: SpecificDate[];
+	scheduleId?: string;
 	isTemplate?: true;
 };
 
@@ -54,6 +57,9 @@ export type BookingForm = {
 	marketingDoubleOptIn: boolean;
 	rules: BookingRules;
 	intake: BookingIntake;
+	dates: SpecificDate[];
+	/** The saved schedule these hours came from; empty for hours of its own. */
+	scheduleId: string;
 };
 
 export type BookingHost = { id: string; name: string; email: string; hasAvatar?: boolean };

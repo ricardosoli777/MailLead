@@ -18,6 +18,8 @@ import { listMailingLists } from "@/lib/marketing/contacts";
 import { saveBookingRules, withBookingRules } from "@/lib/booking/rules";
 import { readRules } from "@/lib/booking/rules-utils";
 import { saveIntake, withIntake } from "@/lib/booking/intake";
+import { saveHours, withHours } from "@/lib/booking/hours";
+import { readDates } from "@/lib/booking/hours-utils";
 import { readIntake } from "@/lib/booking/intake-utils";
 
 export async function GET(request: Request) {
@@ -31,7 +33,7 @@ export async function GET(request: Request) {
 	const marketing = user.isPrimaryAdmin ? env.MARKETING_DB : undefined;
 	let events = await withConfirmationTemplates(db, await db.select().from(bookingEvents).where(eq(bookingEvents.userId, user.id)).orderBy(bookingEvents.createdAt));
 	if (marketing) events = await withBookingMarketing(marketing, events);
-	events = await withIntake(db, await withBookingRules(db, events));
+	events = await withHours(db, await withIntake(db, await withBookingRules(db, events)));
 	const [currentUser] = await db.select({ avatarKey: users.avatarKey }).from(users).where(eq(users.id, user.id)).limit(1);
 	const canManageHosts = user.role === "admin";
 	return NextResponse.json({ events, username, currentUser: { id: user.id, name: user.name, email: user.email, hasAvatar: !!currentUser?.avatarKey }, canManageHosts, hosts: canManageHosts ? await listBookingHostCandidates(db, user.id) : [], marketingLists: marketing ? await listMailingLists(marketing) : null });
@@ -46,6 +48,8 @@ export async function POST(request: Request) {
 	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
 	const body = await request.json().catch(() => null);
 	const input = parseBookingEventInput(body);
+	const sentDates = (body as { dates?: unknown } | null)?.dates;
+	if (sentDates !== undefined && !readDates(sentDates)) return NextResponse.json({ error: "Check the specific dates." }, { status: 400 });
 	const confirmation = parseConfirmationTemplateInput(body);
 	if (!input) return NextResponse.json({ error: "Enter valid booking details and availability." }, { status: 400 });
 	if (confirmation === null) return NextResponse.json({ error: "Check the confirmation email's subject and message." }, { status: 400 });
@@ -71,7 +75,8 @@ export async function POST(request: Request) {
 		if (rules !== undefined) await saveBookingRules(db, event.id, user.id, readRules(rules));
 		const intake = (body as { intake?: unknown } | null)?.intake;
 		if (intake !== undefined) await saveIntake(db, event.id, user.id, readIntake(intake));
-		let [saved] = await withIntake(db, await withBookingRules(db, await withConfirmationTemplates(db, [event])));
+		await saveHours(db, event.id, user.id, (body ?? {}) as { dates?: unknown; scheduleId?: unknown });
+		let [saved] = await withHours(db, await withIntake(db, await withBookingRules(db, await withConfirmationTemplates(db, [event]))));
 		const marketing = user.isPrimaryAdmin ? env.MARKETING_DB : undefined;
 		if (marketing) {
 			const settings = parseBookingMarketingInput(body);

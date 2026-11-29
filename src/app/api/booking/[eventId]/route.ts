@@ -18,6 +18,8 @@ import { removeEntry } from "@/lib/marketing/confirmation";
 import { removeBookingRules, saveBookingRules, withBookingRules } from "@/lib/booking/rules";
 import { readRules } from "@/lib/booking/rules-utils";
 import { saveIntake, withIntake } from "@/lib/booking/intake";
+import { saveHours, withHours } from "@/lib/booking/hours";
+import { readDates } from "@/lib/booking/hours-utils";
 import { readIntake } from "@/lib/booking/intake-utils";
 
 export async function PATCH(request: Request, { params }: BookingEventRouteContext) {
@@ -29,6 +31,8 @@ export async function PATCH(request: Request, { params }: BookingEventRouteConte
 	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
 	const body = await request.json().catch(() => null);
 	const input = parseBookingEventInput(body);
+	const sentDates = (body as { dates?: unknown } | null)?.dates;
+	if (sentDates !== undefined && !readDates(sentDates)) return NextResponse.json({ error: "Check the specific dates." }, { status: 400 });
 	if (!input) return NextResponse.json({ error: "Enter valid booking details and availability." }, { status: 400 });
 	const confirmation = parseConfirmationTemplateInput(body);
 	if (confirmation === null) return NextResponse.json({ error: "Check the confirmation email's subject and message." }, { status: 400 });
@@ -47,7 +51,8 @@ export async function PATCH(request: Request, { params }: BookingEventRouteConte
 		if (rules !== undefined) await saveBookingRules(db, event.id, user.id, readRules(rules));
 		const intake = (body as { intake?: unknown } | null)?.intake;
 		if (intake !== undefined) await saveIntake(db, event.id, user.id, readIntake(intake));
-		let [saved] = await withIntake(db, await withBookingRules(db, await withConfirmationTemplates(db, [event])));
+		await saveHours(db, event.id, user.id, (body ?? {}) as { dates?: unknown; scheduleId?: unknown });
+		let [saved] = await withHours(db, await withIntake(db, await withBookingRules(db, await withConfirmationTemplates(db, [event]))));
 		const marketing = user.isPrimaryAdmin ? env.MARKETING_DB : undefined;
 		if (marketing) {
 			const settings = parseBookingMarketingInput(body);

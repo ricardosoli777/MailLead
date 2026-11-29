@@ -14,13 +14,13 @@ import { DEFAULT_INTAKE } from "@/lib/booking/intake-utils";
 export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
 export function emptyBookingForm(timeZone: string, currentUserId: string): BookingForm {
-	return { name: "", slug: "", description: "", color: DEFAULT_FOLDER_COLOR, hostIds: [currentUserId], durationMinutes: 30, location: "", weekdays: [1, 2, 3, 4, 5], startTime: "09:00", endTime: "17:00", timeRanges: [{ startTime: "09:00", endTime: "17:00" }], timeZone, enabled: true, confirmationSubject: "", confirmationBody: "", marketingListId: "", marketingNewList: "", marketingTags: "", marketingConsent: "", marketingDoubleOptIn: true, rules: DEFAULT_BOOKING_RULES, intake: DEFAULT_INTAKE };
+	return { name: "", slug: "", description: "", color: DEFAULT_FOLDER_COLOR, hostIds: [currentUserId], durationMinutes: 30, location: "", weekdays: [1, 2, 3, 4, 5], startTime: "09:00", endTime: "17:00", timeRanges: [{ startTime: "09:00", endTime: "17:00" }], timeZone, enabled: true, confirmationSubject: "", confirmationBody: "", marketingListId: "", marketingNewList: "", marketingTags: "", marketingConsent: "", marketingDoubleOptIn: true, rules: DEFAULT_BOOKING_RULES, intake: DEFAULT_INTAKE, dates: [], scheduleId: "" };
 }
 
 export function formFromEvent(event: BookingEvent): BookingForm {
 	let weekdays: number[] = [];
 	try { weekdays = JSON.parse(event.weekdays) as number[]; } catch { /* An invalid saved schedule remains editable. */ }
-	return { name: event.name, slug: event.slug, description: event.description ?? "", color: normalizeCalendarColor(event.color), hostIds: parseBookingHostIds(event.hostIds, event.userId), durationMinutes: event.durationMinutes, location: event.location, weekdays, startTime: event.startTime, endTime: event.endTime, timeRanges: parseBookingTimeRanges(event.timeRanges, { startTime: event.startTime, endTime: event.endTime }), timeZone: event.timeZone, enabled: event.enabled, confirmationSubject: event.confirmationSubject ?? "", confirmationBody: event.confirmationBody ?? "", marketingListId: event.marketingListId ?? "", marketingNewList: "", marketingTags: event.marketingTags ?? "", marketingConsent: event.marketingConsent ?? "", marketingDoubleOptIn: event.marketingDoubleOptIn ?? true, rules: event.rules ?? DEFAULT_BOOKING_RULES, intake: event.intake ?? DEFAULT_INTAKE };
+	return { name: event.name, slug: event.slug, description: event.description ?? "", color: normalizeCalendarColor(event.color), hostIds: parseBookingHostIds(event.hostIds, event.userId), durationMinutes: event.durationMinutes, location: event.location, weekdays, startTime: event.startTime, endTime: event.endTime, timeRanges: parseBookingTimeRanges(event.timeRanges, { startTime: event.startTime, endTime: event.endTime }), timeZone: event.timeZone, enabled: event.enabled, confirmationSubject: event.confirmationSubject ?? "", confirmationBody: event.confirmationBody ?? "", marketingListId: event.marketingListId ?? "", marketingNewList: "", marketingTags: event.marketingTags ?? "", marketingConsent: event.marketingConsent ?? "", marketingDoubleOptIn: event.marketingDoubleOptIn ?? true, rules: event.rules ?? DEFAULT_BOOKING_RULES, intake: event.intake ?? DEFAULT_INTAKE, dates: event.dates ?? [], scheduleId: event.scheduleId ?? "" };
 }
 
 export function bookingFormWithName(form: BookingForm, name: string): BookingForm {
@@ -45,14 +45,14 @@ export function durationLabel(minutes: number, t: Translator = defaultTranslator
 
 export function availabilityLabel(event: BookingEvent, t: Translator = defaultTranslator): string {
 	const { weekdays } = formFromEvent(event);
-	if (!weekdays.length) return t("booking.noDays");
+	if (!weekdays.length) return t(event.dates?.length ? "booking.dates.title" : "booking.noDays");
 	const days = weekdays.map((day) => t(`calendar.weekdayShort.${day}` as TranslationKey)).join(", ");
 	const ranges = parseBookingTimeRanges(event.timeRanges, { startTime: event.startTime, endTime: event.endTime });
 	return `${days} · ${ranges.map((range) => `${range.startTime}–${range.endTime}`).join(", ")}`;
 }
 
 export function formAvailabilityLabel(form: BookingForm, t: Translator = defaultTranslator): string {
-	if (!form.weekdays.length) return t("booking.noDays");
+	if (!form.weekdays.length) return t(form.dates.length ? "booking.dates.title" : "booking.noDays");
 	const days = form.weekdays.map((day) => t(`calendar.weekdayShort.${day}` as TranslationKey)).join(", ");
 	return `${days} · ${form.timeRanges.length === 1 ? `${form.timeRanges[0].startTime}–${form.timeRanges[0].endTime}` : t("booking.timeWindows", { count: form.timeRanges.length })}`;
 }

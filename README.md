@@ -70,6 +70,7 @@ Guias: [funis](docs/marketing/funis.md) · [modelos](docs/marketing/modelos.md) 
 - Visões de dia, semana e mês, eventos repetidos, lembretes por push e convites recebidos por e-mail.
 - Tipos de reunião sem limite: duração, dias e várias faixas de horário, vários anfitriões e e-mail de confirmação editável, com arquivo de agenda.
 - Regras por tipo: antecedência mínima, janela de datas, intervalo entre inícios, descanso antes e depois, limite por dia e folgas.
+- Datas específicas (horário extra ou fechado) e agendas salvas, usadas por vários tipos.
 - Construtor de formulários (também na captura do Marketing): texto, telefone com DDI, e-mail, CPF, CNPJ, CEP, endereço, escolhas e outros.
 - Quem agenda pode entrar em uma lista do Marketing, com aceite, e você recebe o aviso do novo lead.
 - Página pública própria e código para colocar o agendamento no seu site.

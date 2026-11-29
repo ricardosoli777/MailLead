@@ -9,6 +9,7 @@ export type OpenHoursSource = {
 	timeRanges: string;
 	timeZone: string;
 	rules?: { bufferBefore: number; bufferAfter: number };
+	dates?: { date: string; ranges: { startTime: string; endTime: string }[] }[];
 };
 
 /** A meeting already on the calendar. */

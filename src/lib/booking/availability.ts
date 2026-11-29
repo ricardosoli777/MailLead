@@ -5,6 +5,8 @@ import { chunkIds } from "@/lib/calendar/chunks";
 import { dateFromZonedFields, zonedDateFields } from "@/lib/time/utils";
 import { parseCalendarRepeatDays, parseExcludedOccurrences } from "@/lib/calendar/recurrence";
 import { BOOKED_PREFIX } from "./home-utils";
+import { getDates } from "./hours";
+import { hoursForDate } from "./hours-utils";
 import { getBookingRules, getTimeOff } from "./rules";
 import { isDayOff } from "./rules-utils";
 import { slotFromLocalDate, timeToMinutes } from "./utils";
@@ -102,6 +104,7 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 	const now = new Date();
 	const rules = await getBookingRules(getDb(env), event.id);
 	const timeOff = await getTimeOff(getDb(env), event.hostIds);
+	const dates = await getDates(getDb(env), event.id);
 	const horizon = Math.min(days ?? rules.windowDays, rules.windowDays);
 	const earliest = now.getTime() + rules.noticeMinutes * 60_000;
 	const before = rules.bufferBefore * 60_000;
@@ -138,12 +141,15 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 	for (let offset = 0; offset < horizon; offset++) {
 		const day = new Date(today);
 		day.setUTCDate(day.getUTCDate() + offset);
-		if (!event.weekdays.includes(day.getUTCDay())) continue;
 		const localDate = day.toISOString().slice(0, 10);
+		const hours = hoursForDate(localDate, event.weekdays, event.timeRanges, dates);
+		if (!hours.length) continue;
+		// A date with its own hours is judged by them, whatever its weekday.
+		const onThisDay = { ...event, weekdays: [day.getUTCDay()], timeRanges: hours };
 		if (isDayOff(localDate, timeOff) || (rules.dailyLimit && (booked.get(localDate) ?? 0) >= rules.dailyLimit)) continue;
-		for (const range of event.timeRanges) for (let minute = timeToMinutes(range.startTime); minute + event.durationMinutes <= timeToMinutes(range.endTime); minute += rules.stepMinutes) {
+		for (const range of hours) for (let minute = timeToMinutes(range.startTime); minute + event.durationMinutes <= timeToMinutes(range.endTime); minute += rules.stepMinutes) {
 			const time = `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
-			const slot = slotFromLocalDate(event, localDate, time);
+			const slot = slotFromLocalDate(onThisDay, localDate, time);
 			if (!slot || slot.startsAt.getTime() < earliest) continue;
 			if (existing.some((calendarEvent) => repeatsDuring(calendarEvent, new Date(slot.startsAt.getTime() - before), new Date(slot.endsAt.getTime() + after), overridesById.get(calendarEvent.id)))) continue;
 			slots.push({ startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString(), localDate, time });
