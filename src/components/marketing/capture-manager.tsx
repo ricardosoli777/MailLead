@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FormBuilder } from "@/components/forms/form-builder";
+import { fullNameField } from "@/lib/forms/fields";
+import { fieldHtml, phoneHtml } from "@/lib/forms/html";
 import type { CaptureForm, CaptureHook, CaptureKey, FormField } from "@/lib/marketing/capture-types";
 import { marketingRequest } from "./marketing-request";
 
@@ -11,24 +14,20 @@ type List = { id: string; name: string };
 type Kind = "form" | "hook" | "key";
 
 const SELECT = "h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm";
-const EMPTY = { name: "", listId: "", tags: "", consentText: "", doubleOptIn: true, button: "Quero receber", fields: [] as FormField[], whatsapp: false, whatsappText: "Quero receber mensagens e áudios pelo WhatsApp." };
-const MAX_FIELDS = 8;
-const SUGGESTED = ["Telefone", "Cidade", "Empresa"];
-const draftOf = (form: CaptureForm) => ({ name: form.name, listId: form.listId, tags: form.tags.join(", "), consentText: form.consentText, doubleOptIn: form.doubleOptIn, button: form.button, fields: form.fields, whatsapp: !!form.whatsappText, whatsappText: form.whatsappText || EMPTY.whatsappText });
+const EMPTY = { name: "", listId: "", tags: "", consentText: "", doubleOptIn: true, button: "Quero receber", fields: [] as FormField[], whatsapp: false, whatsappText: "Quero receber mensagens e áudios pelo WhatsApp.", whatsappAnyCountry: false };
+const draftOf = (form: CaptureForm) => ({ name: form.name, listId: form.listId, tags: form.tags.join(", "), consentText: form.consentText, doubleOptIn: form.doubleOptIn, button: form.button, fields: form.fields, whatsapp: !!form.whatsappText, whatsappText: form.whatsappText || EMPTY.whatsappText, whatsappAnyCountry: !!form.whatsappAnyCountry });
 const escapes: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const escapeHtml = (value: string) => value.replace(/[&<>"]/g, (char) => escapes[char]);
-
-const inputType = (key: string) => (/telefone|whats|celular|fone/.test(key) ? "tel" : "text");
 
 /** A plain form: it works on any site, without scripts or frames. */
 const snippet = (url: string, form: CaptureForm) => [
 	`<form action="${url}" method="post" target="_blank">`,
-	`  <input name="name" placeholder="Seu nome">`,
+	`  <input name="name" placeholder="${escapeHtml(fullNameField(form.fields)?.label ?? "Seu nome")}"${fullNameField(form.fields)?.required ? " required" : ""}>`,
 	`  <input name="email" type="email" placeholder="Seu e-mail" required>`,
-	...form.fields.map((field) => `  <input name="campo.${escapeHtml(field.key)}" type="${inputType(field.key)}" placeholder="${escapeHtml(field.label)}"${field.required ? " required" : ""}>`),
+	...form.fields.map((field) => fieldHtml(field)).filter(Boolean).map((html) => `  ${html}`),
 	`  <div style="position:absolute;left:-9999px" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>`,
 	...(form.whatsappText ? [
-		`  <input name="whatsapp_phone" type="tel" placeholder="Seu WhatsApp com DDD">`,
+		`  ${phoneHtml("whatsapp_phone", "ddi.whatsapp_phone", "WhatsApp com DDD", !!form.whatsappAnyCountry)}`,
 		`  <label><input type="checkbox" name="whatsapp_ok" value="1"> ${escapeHtml(form.whatsappText)}</label>`,
 	] : []),
 	`  <p>${escapeHtml(form.consentText)}</p>`,
@@ -37,37 +36,13 @@ const snippet = (url: string, form: CaptureForm) => [
 ].join("\n");
 
 function FieldsEditor({ value, onChange }: { value: typeof EMPTY; onChange: (patch: Partial<typeof EMPTY>) => void }) {
-	const set = (index: number, patch: Partial<FormField>) => onChange({ fields: value.fields.map((field, at) => (at === index ? { ...field, ...patch } : field)) });
-	const add = (label: string) => onChange({ fields: [...value.fields, { key: label.toLowerCase(), label, required: false }] });
-	const room = value.fields.length < MAX_FIELDS;
 	return (
 		<>
 			<fieldset className="space-y-2">
 				<legend className="text-xs font-medium text-neutral-600">Campos que o formulário pede</legend>
-				<p className="text-sm text-neutral-500">Nome e e-mail (obrigatório) já vêm. Adicione os outros:</p>
-				{value.fields.map((field, index) => (
-					<div key={index} className="flex flex-wrap items-center gap-2">
-						<Input className="min-w-40 flex-1" value={field.label} placeholder="Nome do campo" aria-label="Nome do campo" onChange={(event) => set(index, { label: event.target.value })} />
-						<label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={field.required} onChange={(event) => set(index, { required: event.target.checked })} />Obrigatório</label>
-						<Button type="button" size="sm" variant="outline" onClick={() => onChange({ fields: value.fields.filter((_, at) => at !== index) })}>Tirar</Button>
-					</div>
-				))}
-				{room && (
-					<div className="flex flex-wrap gap-2">
-						{SUGGESTED.filter((label) => !value.fields.some((field) => field.label.toLowerCase() === label.toLowerCase())).map((label) => (
-							<Button key={label} type="button" size="sm" variant="outline" onClick={() => add(label)}>+ {label}</Button>
-						))}
-						<Button type="button" size="sm" variant="outline" onClick={() => add("")}>+ Outro campo</Button>
-					</div>
-				)}
+				<FormBuilder fields={value.fields} onChange={(fields: FormField[]) => onChange({ fields })}
+					whatsapp={{ value: { enabled: value.whatsapp, text: value.whatsappText, anyCountry: value.whatsappAnyCountry }, onChange: (ask) => onChange({ whatsapp: ask.enabled, whatsappText: ask.text, whatsappAnyCountry: ask.anyCountry }) }} />
 			</fieldset>
-			<div className="space-y-2 rounded-lg border border-neutral-200 p-3">
-				<label className="flex items-start gap-2 text-sm">
-					<input type="checkbox" className="mt-1" checked={value.whatsapp} onChange={(event) => onChange({ whatsapp: event.target.checked })} />
-					<span>Pedir WhatsApp, para os áudios dos funis. A pessoa precisa marcar a autorização.</span>
-				</label>
-				{value.whatsapp && <Input value={value.whatsappText} aria-label="Texto da autorização de WhatsApp" onChange={(event) => onChange({ whatsappText: event.target.value })} />}
-			</div>
 			<label className="block space-y-1">
 				<span className="block text-xs font-medium text-neutral-600">Texto do botão</span>
 				<Input value={value.button} onChange={(event) => onChange({ button: event.target.value })} />

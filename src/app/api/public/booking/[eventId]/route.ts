@@ -9,6 +9,10 @@ import { readBookingMarketing, recordBookingContact } from "@/lib/booking/market
 import { calendarText } from "@/lib/calendar/mail-text-utils";
 import { checkMailDomain } from "@/lib/marketing/domain-check";
 import { alertNewLead } from "@/lib/lead-alert-send";
+import { getDb } from "@/db";
+import { getIntake } from "@/lib/booking/intake";
+import { readDialPhone } from "@/lib/forms/countries";
+import { answerLines, fieldType, fullNameField, isFullName, readAnswers } from "@/lib/forms/fields";
 import { sendConfirmationMail } from "@/lib/marketing/run";
 import { resolveLocale } from "@/lib/i18n/utils";
 import type { PublicBookingRouteContext, PublicBookingSubmission } from "./types";
@@ -25,6 +29,13 @@ async function marketingNotice(found: { feedsMarketing: boolean; event: { id: st
 	return settings.consentText || calendarText(locale)[settings.doubleOptIn ? "marketingConfirmNotice" : "marketingNotice"];
 }
 
+/** The type's questions. The WhatsApp box only where a marketing list can record the permission. */
+async function publicIntake(found: { feedsMarketing: boolean; event: { id: string } }) {
+	const intake = await getIntake(getDb(getEnv()), found.event.id);
+	const records = !!getEnv().MARKETING_DB && found.feedsMarketing;
+	return { ...intake, whatsapp: { ...intake.whatsapp, enabled: intake.whatsapp.enabled && records } };
+}
+
 /** The widget needs the public key and the check needs the secret: with only one, neither is used. */
 const botCheckKey = () => (getEnv().TURNSTILE_SECRET_KEY ? turnstileSiteKey(getEnv()) : undefined);
 
@@ -33,7 +44,7 @@ export async function GET(request: Request, { params }: PublicBookingRouteContex
 	const found = await loadPublicBookingEvent(eventId, new URL(request.url).searchParams.get("username"));
 	if (!found) return NextResponse.json({ error: calendarText(pageLocale(request)).eventNotFound }, { status: 404 });
 	const slots = await availableBookingSlots(getEnv(), found.event);
-	return NextResponse.json({ event: found.event, hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null });
+	return NextResponse.json({ event: found.event, intake: await publicIntake(found), hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null });
 }
 
 export async function POST(request: Request, { params }: PublicBookingRouteContext) {
@@ -50,11 +61,21 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	const guestEmails = parseBookingGuestEmails(body?.guestEmails, email);
 	const notes = typeof body?.notes === "string" ? body.notes.trim() : "";
 	if (!guestEmails || notes.length > 2000 || (body?.notes !== undefined && typeof body.notes !== "string")) return NextResponse.json({ error: text.invalidDetails }, { status: 400 });
+	const intake = await publicIntake(found);
+	if (fullNameField(intake.fields) && !isFullName(name)) return NextResponse.json({ error: text.fullName }, { status: 400 });
+	const answers = readAnswers(intake.fields, body.answers);
+	if (!answers.ok) return NextResponse.json({ error: (answers.problem === "missing" ? text.fieldMissing : text.fieldInvalid).replace("{field}", () => answers.field) }, { status: 400 });
+	const typedWhatsApp = intake.whatsapp.enabled && typeof body.whatsapp === "string" ? body.whatsapp.trim() : "";
+	const whatsapp = typedWhatsApp ? readDialPhone(typedWhatsApp, intake.whatsapp.anyCountry) : null;
+	const allowsWhatsApp = intake.whatsapp.enabled && body.whatsappConsent === true;
+	if ((typedWhatsApp || allowsWhatsApp) && !whatsapp) return NextResponse.json({ error: text.whatsappInvalid }, { status: 400 });
+	const answered = [...answerLines(intake.fields, answers.values), ...(whatsapp ? [`WhatsApp: +${whatsapp}${allowsWhatsApp ? " (autorizou mensagens)" : ""}`] : [])].join("\n").slice(0, 7000);
+	const phone = whatsapp ? `+${whatsapp}` : answers.values[intake.fields.find((field) => fieldType(field) === "phone")?.key ?? ""];
 	if (botCheckKey() && !(await verifyTurnstileToken(getEnv(), request, body.turnstileToken, "booking"))) return NextResponse.json({ error: text.robotCheck }, { status: 403 });
 	const slots = await availableBookingSlots(getEnv(), found.event);
 	const slot = slots.find((item) => item.startsAt === body.startsAt);
 	if (!slot) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
-	if (!(await createBookedCalendarEvents(getEnv(), found.event, name, email, slot.startsAt, slot.endsAt, guestEmails, notes))) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
+	if (!(await createBookedCalendarEvents(getEnv(), found.event, name, email, slot.startsAt, slot.endsAt, guestEmails, [answered, notes].filter(Boolean).join("\n\n")))) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
 	await sendBookingConfirmation(getEnv(), { event: found.event, hostName: found.hostName, guestName: name, guestEmail: email, notes, startsAt: slot.startsAt, endsAt: slot.endsAt, locale, publicOrigin: new URL(request.url).origin });
 	let confirmMarketing = false;
 	try {
@@ -68,6 +89,8 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 				name,
 				email,
 				noticeText: notice,
+				fields: answers.values,
+				whatsapp: whatsapp && allowsWhatsApp ? { phone: whatsapp, text: intake.whatsapp.text } : undefined,
 				sendConfirmation: (to, token, listId) => sendConfirmationMail(getEnv(), db, to, `agendamento ${found.event.name}`, token, [["booking", found.event.id], ["list", listId]]),
 			})).confirm;
 		}
@@ -80,7 +103,7 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 		const env = getEnv();
 		const when = new Date(slot.startsAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: found.event.timeZone });
 		// Sent after the answer, so the visitor never waits for the owner's phone.
-		after(() => alertNewLead(env, marketingDb, { origin: `Agendamento: ${found.event.name}`, name, email, when }));
+		after(() => alertNewLead(env, marketingDb, { origin: `Agendamento: ${found.event.name}`, name, email, phone, when }));
 	}
 	return NextResponse.json({ booked: true, confirmMarketing, startsAt: slot.startsAt, endsAt: slot.endsAt });
 }

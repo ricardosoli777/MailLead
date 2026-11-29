@@ -4,6 +4,9 @@
  */
 import { after } from "next/server";
 import { turnstileSiteKey, verifyTurnstileToken } from "@/lib/auth/turnstile";
+import { joinDialPhone } from "@/lib/forms/countries";
+import { fieldType } from "@/lib/forms/fields";
+import { readPosted } from "@/lib/forms/html";
 import { getEnv } from "@/lib/cloudflare";
 import { getForm, submitForm } from "@/lib/marketing/capture";
 import { checkInboxPage, formPage, notFoundPage, subscribedPage } from "@/lib/marketing/capture-page";
@@ -36,8 +39,8 @@ export async function POST(request: Request, context: Context) {
 	const body = await readSmallBody(request);
 	if (body === null) return new Response("Payload too large", { status: 413 });
 	const data = new URLSearchParams(body);
-	const fields = Object.fromEntries(form.fields.map((field) => [field.key, data.get(`campo.${field.key}`) ?? ""]));
-	const phone = data.get("whatsapp_phone") ?? "";
+	const fields = readPosted(form.fields, data);
+	const phone = joinDialPhone(data.get("ddi.whatsapp_phone"), data.get("whatsapp_phone") ?? "");
 	const input = { email: data.get("email") ?? "", name: data.get("name") ?? "", fields, phone, whatsapp: data.get("whatsapp_ok") ? phone : undefined };
 	// Only a program fills the hidden field. It gets the usual answer and nothing happens.
 	if (data.get("website")) return form.doubleOptIn ? checkInboxPage() : subscribedPage();
@@ -51,6 +54,6 @@ export async function POST(request: Request, context: Context) {
 	});
 	if (!result.ok) return formPage(form, { ...input, siteKey, error: result.error, status: 422 });
 	// Sent after the answer, so the visitor never waits for the owner's phone.
-	after(() => alertNewLead(env, db, { origin: `Formulário: ${form.name}${result.confirm ? " (aguardando confirmação)" : ""}`, name: input.name, email: input.email, phone }));
+	after(() => alertNewLead(env, db, { origin: `Formulário: ${form.name}${result.confirm ? " (aguardando confirmação)" : ""}`, name: input.name, email: input.email, phone: phone || String(fields[form.fields.find((field) => fieldType(field) === "phone")?.key ?? ""] ?? "") }));
 	return result.confirm ? checkInboxPage() : subscribedPage();
 }

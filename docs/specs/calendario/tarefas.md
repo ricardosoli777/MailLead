@@ -49,7 +49,7 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 - [ ] 3.1 Agendas salvas, datas específicas, folgas e extras
 - [ ] 3.2 Antecedência, janela, intervalo, folgas, limites, "parecer ocupado"
 - [ ] 3.3 Grupo, convidados, vários locais e durações
-- [ ] 3.4 Perguntas próprias
+- [x] 3.4 Perguntas próprias (construtor de formulários, também na captura do Marketing; exportar respostas fica para a tela de reservas)
 - [ ] 3.5 Compartilhar: uso único, botão e janela flutuante, assinatura, QR code
 
 ### Onda 4: ciclo da reserva e mensagens (R7, R8 por e-mail e WhatsApp)

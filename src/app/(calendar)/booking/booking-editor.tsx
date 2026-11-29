@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, Mail, MoreVertical, Pencil, Plus, Trash2, UserRound } from "@/components/icons";
+import { CalendarDays, List, Mail, MoreVertical, Pencil, Plus, Trash2, UserRound } from "@/components/icons";
 import { BOOKING_TEMPLATE_PLACEHOLDERS, CONFIRMATION_BODY_MAX, CONFIRMATION_SUBJECT_MAX, defaultConfirmation } from "@/lib/booking/confirmation-utils";
 import clsx from "clsx";
 import { DialogFrame } from "@/components/dialog-frame";
@@ -20,10 +20,12 @@ import type { BookingEditorSection } from "./types";
 import { bookingFormWithName, matchBookingHost, nextBookingTimeRange, WEEKDAYS } from "./utils";
 import { BookingHostAvatar } from "./booking-host-avatar";
 import { BookingRulesCard, TimeOffCard } from "./booking-rules";
+import { FormBuilder } from "@/components/forms/form-builder";
 
 const TABS = [
 	{ id: "details", icon: Pencil },
 	{ id: "availability", icon: CalendarDays },
+	{ id: "form", icon: List },
 	{ id: "emails", icon: Mail },
 ] as const;
 const LENGTHS = [15, 30, 45, 60];
@@ -147,6 +149,12 @@ export function BookingEditor({ form, open, editingId, username, hosts, canManag
 							<BookingRulesCard rules={form.rules} onChange={(rules) => onChange({ ...form, rules })} />
 							<TimeOffCard />
 						</>}
+						{tab === "form" && <div className={clsx(cardClass, "space-y-4")}>
+							<p className={labelClass}>{t("booking.editor.tab.form")}</p>
+							<p className="text-xs text-neutral-500">{t("formBuilder.bookingHint")}</p>
+							<FormBuilder fields={form.intake.fields} onChange={(fields) => onChange({ ...form, intake: { ...form.intake, fields } })}
+								whatsapp={marketingLists ? { value: form.intake.whatsapp, onChange: (whatsapp) => onChange({ ...form, intake: { ...form.intake, whatsapp } }) } : undefined} />
+						</div>}
 						{tab === "emails" && <div className={clsx(cardClass, "space-y-4")}>
 							<p className={labelClass}>{t("booking.editor.confirmation")}</p>
 							<p className="text-xs text-neutral-500">{t("booking.editor.confirmationHint")}</p>

@@ -1,3 +1,4 @@
+import type { BookingIntake } from "@/lib/booking/intake-types";
 import type { BookingRules } from "@/lib/booking/rules-types";
 import type { BookingTimeRange } from "@/lib/booking/types";
 
@@ -26,6 +27,7 @@ export type BookingEvent = {
 	marketingConsent?: string;
 	marketingDoubleOptIn?: boolean;
 	rules?: BookingRules;
+	intake?: BookingIntake;
 	isTemplate?: true;
 };
 
@@ -51,6 +53,7 @@ export type BookingForm = {
 	marketingConsent: string;
 	marketingDoubleOptIn: boolean;
 	rules: BookingRules;
+	intake: BookingIntake;
 };
 
 export type BookingHost = { id: string; name: string; email: string; hasAvatar?: boolean };
@@ -59,4 +62,4 @@ export type BookingHostAvatarProps = { host: BookingHost; currentUserId: string;
 
 export type BookingHostMatch = { host: BookingHost | null; error: string };
 
-export type BookingEditorSection = "details" | "availability" | "emails";
+export type BookingEditorSection = "details" | "availability" | "form" | "emails";

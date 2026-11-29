@@ -9,6 +9,10 @@ export type BookingContact = {
 	name: string;
 	email: string;
 	noticeText: string;
+	/** Answers to the type's questions, kept on the contact. */
+	fields?: Record<string, string>;
+	/** Present only when the person ticked the WhatsApp box. */
+	whatsapp?: { phone: string; text: string };
 	/** Mails the link; used only when the type asks for confirmation. */
 	sendConfirmation: (email: string, token: string, listId: string) => Promise<void>;
 };

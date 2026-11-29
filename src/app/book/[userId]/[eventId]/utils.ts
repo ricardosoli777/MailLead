@@ -3,6 +3,7 @@ import { defaultTranslator } from "@/lib/i18n/utils";
 import type { BookingSlot } from "../types";
 import { isValidTimeZone } from "@/lib/time/utils";
 import type { BookingPageSelection } from "./types";
+import type { FormAnswers } from "@/lib/forms/types";
 
 export function readBookingPageSelection(search: string): BookingPageSelection {
 	const params = new URLSearchParams(search);
@@ -56,8 +57,8 @@ export function bookingTimeZones(eventTimeZone: string, selectedTimeZone: string
 	return [...new Set([selectedTimeZone, eventTimeZone, "UTC", ...supported])].sort((a, b) => a.localeCompare(b));
 }
 
-export async function submitPublicBooking(endpoint: string, startsAt: string, name: string, email: string, guestEmails: string, notes: string, turnstileToken?: string): Promise<{ confirmMarketing?: boolean }> {
-	const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ startsAt, name, email, guestEmails, notes, turnstileToken }) });
+export async function submitPublicBooking(endpoint: string, startsAt: string, name: string, email: string, guestEmails: string, notes: string, turnstileToken?: string, form: { answers?: FormAnswers; whatsapp?: string; whatsappConsent?: boolean } = {}): Promise<{ confirmMarketing?: boolean }> {
+	const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ startsAt, name, email, guestEmails, notes, turnstileToken, ...form }) });
 	const data = await response.json() as { error?: string; confirmMarketing?: boolean };
 	if (!response.ok) throw new Error(data.error ?? defaultTranslator("public.bookFailedShort"));
 	return data;

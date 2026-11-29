@@ -8,4 +8,8 @@ export type OpenHoursSource = {
 	endTime: string;
 	timeRanges: string;
 	timeZone: string;
+	rules?: { bufferBefore: number; bufferAfter: number };
 };
+
+/** A meeting already on the calendar. */
+export type BusyTime = { startsAt: string; endsAt: string };

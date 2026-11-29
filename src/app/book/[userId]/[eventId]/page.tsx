@@ -21,6 +21,10 @@ import { bookingTimeZones, calendarDays, formatCalendarDate, localDateForSlot, m
 import { BookingDetailSkeleton } from "./booking-detail-skeleton";
 import { useEmbed } from "../use-embed";
 import { Select } from "@/components/ui/select";
+import { FormFields, PhoneInput } from "@/components/forms/form-fields";
+import type { BookingIntake } from "@/lib/booking/intake-types";
+import { fullNameField } from "@/lib/forms/fields";
+import type { FormAnswers } from "@/lib/forms/types";
 
 export default function PublicBookingEventPage() {
 	const { t } = useLanguage();
@@ -49,6 +53,11 @@ export default function PublicBookingEventPage() {
 	const [guestEmails, setGuestEmails] = useState("");
 	const [showGuests, setShowGuests] = useState(false);
 	const [notes, setNotes] = useState("");
+	const [intake, setIntake] = useState<BookingIntake | null>(null);
+	const [answers, setAnswers] = useState<FormAnswers>({});
+	const [whatsapp, setWhatsapp] = useState("");
+	const [whatsappOk, setWhatsappOk] = useState(false);
+	const fullName = fullNameField(intake?.fields ?? []);
 	const [loading, setLoading] = useState(true);
 	const [submitting, setSubmitting] = useState(false);
 	const [done, setDone] = useState(false);
@@ -96,13 +105,14 @@ export default function PublicBookingEventPage() {
 		let active = true;
 		void fetch(endpoint).then(async (response) => {
 			if (!response.ok) throw new Error();
-			return response.json() as Promise<{ event: PublicBookingEvent; hostName: string; slots: BookingSlot[]; notice: string | null; turnstileSiteKey: string | null }>;
+			return response.json() as Promise<{ event: PublicBookingEvent; hostName: string; slots: BookingSlot[]; notice: string | null; turnstileSiteKey: string | null; intake?: BookingIntake }>;
 		}).then((data) => {
 			if (!active) return;
 			if (userId && data.event.userId !== userId) throw new Error();
 			setEvent(data.event);
 			setHostName(data.hostName);
 			setSlots(data.slots);
+			setIntake(data.intake ?? null);
 			setNotice(data.notice);
 			setSiteKey(data.turnstileSiteKey);
 		}).catch(() => { if (active) setError(t("public.unavailable")); }).finally(() => { if (active) setLoading(false); });
@@ -114,7 +124,7 @@ export default function PublicBookingEventPage() {
 		setSubmitting(true);
 		setError("");
 		try {
-			const result = await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken);
+			const result = await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken, { answers, whatsapp, whatsappConsent: whatsappOk });
 			setAskedToConfirm(!!result.confirmMarketing);
 			setDone(true);
 		} catch (cause) {
@@ -251,8 +261,14 @@ export default function PublicBookingEventPage() {
 						<p className="text-sm text-neutral-600">{t("public.scheduledFor", { when: formatUserDate(selectedSlot.startsAt, { dateStyle: "full", timeStyle: "short", timeZone }) })}</p>
 						{askedToConfirm && <p className="mt-3 text-sm text-neutral-600">{t("public.confirmNews")}</p>}
 					</div> : <form onSubmit={(formEvent) => { formEvent.preventDefault(); void book(String(new FormData(formEvent.currentTarget).get("turnstileToken") ?? "")); }} className="mt-4 space-y-4 border-t border-neutral-200 pt-4">
-						<label className="block text-sm font-medium text-neutral-700">{t("public.name")} <span aria-hidden="true">*</span><Input required value={name} onChange={(input) => setName(input.target.value)} maxLength={120} autoComplete="name" className="mt-2" /></label>
+						<label className="block text-sm font-medium text-neutral-700">{fullName?.label ?? t("public.name")} <span aria-hidden="true">*</span><Input required value={name} onChange={(input) => setName(input.target.value)} maxLength={120} autoComplete="name" className="mt-2" /></label>
 						<label className="block text-sm font-medium text-neutral-700">{t("public.email")} <span aria-hidden="true">*</span><Input required type="email" value={email} onChange={(input) => setEmail(input.target.value)} maxLength={254} autoComplete="email" className="mt-2" /></label>
+						{intake && <FormFields fields={intake.fields} values={answers} onChange={setAnswers} />}
+						{intake?.whatsapp.enabled && <div>
+							<p className="text-sm font-medium text-neutral-700">{t("formBuilder.whatsappLabel")}</p>
+							<PhoneInput label={t("formBuilder.whatsappLabel")} anyCountry={intake.whatsapp.anyCountry} required={whatsappOk} value={whatsapp} onChange={setWhatsapp} />
+							<label className="mt-2 flex cursor-pointer items-start gap-2 text-sm text-neutral-700"><input type="checkbox" checked={whatsappOk} onChange={(input) => setWhatsappOk(input.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600" /><span>{intake.whatsapp.text}</span></label>
+						</div>}
 						{showGuests ? <label className="block text-sm font-medium text-neutral-700">{t("public.guestEmails")} <span className="font-normal text-neutral-500">{t("public.commaSeparated")}</span><Input type="text" value={guestEmails} onChange={(input) => setGuestEmails(input.target.value)} placeholder="guest@example.com" className="mt-2" /></label> : <Button type="button" variant="outline" onClick={() => setShowGuests(true)} className="rounded-lg">{t("public.addGuests")}</Button>}
 						<label className="block text-sm font-medium text-neutral-700">{t("public.notes")}<Textarea value={notes} onChange={(input) => setNotes(input.target.value)} maxLength={2000} rows={3} className="mt-2 resize-y" /></label>
 						<TurnstileField siteKey={siteKey ?? undefined} action="booking" resetSignal={attempt} />

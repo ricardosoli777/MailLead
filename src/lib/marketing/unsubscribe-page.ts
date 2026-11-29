@@ -14,7 +14,8 @@ body{margin:0;background:#f6f8fc;font-family:Arial,Helvetica,sans-serif;color:#2
 main{max-width:420px;margin:48px auto;padding:28px;background:#fff;border-radius:16px}
 h1{font-size:20px;margin:0 0 12px}p{line-height:1.5;color:#5f6368}
 label{display:flex;gap:10px;padding:8px 0}
-input:not([type=checkbox],[type=hidden]){box-sizing:border-box;width:100%;padding:11px;border:1px solid #dadce0;border-radius:8px;font-size:15px;margin-top:10px}
+input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea{box-sizing:border-box;width:100%;padding:11px;border:1px solid #dadce0;border-radius:8px;font-size:15px;margin-top:10px}
+fieldset{margin:10px 0 0}small{color:#5f6368}
 .trap{position:absolute;left:-9999px}
 button{width:100%;padding:12px;border-radius:8px;border:1px solid #0b57d0;font-size:15px;cursor:pointer;margin-top:12px}
 .primary{background:#0b57d0;color:#fff}.secondary{background:#fff;color:#0b57d0}

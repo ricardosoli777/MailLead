@@ -42,3 +42,12 @@ test("the grid shows the windows with padding, within one day", () => {
 	assert.equal(formatMinutes(125), "2h 5min");
 	assert.equal(formatMinutes(120), "2h");
 });
+
+test("days off and rest time are not painted as open", () => {
+	const monday = day("2026-11-23");
+	assert.deepEqual(openRangesForDay([weekdayType], ...monday, "UTC", [{ from: "2026-11-23", to: "2026-11-23" }]), []);
+	const meeting = { startsAt: "2026-11-23T10:00:00Z", endsAt: "2026-11-23T10:30:00Z" };
+	assert.deepEqual(openRangesForDay([weekdayType], ...monday, "UTC", [], [meeting]), [{ start: 540, end: 660 }]);
+	const resting = { ...weekdayType, rules: { bufferBefore: 15, bufferAfter: 10 } };
+	assert.deepEqual(openRangesForDay([resting], ...monday, "UTC", [], [meeting]), [{ start: 540, end: 590 }, { start: 645, end: 660 }]);
+});

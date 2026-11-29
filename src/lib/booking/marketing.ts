@@ -4,9 +4,9 @@
  * in MARKETING_DB, so the mail database needs no migration.
  */
 import { isMissingTableError } from "@/lib/database-errors";
-import { requestConfirmation } from "@/lib/marketing/capture";
+import { allowWhatsApp, requestConfirmation } from "@/lib/marketing/capture";
 import { canReceive, createMailingList, importContacts } from "@/lib/marketing/contacts";
-import { isRoleAddress, isValidEmail, normalizeEmail, normalizeTags } from "@/lib/marketing/contacts-utils";
+import { cleanFields, emailHash, isRoleAddress, isValidEmail, normalizeEmail, normalizeTags } from "@/lib/marketing/contacts-utils";
 import type { BookingContact, BookingMarketing, BookingMarketingInput } from "./marketing-types";
 
 export const DEFAULT_BOOKING_LIST = "Agendamentos";
@@ -63,16 +63,21 @@ export async function recordBookingContact(db: D1Database, input: BookingContact
 	const name = input.name.trim().slice(0, 120);
 	const source = `agendamento ${input.eventName}`;
 	const tags = [...new Set([FREE_BOOKING_TAG, ...settings.tags])];
+	const fields = cleanFields(input.fields);
 	if (settings.doubleOptIn && listId) {
 		// Someone already receiving from this list has nothing to confirm.
 		const known = await db.prepare("SELECT id FROM marketing_contacts WHERE email = ?").bind(email).first<{ id: string }>();
 		if (!known || !(await canReceive(db, known.id, listId))) {
 			if (!isValidEmail(email) || isRoleAddress(email)) return { confirm: false };
-			const result = await requestConfirmation(db, { formId: `booking:${input.eventId}`, email, name, context: { name: source, listId, tags, consentText: input.noticeText } }, (to, _name, token) => input.sendConfirmation(to, token, listId), now);
+			const result = await requestConfirmation(db, { formId: `booking:${input.eventId}`, email, name, fields, phone: input.whatsapp?.phone ?? "", context: { name: source, listId, tags, consentText: input.noticeText, whatsappText: input.whatsapp?.text } }, (to, _name, token) => input.sendConfirmation(to, token, listId), now);
 			return { confirm: result.ok };
 		}
 	}
-	await importContacts(db, [{ line: 1, email, name, fields: {} }], { listId, consent: { source, text: input.noticeText, consentedAt: now }, tags, origin: "agendamento", now });
+	await importContacts(db, [{ line: 1, email, name, fields }], { listId, consent: { source, text: input.noticeText, consentedAt: now }, tags, origin: "agendamento", now });
+	// Nobody proved this address is theirs: where confirmation is asked for, a number already kept is not replaced.
+	if (input.whatsapp && !(await db.prepare("SELECT 1 AS ok FROM marketing_suppressions WHERE email_hash = ?").bind(await emailHash(email)).first())) {
+		await allowWhatsApp(db, source, input.whatsapp.text, email, input.whatsapp.phone, settings.doubleOptIn ? "new" : "typed", now);
+	}
 	return { confirm: false };
 }
 

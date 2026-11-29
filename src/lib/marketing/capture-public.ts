@@ -1,7 +1,8 @@
 /** Shared by the public capture routes, which have no session. */
 import { getClientIp } from "@/lib/auth/client-ip";
 
-const MAX_BODY = 10_000;
+// Room for twenty answers, some of them long.
+const MAX_BODY = 30_000;
 
 /** True when this caller has used up its allowance. A missing limiter never blocks. */
 export async function overLimit(env: CloudflareEnv, request: Request, scope: string): Promise<boolean> {

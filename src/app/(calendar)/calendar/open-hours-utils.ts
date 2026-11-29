@@ -1,6 +1,8 @@
 import { parseBookingTimeRanges, parseBookingWeekdays, timeToMinutes } from "../../../lib/booking/utils";
 import { dateFromZonedFields, zonedDateFields } from "../../../lib/time/utils";
-import type { MinuteRange, OpenHoursSource } from "./open-hours-types";
+import { isDayOff } from "../../../lib/booking/rules-utils";
+import type { TimeOff } from "../../../lib/booking/rules-types";
+import type { BusyTime, MinuteRange, OpenHoursSource } from "./open-hours-types";
 
 const DAY_MS = 86_400_000;
 
@@ -19,7 +21,7 @@ function merge(ranges: MinuteRange[]): MinuteRange[] {
  * Open booking windows of one grid day, in minutes of the viewer's wall clock.
  * Each booking type keeps its hours in its own time zone, so a window can spill into the neighbouring day.
  */
-export function openRangesForDay(types: OpenHoursSource[], dayStart: Date, dayEnd: Date, viewerZone: string): MinuteRange[] {
+export function openRangesForDay(types: OpenHoursSource[], dayStart: Date, dayEnd: Date, viewerZone: string, timeOff: TimeOff[] = [], busy: BusyTime[] = []): MinuteRange[] {
 	const ranges: MinuteRange[] = [];
 	const wallMinutes = (value: Date) => {
 		if (value <= dayStart) return 0;
@@ -35,17 +37,34 @@ export function openRangesForDay(types: OpenHoursSource[], dayStart: Date, dayEn
 		base.setUTCHours(0, 0, 0, 0);
 		for (const offset of [-1, 0, 1]) {
 			const local = new Date(base.getTime() + offset * DAY_MS);
-			if (!weekdays.includes(local.getUTCDay())) continue;
+			if (!weekdays.includes(local.getUTCDay()) || isDayOff(local.toISOString().slice(0, 10), timeOff)) continue;
 			for (const window of windows) {
 				const at = (time: string) => dateFromZonedFields(new Date(local.getTime() + timeToMinutes(time) * 60_000), type.timeZone);
 				const start = at(window.startTime);
 				const end = at(window.endTime);
 				if (end <= dayStart || start >= dayEnd) continue;
-				ranges.push({ start: wallMinutes(start), end: wallMinutes(end) });
+				for (const [from, to] of outsideRest(start.getTime(), end.getTime(), type.rules, busy)) {
+					if (to > dayStart.getTime() && from < dayEnd.getTime()) ranges.push({ start: wallMinutes(new Date(from)), end: wallMinutes(new Date(to)) });
+				}
 			}
 		}
 	}
 	return merge(ranges.filter((range) => range.end > range.start));
+}
+
+/**
+ * The window without the rest time around each meeting: a new one needs `bufferBefore` free before it
+ * and `bufferAfter` after it. Without rest time the window is untouched, and meetings are drawn on top.
+ */
+function outsideRest(start: number, end: number, rules: OpenHoursSource["rules"], busy: BusyTime[]): [number, number][] {
+	let open: [number, number][] = [[start, end]];
+	if (!rules?.bufferBefore && !rules?.bufferAfter) return open;
+	for (const meeting of busy) {
+		const from = new Date(meeting.startsAt).getTime() - rules.bufferAfter * 60_000;
+		const to = new Date(meeting.endsAt).getTime() + rules.bufferBefore * 60_000;
+		open = open.flatMap(([a, b]): [number, number][] => (to <= a || from >= b ? [[a, b]] : [...(from > a ? [[a, from] as [number, number]] : []), ...(to < b ? [[to, b] as [number, number]] : [])]));
+	}
+	return open;
 }
 
 /** Minutes of the open windows not yet past and not covered by a busy interval (both in the same wall-clock minutes). */

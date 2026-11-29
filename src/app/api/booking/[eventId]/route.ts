@@ -17,6 +17,8 @@ import { listMailingLists } from "@/lib/marketing/contacts";
 import { removeEntry } from "@/lib/marketing/confirmation";
 import { removeBookingRules, saveBookingRules, withBookingRules } from "@/lib/booking/rules";
 import { readRules } from "@/lib/booking/rules-utils";
+import { saveIntake, withIntake } from "@/lib/booking/intake";
+import { readIntake } from "@/lib/booking/intake-utils";
 
 export async function PATCH(request: Request, { params }: BookingEventRouteContext) {
 	const env = getEnv();
@@ -43,7 +45,9 @@ export async function PATCH(request: Request, { params }: BookingEventRouteConte
 		if (confirmation) await saveConfirmationTemplate(db, event.id, confirmation);
 		const rules = (body as { rules?: unknown } | null)?.rules;
 		if (rules !== undefined) await saveBookingRules(db, event.id, user.id, readRules(rules));
-		let [saved] = await withBookingRules(db, await withConfirmationTemplates(db, [event]));
+		const intake = (body as { intake?: unknown } | null)?.intake;
+		if (intake !== undefined) await saveIntake(db, event.id, user.id, readIntake(intake));
+		let [saved] = await withIntake(db, await withBookingRules(db, await withConfirmationTemplates(db, [event])));
 		const marketing = user.isPrimaryAdmin ? env.MARKETING_DB : undefined;
 		if (marketing) {
 			const settings = parseBookingMarketingInput(body);

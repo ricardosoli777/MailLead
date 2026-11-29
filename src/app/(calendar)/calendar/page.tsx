@@ -29,6 +29,7 @@ import { CalendarToolbar } from "./calendar-toolbar";
 import type { CalendarRangeMode } from "./calendar-toolbar-types";
 import { formatMinutes, freeMinutes, openRangesForDay, visibleHours } from "./open-hours-utils";
 import type { OpenHoursSource } from "./open-hours-types";
+import type { TimeOff } from "@/lib/booking/rules-types";
 import { CalendarSubscribeDialog } from "./subscribe-dialog";
 import { InviteResponseDialog } from "./invite-response-dialog";
 import type { CalendarEvent, CalendarView, EventDragPreview, EventResizeEdge, EventResizeSession } from "./types";
@@ -73,6 +74,7 @@ export default function CalendarPage() {
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [bookingTypes, setBookingTypes] = useState<OpenHoursSource[]>([]);
+  const [timeOff, setTimeOff] = useState<TimeOff[]>([]);
   const [showEvents, setShowEvents] = useState(true);
   const [showOpenHours, setShowOpenHours] = useState(true);
   const [rangeMode, setRangeMode] = useState<CalendarRangeMode>(() => {
@@ -178,7 +180,8 @@ export default function CalendarPage() {
   // A day or longer goes to the "all day" row; the hour grid keeps the rest.
   const timedEvents = useMemo(() => shownEvents.filter((event) => new Date(event.endsAt).getTime() - new Date(event.startsAt).getTime() < 86_400_000), [shownEvents]);
   const longEvents = useMemo(() => shownEvents.filter((event) => new Date(event.endsAt).getTime() - new Date(event.startsAt).getTime() >= 86_400_000), [shownEvents]);
-  const openByDay = useMemo(() => new Map(days.map((day) => [dateKey(day), openRangesForDay(bookingTypes, day, addDays(day, 1), getUserTimeZone())])), [days, bookingTypes]);
+  const meetings = useMemo(() => events.filter((event) => !isPendingInvite(event)), [events]);
+  const openByDay = useMemo(() => new Map(days.map((day) => [dateKey(day), openRangesForDay(bookingTypes, day, addDays(day, 1), getUserTimeZone(), timeOff, meetings)])), [days, bookingTypes, timeOff, meetings]);
   // The days the summary counts: what the grid shows, or the whole month.
   const summaryDays = useMemo(() => {
     if (view === "day" || view === "week") return days;
@@ -196,14 +199,14 @@ export default function CalendarPage() {
     for (const day of summaryDays) {
       const next = addDays(day, 1);
       if (next.getTime() <= currentTime) continue;
-      const open = openRangesForDay(bookingTypes, day, next, getUserTimeZone());
+      const open = openRangesForDay(bookingTypes, day, next, getUserTimeZone(), timeOff, meetings);
       if (!open.length) continue;
       const minutes = (value: number) => Math.max(0, Math.min(24 * 60, (value - day.getTime()) / 60_000));
       const busyTime = inRange.filter((event) => !isPendingInvite(event)).map((event) => ({ start: minutes(new Date(event.startsAt).getTime()), end: minutes(new Date(event.endsAt).getTime()) }));
       free += freeMinutes(open, busyTime, minutes(currentTime));
     }
     return { events: inRange.length, free };
-  }, [summaryDays, events, bookingTypes, currentTime]);
+  }, [summaryDays, events, bookingTypes, currentTime, timeOff, meetings]);
   const effectiveRange: CalendarRangeMode = rangeMode === "open" && !hasOpenHours ? "business" : rangeMode;
   const hours = useMemo(() => {
     if (effectiveRange === "full") return { start: 0, end: 24 };
@@ -226,6 +229,10 @@ export default function CalendarPage() {
     void authFetch("/api/booking")
       .then(async (response) => response.ok ? ((await response.json()) as { events?: OpenHoursSource[] }).events ?? [] : [])
       .then((list) => { if (active) setBookingTypes(list); })
+      .catch(() => undefined);
+    void authFetch("/api/booking/time-off")
+      .then(async (response) => response.ok ? ((await response.json()) as { periods?: TimeOff[] }).periods ?? [] : [])
+      .then((periods) => { if (active) setTimeOff(periods); })
       .catch(() => undefined);
     return () => { active = false; };
   }, []);

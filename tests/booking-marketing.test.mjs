@@ -94,3 +94,27 @@ test("by default the person joins only after confirming, and is not asked twice"
 	assert.deepEqual(await booking.recordBookingContact(db, person), { confirm: false });
 	assert.equal(mails.length, 1);
 });
+
+test("answers stay on the contact, and an unproven booking never replaces a kept WhatsApp", async () => {
+	const db = database();
+	await direct(db);
+	const zap = { phone: "5511999999999", text: "Aceito WhatsApp" };
+	await booking.recordBookingContact(db, { ...person, fields: { empresa: "ACME" }, whatsapp: zap });
+	assert.deepEqual(JSON.parse(db.sqlite.prepare("SELECT fields FROM marketing_contacts").get().fields), { empresa: "ACME" });
+	const phone = () => db.sqlite.prepare("SELECT phone FROM marketing_whatsapp WHERE opted_out_at IS NULL").get()?.phone;
+	assert.equal(phone(), "5511999999999");
+	// The type asks for confirmation and the person is already on the list: another number is not taken.
+	await booking.saveBookingMarketing(db, "book_1", booking.parseBookingMarketingInput({ marketingDoubleOptIn: true }));
+	await booking.recordBookingContact(db, { ...person, whatsapp: { ...zap, phone: "5511888888888" } });
+	assert.equal(phone(), "5511999999999");
+});
+
+test("a confirmed booking records the WhatsApp permission and the answers", async () => {
+	const db = database();
+	mails.length = 0;
+	await booking.recordBookingContact(db, { ...person, fields: { empresa: "ACME" }, whatsapp: { phone: "5511999999999", text: "Aceito WhatsApp" } });
+	assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM marketing_whatsapp").get().n, 0);
+	assert.equal(await capture.confirmSubscription(db, mails[0].token), true);
+	assert.deepEqual({ ...db.sqlite.prepare("SELECT phone, text FROM marketing_whatsapp").get() }, { phone: "5511999999999", text: "Aceito WhatsApp" });
+	assert.deepEqual(JSON.parse(db.sqlite.prepare("SELECT fields FROM marketing_contacts").get().fields), { empresa: "ACME" });
+});

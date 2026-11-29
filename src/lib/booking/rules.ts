@@ -1,5 +1,5 @@
 /** Stored scheduling rules and days off. Before the migration everything reads as the default. */
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import type { getDb } from "@/db";
 import { bookingRules } from "@/db/schema";
 import { isMissingTableError } from "@/lib/database-errors";
@@ -10,8 +10,9 @@ type Db = ReturnType<typeof getDb>;
 
 const eventKey = (eventId: string) => `event:${eventId}`;
 const offKey = (userId: string) => `off:${userId}`;
+export const intakeKey = (eventId: string) => `form:${eventId}`;
 
-async function readValues(db: Db, keys: string[]): Promise<Map<string, unknown>> {
+export async function readValues(db: Db, keys: string[]): Promise<Map<string, unknown>> {
 	if (!keys.length) return new Map();
 	try {
 		const rows = await db.select({ key: bookingRules.key, value: bookingRules.value }).from(bookingRules).where(inArray(bookingRules.key, keys));
@@ -22,7 +23,7 @@ async function readValues(db: Db, keys: string[]): Promise<Map<string, unknown>>
 	}
 }
 
-async function writeValue(db: Db, key: string, userId: string, value: unknown) {
+export async function writeValue(db: Db, key: string, userId: string, value: unknown) {
 	const values = { value: JSON.stringify(value), updatedAt: new Date() };
 	await db.insert(bookingRules).values({ key, userId, ...values }).onConflictDoUpdate({ target: bookingRules.key, set: values });
 }
@@ -45,7 +46,7 @@ export async function saveBookingRules(db: Db, eventId: string, userId: string, 
 
 export async function removeBookingRules(db: Db, eventId: string) {
 	try {
-		await db.delete(bookingRules).where(eq(bookingRules.key, eventKey(eventId)));
+		await db.delete(bookingRules).where(inArray(bookingRules.key, [eventKey(eventId), intakeKey(eventId)]));
 	} catch (error) {
 		if (!isMissingTableError(error)) throw error;
 	}

@@ -55,3 +55,16 @@ test("an accepted or own event still blocks the slot", async (t) => {
 		assert.equal(await createBookedCalendarEvents(env, bookingEvent, "Guest", "guest@example.net", START, END), false, String(status));
 	}
 });
+
+test("the daily limit is part of the booking statement itself", async (t) => {
+	const env = await fixture(t, null);
+	env.DB.db.prepare("INSERT INTO booking_rules (key, user_id, value, updated_at) VALUES ('event:book_1', 'host', ?, 1)").run(JSON.stringify({ dailyLimit: 1 }));
+	const limited = { ...bookingEvent, id: "book_1", name: "100%_Intro!" };
+	const at = (hour, day = 7) => `2030-01-0${day}T${hour}:00:00.000Z`;
+	assert.equal(await createBookedCalendarEvents(env, limited, "Ana", "ana@example.net", at("12"), at("13")), true);
+	// The time is free, but the day is full.
+	assert.equal(await createBookedCalendarEvents(env, limited, "Bia", "bia@example.net", at("15"), at("16")), false);
+	assert.equal(await createBookedCalendarEvents(env, limited, "Bia", "bia@example.net", at("15", 8), at("16", 8)), true);
+	// Another type's meetings are not counted.
+	assert.equal(await createBookedCalendarEvents(env, { ...limited, name: "Outro" }, "Cai", "cai@example.net", at("17"), at("18")), true);
+});
