@@ -4,6 +4,7 @@ import { getEnv } from "@/lib/cloudflare";
 import { clientAtLimit, createBookedCalendarEvents } from "@/lib/booking/create";
 import { sendBookingConfirmation } from "@/lib/booking/confirmation";
 import { recordBooking } from "@/lib/booking/bookings";
+import { markBookingEvent } from "@/lib/booking/events";
 import { manageUrl, sendBookingChange } from "@/lib/booking/notices";
 import { checkCode, getBlocks, consumeCode } from "@/lib/booking/guards";
 import { getOptions } from "@/lib/booking/options";
@@ -150,6 +151,7 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 		// The meeting is booked: a marketing failure must not tell the person otherwise.
 		console.error("Booking contact was not recorded", error);
 	}
+	await markBookingEvent(getEnv(), { userId: found.event.userId, guestEmail: email }, "created");
 	const marketingDb = getEnv().MARKETING_DB;
 	if (marketingDb) {
 		const env = getEnv();

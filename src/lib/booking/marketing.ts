@@ -7,6 +7,7 @@ import { isMissingTableError } from "@/lib/database-errors";
 import { allowWhatsApp, requestConfirmation } from "@/lib/marketing/capture";
 import { canReceive, createMailingList, importContacts } from "@/lib/marketing/contacts";
 import { cleanFields, emailHash, isRoleAddress, isValidEmail, normalizeEmail, normalizeTags } from "@/lib/marketing/contacts-utils";
+import { BOOKING_MADE_TAG } from "./events-utils";
 import type { BookingContact, BookingMarketing, BookingMarketingInput } from "./marketing-types";
 
 export const DEFAULT_BOOKING_LIST = "Agendamentos";
@@ -62,7 +63,8 @@ export async function recordBookingContact(db: D1Database, input: BookingContact
 	const email = normalizeEmail(input.email);
 	const name = input.name.trim().slice(0, 120);
 	const source = `agendamento ${input.eventName}`;
-	const tags = [...new Set([FREE_BOOKING_TAG, ...settings.tags])];
+	// Kept until they confirm; for a contact already there, markBookingEvent renews it.
+	const tags = [...new Set([FREE_BOOKING_TAG, BOOKING_MADE_TAG, ...settings.tags])];
 	const fields = cleanFields(input.fields);
 	if (settings.doubleOptIn && listId) {
 		// Someone already receiving from this list has nothing to confirm.

@@ -42,7 +42,7 @@ test("a booking adds a consented contact to the default list with the free tag (
 	await direct(db);
 	await booking.recordBookingContact(db, person);
 	await booking.recordBookingContact(db, person);
-	assert.deepEqual(await contacts(db), [{ email: "ana@gmail.com", status: "subscribed", tags: ["agendou-gratis"], lists: ["Agendamentos"] }]);
+	assert.deepEqual(await contacts(db), [{ email: "ana@gmail.com", status: "subscribed", tags: ["agendou-gratis", "reserva-feita"], lists: ["Agendamentos"] }]);
 	assert.equal(db.sqlite.prepare("SELECT text FROM marketing_consents LIMIT 1").get().text, "Aceito receber");
 });
 
@@ -54,7 +54,7 @@ test("the type chooses the list and tags, and a deleted list falls back to the d
 	await booking.recordBookingContact(db, person);
 	let [contact] = await contacts(db);
 	assert.deepEqual(contact.lists, ["Clientes"]);
-	assert.deepEqual(contact.tags, ["agendou-gratis", "mentoria", "vip"]);
+	assert.deepEqual(contact.tags, ["agendou-gratis", "mentoria", "reserva-feita", "vip"]);
 	await store.deleteMailingList(db, list.id);
 	await booking.recordBookingContact(db, person);
 	[contact] = await contacts(db);
@@ -89,7 +89,7 @@ test("by default the person joins only after confirming, and is not asked twice"
 	assert.deepEqual(await contacts(db), []);
 	assert.equal(mails.length, 1);
 	assert.equal(await capture.confirmSubscription(db, mails[0].token), true);
-	assert.deepEqual(await contacts(db), [{ email: "ana@gmail.com", status: "subscribed", tags: ["agendou-gratis"], lists: ["Agendamentos"] }]);
+	assert.deepEqual(await contacts(db), [{ email: "ana@gmail.com", status: "subscribed", tags: ["agendou-gratis", "reserva-feita"], lists: ["Agendamentos"] }]);
 	assert.equal(db.sqlite.prepare("SELECT source, text FROM marketing_consents").get().source, "agendamento Conversa (confirmado por e-mail)");
 	assert.deepEqual(await booking.recordBookingContact(db, person), { confirm: false });
 	assert.equal(mails.length, 1);

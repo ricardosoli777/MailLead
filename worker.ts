@@ -52,6 +52,7 @@ import { saveBackup as saveMarketingBackup } from "./src/lib/marketing/backup";
 import { runDeliverabilityDaily } from "./src/lib/deliverability/daily";
 import { guardMtaStsHost, isMtaStsHost } from "./src/lib/deliverability/mta-sts";
 import { allowEmbedding } from "./src/lib/security/embed";
+import { embedAncestors } from "./src/lib/booking/embed-domains";
 export { RealtimeHub } from "./src/lib/realtime/hub";
 
 export default {
@@ -93,7 +94,7 @@ export default {
 		}
 
 		const response = await runWithD1Session(d1Session?.session, () => vinextHandler.fetch(request, env, ctx));
-		return allowEmbedding(url.pathname, withD1BookmarkCookie(request, response, d1Session?.session));
+		return allowEmbedding(url.pathname, withD1BookmarkCookie(request, response, d1Session?.session), await embedAncestors(env, url.pathname));
 	},
 
 	async email(message: ForwardableEmailMessage, rawEnv: CloudflareEnv, ctx: ExecutionContext) {

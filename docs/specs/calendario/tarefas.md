@@ -50,7 +50,7 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 - [x] 3.2 Antecedência, janela, intervalo, folgas, limites, "parecer ocupado"
 - [x] 3.3 Grupo, convidados, vários locais e durações
 - [x] 3.4 Perguntas próprias (construtor de formulários, também na captura do Marketing; exportar respostas fica para a tela de reservas)
-- [x] 3.5 Compartilhar: uso único, botão e janela flutuante, assinatura, QR code (limite de domínios do iframe ainda não)
+- [x] 3.5 Compartilhar: uso único, botão e janela flutuante, assinatura, QR code (limite de domínios do iframe incluído, por dono)
 
 ### Onda 4: ciclo da reserva e mensagens (R7, R8 por e-mail e WhatsApp)
 - [x] 4.1 Reserva como entidade, com estados; tela de reservas (confirmada, cancelada, ausente; os estados de aprovação e pagamento entram com 4.4 e a onda 6; reservas antigas não são registradas)
@@ -61,7 +61,7 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 - [x] 4.6 Exportar e marcar ausência
 
 ### Onda 5: Marketing e calendários externos (R9, R10, R11)
-- [ ] 5.1 Eventos de reserva iniciam fluxos do Marketing
+- [x] 5.1 Eventos de reserva iniciam fluxos do Marketing, por etiquetas (criada, remarcada, cancelada, ausente, concluída; "paga" entra com a onda 6)
 - [ ] 5.2 Tela de chaves e conexões cifradas (R16); URL ICS e CalDAV bloqueando horários
 - [ ] 5.3 Google Calendar e Meet
 - [ ] 5.4 Microsoft Outlook e Teams

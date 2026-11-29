@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth/cookies";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { approveBooking, cancelBooking, declineBookings, markNoShow } from "@/lib/booking/bookings";
 import { sendBookingConfirmation } from "@/lib/booking/confirmation";
+import { markBookingEvent } from "@/lib/booking/events";
 import { getBlocks, notifyWaitlist, saveBlocks } from "@/lib/booking/guards";
 import { manageUrl, sendBookingChange } from "@/lib/booking/notices";
 import type { BookingEventRecord } from "@/lib/booking/types";
@@ -30,6 +31,7 @@ export async function POST(request: Request, { params }: BookingRouteContext) {
 	if (body?.action === "cancel") {
 		const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
 		if (!(await cancelBooking(db, booking, reason))) return NextResponse.json({ error: "This booking is already closed" }, { status: 409 });
+		await markBookingEvent(env, booking, "canceled");
 		await sendBookingChange(env, booking, { kind: "canceled", by: "host", publicOrigin: new URL(request.url).origin, reason });
 		await notifyWaitlist(env, booking, new URL(request.url).origin);
 		return NextResponse.json({ done: true });
@@ -49,6 +51,7 @@ export async function POST(request: Request, { params }: BookingRouteContext) {
 		const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
 		const [declined] = await declineBookings(db, and(eq(bookings.id, id), eq(bookings.userId, user.id)), reason);
 		if (!declined) return NextResponse.json({ error: "This booking is no longer waiting" }, { status: 409 });
+		await markBookingEvent(env, declined, "declined");
 		await sendBookingChange(env, declined, { kind: "declined", by: "host", publicOrigin: origin, reason });
 		await notifyWaitlist(env, declined, origin);
 		return NextResponse.json({ done: true });
@@ -59,6 +62,7 @@ export async function POST(request: Request, { params }: BookingRouteContext) {
 	}
 	if (body?.action === "no_show" || body?.action === "attended") {
 		if (!(await markNoShow(db, user.id, id, body.action === "no_show"))) return NextResponse.json({ error: "Not possible for this booking" }, { status: 409 });
+		await markBookingEvent(env, booking, body.action === "no_show" ? "no_show" : "completed");
 		return NextResponse.json({ done: true });
 	}
 	return NextResponse.json({ error: "Unknown action" }, { status: 400 });

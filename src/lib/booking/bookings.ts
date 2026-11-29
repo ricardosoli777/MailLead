@@ -95,6 +95,7 @@ export async function messagesOf(db: Db, ids: string[]): Promise<Map<string, Boo
 		for (const chunk of chunkIds(ids)) {
 			for (const row of await db.select().from(bookingMessages).where(inArray(bookingMessages.bookingId, chunk))) {
 				const [, kind, minutes] = row.key.split("|");
+				if (kind === "d") continue;
 				const list = map.get(row.bookingId) ?? [];
 				list.push({ kind: kind === "f" ? "followUp" : "reminder", minutes: Number(minutes) || 0, status: row.status, error: row.error, at: row.createdAt.toISOString() });
 				map.set(row.bookingId, list);

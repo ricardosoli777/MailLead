@@ -9,11 +9,18 @@ export const isEmbedPath = (pathname: string) => pathname.startsWith("/embed/");
 // may hold: an encoded slash or dot could be read as another page by whatever routes the request.
 const EMBEDDABLE = /^\/embed\/(?=[^/]*[a-z0-9])(?:[a-z0-9._+-]|%2b)+(?:\/[a-z0-9-]+)?\/?$/i;
 
-export function allowEmbedding(pathname: string, response: Response): Response {
+/** The username of an embeddable path, or null when the path is not one. */
+export function embedUsername(pathname: string): string | null {
+	if (!EMBEDDABLE.test(pathname)) return null;
+	return pathname.split("/")[2].replace(/%2b/gi, "+").toLowerCase();
+}
+
+/** `ancestors` is who may frame the page: any site unless its owner named theirs. */
+export function allowEmbedding(pathname: string, response: Response, ancestors = "*"): Response {
 	if (!EMBEDDABLE.test(pathname) || response.status !== 200 || !response.headers.get("Content-Type")?.startsWith("text/html")) return response;
 	const headers = new Headers(response.headers);
 	headers.delete("X-Frame-Options");
 	const csp = headers.get("Content-Security-Policy");
-	if (csp) headers.set("Content-Security-Policy", csp.replace("frame-ancestors 'self'", "frame-ancestors *"));
+	if (csp) headers.set("Content-Security-Policy", csp.replace("frame-ancestors 'self'", () => `frame-ancestors ${ancestors}`));
 	return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }

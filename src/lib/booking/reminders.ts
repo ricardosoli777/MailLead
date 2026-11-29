@@ -3,12 +3,14 @@
  * inserting its row in booking_messages first, so overlapping runs never send it twice; a canceled booking, or one
  * the host removed from the calendar, gets nothing.
  */
-import { and, eq, gt, inArray, lte, or } from "drizzle-orm";
+import { and, eq, gt, inArray, like, lte, notExists, or } from "drizzle-orm";
 import { getDb } from "@/db";
 import { bookingMessages, bookings, users } from "@/db/schema";
 import { isMissingTableError } from "@/lib/database-errors";
 import { sendEmail } from "@/lib/email/send";
 import { declineBookings, stillInCalendar } from "./bookings";
+import { markBookingEvent } from "./events";
+import { COMPLETED_AFTER_HOURS, doneKey } from "./events-utils";
 import { pruneCodes } from "./guards";
 import { sendBookingChange } from "./notices";
 import { findHostMailbox } from "./confirmation";
@@ -24,6 +26,20 @@ async function claim(db: ReturnType<typeof getDb>, key: string, bookingId: strin
 	return rows.length === 1;
 }
 
+/** Meetings over for a day count as held, once, unless canceled, marked absent or removed from the calendar. */
+async function concludeBookings(env: CloudflareEnv, db: ReturnType<typeof getDb>, now: Date) {
+	if (!env.MARKETING_DB) return;
+	const latest = now.getTime() - COMPLETED_AFTER_HOURS * 3_600_000;
+	const marked = db.select({ key: bookingMessages.key }).from(bookingMessages).where(and(eq(bookingMessages.bookingId, bookings.id), like(bookingMessages.key, "%|d")));
+	const rows = await db.select().from(bookings).where(and(eq(bookings.status, "confirmed"), lte(bookings.endsAt, new Date(latest)), gt(bookings.endsAt, new Date(latest - 3 * 86_400_000)), notExists(marked)))
+		.orderBy(bookings.endsAt).limit(MAX_PER_RUN);
+	for (const booking of rows) {
+		if (!(await claim(db, doneKey(booking.id), booking.id))) continue;
+		if (await stillInCalendar(db, booking)) await markBookingEvent(env, booking, "completed", now.getTime());
+		await db.update(bookingMessages).set({ status: "sent" }).where(eq(bookingMessages.key, doneKey(booking.id)));
+	}
+}
+
 export async function runBookingReminders(env: CloudflareEnv, now = new Date()): Promise<number> {
 	const db = getDb(env);
 	const seconds = Math.floor(now.getTime() / 1000);
@@ -31,9 +47,11 @@ export async function runBookingReminders(env: CloudflareEnv, now = new Date()):
 	try {
 		// A request still waiting when its time comes is turned down, so the guest is not left without an answer.
 		for (const lapsed of await declineBookings(db, lte(bookings.startsAt, new Date(now.getTime())), "Sem aprovação a tempo")) {
+			await markBookingEvent(env, lapsed, "declined");
 			await sendBookingChange(env, lapsed, { kind: "declined", by: "host", publicOrigin: env.APP_URL?.trim() ?? "" });
 		}
 		await pruneCodes(db, now);
+		await concludeBookings(env, db, now);
 		candidates = await db.select().from(bookings).where(and(eq(bookings.status, "confirmed"), or(
 			and(gt(bookings.startsAt, new Date(now.getTime())), lte(bookings.startsAt, new Date((seconds + WEEK_SECONDS + 3600) * 1000))),
 			and(lte(bookings.endsAt, new Date(now.getTime())), gt(bookings.endsAt, new Date((seconds - 4 * 86_400) * 1000))),

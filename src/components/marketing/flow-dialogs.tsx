@@ -2,6 +2,7 @@
 
 // The boxes that open to set up each part of a funnel.
 import { useRef, useState } from "react";
+import { BOOKING_EVENT_TAGS } from "@/lib/booking/events-utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -66,6 +67,8 @@ export function PickDialog({ types, onPick, onClose }: { types: StepType[]; onPi
 	);
 }
 
+const BOOKING_TAGS = Object.values(BOOKING_EVENT_TAGS).map((item) => item.tag).filter(Boolean);
+
 export function StartDialog({ draft, lists, tags, readOnly, onChange, onClose }: { draft: FlowDraft; lists: Option[]; tags: string[]; readOnly: boolean; onChange: (patch: Partial<FlowDraft>) => void; onClose: () => void }) {
 	return (
 		<Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -96,7 +99,8 @@ export function StartDialog({ draft, lists, tags, readOnly, onChange, onClose }:
 						<Input value={draft.goalTag} disabled={readOnly} list="flow-tags" placeholder="ex.: comprou" onChange={(event) => onChange({ goalTag: event.target.value.toLowerCase() })} />
 					</Field>
 					<p className="text-xs text-neutral-500">Formulário, API e webhook também iniciam o funil: eles colocam a pessoa na lista e nas etiquetas escolhidas.</p>
-					<datalist id="flow-tags">{tags.map((tag) => <option key={tag} value={tag} />)}</datalist>
+					<p className="text-xs text-neutral-500">Agendamentos marcam o contato com: {BOOKING_TAGS.join(", ")}. Use uma delas para começar ou encerrar o funil.</p>
+					<datalist id="flow-tags">{[...new Set([...tags, ...BOOKING_TAGS])].map((tag) => <option key={tag} value={tag} />)}</datalist>
 					<div className="flex justify-end"><Button type="button" onClick={onClose}>Pronto</Button></div>
 				</div>
 			</DialogContent>

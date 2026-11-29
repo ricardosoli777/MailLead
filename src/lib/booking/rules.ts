@@ -15,6 +15,7 @@ export const datesKey = (eventId: string) => `dates:${eventId}`;
 export const scheduleLinkKey = (eventId: string) => `schedule:${eventId}`;
 export const notifyKey = (eventId: string) => `notify:${eventId}`;
 export const optionsKey = (eventId: string) => `options:${eventId}`;
+export const embedKey = (userId: string) => `embed:${userId}`;
 
 export async function readValues(db: Db, keys: string[]): Promise<Map<string, unknown>> {
 	if (!keys.length) return new Map();

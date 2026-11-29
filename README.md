@@ -73,7 +73,8 @@ Guias: [funis](docs/marketing/funis.md) · [modelos](docs/marketing/modelos.md) 
 - Datas específicas (horário extra ou fechado) e agendas salvas, usadas por vários tipos.
 - Construtor de formulários (também na captura do Marketing): texto, telefone com DDI, e-mail, CPF, CNPJ, CEP, endereço, escolhas e outros.
 - Quem agenda pode entrar em uma lista do Marketing, com aceite, e você recebe o aviso do novo lead.
-- Página pública própria; no seu site, embutida, como botão ou botão flutuante.
+- Página pública própria; no seu site, embutida, como botão ou botão flutuante, com a lista dos sites autorizados a incorporar.
+- Reserva feita, remarcada, cancelada, faltou ou concluída marca o contato do Marketing com uma etiqueta, que pode iniciar ou encerrar um funil.
 - QR code, link para a assinatura de e-mail e tipos fechados com link de uso único.
 - Tela Reservas (busca, cancelamento, ausência e exportação CSV) e link para o próprio cliente remarcar ou cancelar, com prazo por tipo.
 - Reunião em grupo com vagas, várias durações e locais para a pessoa escolher, e convidados opcionais.
