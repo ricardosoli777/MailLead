@@ -8,7 +8,7 @@ import { BOOKED_PREFIX } from "./home-utils";
 import { getDates } from "./hours";
 import { hoursForDate } from "./hours-utils";
 import { getBookingRules, getTimeOff } from "./rules";
-import { isDayOff } from "./rules-utils";
+import { hiddenToLookBusy, isDayOff, periodBounds } from "./rules-utils";
 import { slotFromLocalDate, timeToMinutes } from "./utils";
 import type { BookingEventRecord, ExistingCalendarEvent } from "./types";
 
@@ -112,8 +112,8 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 	const today = zonedDateFields(now, event.timeZone);
 	today.setUTCHours(0, 0, 0, 0);
 	const end = new Date(now.getTime() + (horizon + 2) * 86_400_000);
-	// A day back: a meeting that just ended still asks for its rest time and counts for today's limit.
-	const since = new Date(now.getTime() - 86_400_000);
+	// A day back for the rest time and today's limit; further back to count the week or month under way.
+	const since = new Date(now.getTime() - (rules.monthlyLimit ? 32 : rules.weeklyLimit ? 8 : 1) * 86_400_000);
 	const existing = await getDb(env).select().from(calendarEvents).where(and(inArray(calendarEvents.userId, event.hostIds), lt(calendarEvents.startsAt, end), or(gt(calendarEvents.endsAt, since), ne(calendarEvents.repeat, "none")), or(isNull(calendarEvents.responseStatus), ne(calendarEvents.responseStatus, "needs-action"))));
 	// Moved/extra occurrences block at their override time: one map for the whole host set, in D1-safe chunks.
 	const overridesById = new Map<string, BookingOverride[]>();
@@ -128,13 +128,15 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 			}
 		}
 	}
+	const limits = ([["day", rules.dailyLimit], ["week", rules.weeklyLimit], ["month", rules.monthlyLimit]] as const).filter(([, limit]) => limit > 0);
 	const booked = new Map<string, number>();
-	if (rules.dailyLimit) {
+	const countKey = (period: "day" | "week" | "month", date: string) => `${period}:${periodBounds(date, period)[0]}`;
+	if (limits.length) {
 		for (const row of existing) {
 			// One row per host: counting the first host counts each booking once.
 			if (row.userId !== event.hostIds[0] || !row.description.startsWith(BOOKED_PREFIX) || !row.title.startsWith(`${event.name} com `)) continue;
 			const date = zonedDateFields(row.startsAt, event.timeZone).toISOString().slice(0, 10);
-			booked.set(date, (booked.get(date) ?? 0) + 1);
+			for (const [period] of limits) booked.set(countKey(period, date), (booked.get(countKey(period, date)) ?? 0) + 1);
 		}
 	}
 	const slots: { startsAt: string; endsAt: string; localDate: string; time: string }[] = [];
@@ -146,11 +148,11 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 		if (!hours.length) continue;
 		// A date with its own hours is judged by them, whatever its weekday.
 		const onThisDay = { ...event, weekdays: [day.getUTCDay()], timeRanges: hours };
-		if (isDayOff(localDate, timeOff) || (rules.dailyLimit && (booked.get(localDate) ?? 0) >= rules.dailyLimit)) continue;
+		if (isDayOff(localDate, timeOff) || limits.some(([period, limit]) => (booked.get(countKey(period, localDate)) ?? 0) >= limit)) continue;
 		for (const range of hours) for (let minute = timeToMinutes(range.startTime); minute + event.durationMinutes <= timeToMinutes(range.endTime); minute += rules.stepMinutes) {
 			const time = `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 			const slot = slotFromLocalDate(onThisDay, localDate, time);
-			if (!slot || slot.startsAt.getTime() < earliest) continue;
+			if (!slot || slot.startsAt.getTime() < earliest || hiddenToLookBusy(`${event.id}:${slot.startsAt.toISOString()}`, rules.lookBusy)) continue;
 			if (existing.some((calendarEvent) => repeatsDuring(calendarEvent, new Date(slot.startsAt.getTime() - before), new Date(slot.endsAt.getTime() + after), overridesById.get(calendarEvent.id)))) continue;
 			slots.push({ startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString(), localDate, time });
 		}

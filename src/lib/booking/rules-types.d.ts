@@ -9,6 +9,12 @@ export type BookingRules = {
 	bufferAfter: number;
 	/** Bookings of this type per day; 0 has no limit. */
 	dailyLimit: number;
+	weeklyLimit: number;
+	monthlyLimit: number;
+	/** Meetings of this type one e-mail may have ahead; 0 has no limit. */
+	clientLimit: number;
+	/** Percentage of the free times left out of the page, so the agenda looks fuller. */
+	lookBusy: number;
 };
 
 /** Whole days, both included, as YYYY-MM-DD. */

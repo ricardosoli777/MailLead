@@ -1,7 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { availableBookingSlots } from "@/lib/booking/availability";
 import { getEnv } from "@/lib/cloudflare";
-import { createBookedCalendarEvents } from "@/lib/booking/create";
+import { clientAtLimit, createBookedCalendarEvents } from "@/lib/booking/create";
 import { sendBookingConfirmation } from "@/lib/booking/confirmation";
 import { allowBookingAttempt } from "@/lib/auth/rate-limit";
 import { turnstileSiteKey, verifyTurnstileToken } from "@/lib/auth/turnstile";
@@ -72,6 +72,7 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	const answered = [...answerLines(intake.fields, answers.values), ...(whatsapp ? [`WhatsApp: +${whatsapp}${allowsWhatsApp ? " (autorizou mensagens)" : ""}`] : [])].join("\n").slice(0, 7000);
 	const phone = whatsapp ? `+${whatsapp}` : answers.values[intake.fields.find((field) => fieldType(field) === "phone")?.key ?? ""];
 	if (botCheckKey() && !(await verifyTurnstileToken(getEnv(), request, body.turnstileToken, "booking"))) return NextResponse.json({ error: text.robotCheck }, { status: 403 });
+	if (await clientAtLimit(getEnv(), found.event, email)) return NextResponse.json({ error: text.clientLimit }, { status: 409 });
 	const slots = await availableBookingSlots(getEnv(), found.event);
 	const slot = slots.find((item) => item.startsAt === body.startsAt);
 	if (!slot) return NextResponse.json({ error: text.slotTaken }, { status: 409 });

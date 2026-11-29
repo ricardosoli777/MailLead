@@ -6,12 +6,30 @@ import { escapeLike, LIKE_ESCAPE } from "@/db/sql";
 import { dateFromZonedFields, zonedDateFields } from "@/lib/time/utils";
 import { BOOKED_PREFIX } from "./home-utils";
 import { getBookingRules } from "./rules";
+import { periodBounds } from "./rules-utils";
 import type { BookingEventRecord } from "./types";
 
 const COLUMNS = [
 	"id", "user_id", "mailbox_id", "title", "description", "location", "attendees", "color", "repeat", "repeat_days",
 	"excluded_occurrences", "time_zone", "starts_at", "ends_at", "created_at", "updated_at",
 ];
+
+/** This type's bookings on the first host's calendar: one row per booking. */
+const bookingsOf = (event: BookingEventRecord) => sql`from ${calendarEvents} taken where taken.${sql.identifier("user_id")} = ${event.hostIds[0]}
+	and taken.${sql.identifier("description")} like ${`${BOOKED_PREFIX}%`}
+	and taken.${sql.identifier("title")} like ${`${escapeLike(event.name)} com %`} escape ${sql.raw(`'${LIKE_ESCAPE}'`)}`;
+
+/** The person who booked is the first attendee. */
+const upcomingOf = (event: BookingEventRecord, email: string, nowSeconds: number) => sql`${bookingsOf(event)} and taken.${sql.identifier("starts_at")} > ${nowSeconds}
+	and taken.${sql.identifier("attendees")} like ${`${escapeLike(JSON.stringify([email]).slice(0, -1))}%`} escape ${sql.raw(`'${LIKE_ESCAPE}'`)}`;
+
+/** Whether this e-mail already holds as many meetings of the type as the owner allows. */
+export async function clientAtLimit(env: CloudflareEnv, event: BookingEventRecord, email: string): Promise<boolean> {
+	const { clientLimit } = await getBookingRules(getDb(env), event.id);
+	if (!clientLimit) return false;
+	const rows = await getDb(env).all<{ total: number | string }>(sql`select count(*) as total ${upcomingOf(event, email, Math.floor(Date.now() / 1000))}`);
+	return Number(rows[0]?.total ?? 0) >= clientLimit;
+}
 
 /**
  * Inserts one calendar event per host, but only when none of the hosts is busy, in a single statement so two
@@ -30,17 +48,16 @@ export async function createBookedCalendarEvents(env: CloudflareEnv, event: Book
 	const requested = sql.join(hostIds.map((id) => sql`select ${id} as host_id, ${newId("evt")} as event_id`), sql` union all `);
 	const hostList = sql.join(hostIds.map((id) => sql`${id}`), sql`, `);
 	const columns = sql.join(COLUMNS.map((name) => sql.identifier(name)), sql`, `);
-	// The daily limit is counted by the same statement that books, so two guests cannot both take the last place.
-	let underLimit = sql``;
-	if (rules.dailyLimit) {
-		const day = zonedDateFields(new Date(startsAt), event.timeZone);
-		day.setUTCHours(0, 0, 0, 0);
-		const bounds = [day, new Date(day.getTime() + 86_400_000)].map((wall) => Math.floor(dateFromZonedFields(wall, event.timeZone).getTime() / 1000));
-		underLimit = sql` and (select count(*) from ${calendarEvents} taken where taken.${sql.identifier("user_id")} = ${hostIds[0]}
-			and taken.${sql.identifier("starts_at")} >= ${bounds[0]} and taken.${sql.identifier("starts_at")} < ${bounds[1]}
-			and taken.${sql.identifier("description")} like ${`${BOOKED_PREFIX}%`}
-			and taken.${sql.identifier("title")} like ${`${escapeLike(event.name)} com %`} escape ${sql.raw(`'${LIKE_ESCAPE}'`)}) < ${rules.dailyLimit}`;
-	}
+	// Limits are counted by the same statement that books, so two guests cannot both take the last place.
+	const localDate = zonedDateFields(new Date(startsAt), event.timeZone).toISOString().slice(0, 10);
+	const conditions = ([["day", rules.dailyLimit], ["week", rules.weeklyLimit], ["month", rules.monthlyLimit]] as const)
+		.filter(([, limit]) => limit > 0)
+		.map(([period, limit]) => {
+			const [from, to] = periodBounds(localDate, period).map((date) => Math.floor(dateFromZonedFields(new Date(`${date}T00:00:00Z`), event.timeZone).getTime() / 1000));
+			return sql` and (select count(*) ${bookingsOf(event)} and taken.${sql.identifier("starts_at")} >= ${from} and taken.${sql.identifier("starts_at")} < ${to}) < ${limit}`;
+		});
+	if (rules.clientLimit) conditions.push(sql` and (select count(*) ${upcomingOf(event, guestEmail, nowSeconds)}) < ${rules.clientLimit}`);
+	const underLimit = sql.join(conditions, sql``);
 	const description = [`Agendado por ${guestName} (${guestEmail})`, notes].filter(Boolean).join("\n\n");
 	const result = await getDb(env).run(sql`insert into ${calendarEvents} (${columns})
 		select requested_hosts.event_id, requested_hosts.host_id, null, ${`${event.name} com ${guestName}`}, ${description}, ${event.location},

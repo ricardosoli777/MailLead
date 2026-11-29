@@ -13,7 +13,7 @@ await build({
 		contents: `
 			export { SqliteDatabase } from "./server/runtime/sqlite-database.ts";
 			export { applyMigrations } from "./server/runtime/migrate.ts";
-			export { createBookedCalendarEvents } from "./src/lib/booking/create.ts";
+			export { clientAtLimit, createBookedCalendarEvents } from "./src/lib/booking/create.ts";
 		`,
 		resolveDir: root,
 		sourcefile: "booking-create-entry.ts",
@@ -27,7 +27,7 @@ await build({
 	packages: "external",
 	logLevel: "silent",
 });
-const { SqliteDatabase, applyMigrations, createBookedCalendarEvents } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
+const { SqliteDatabase, applyMigrations, clientAtLimit, createBookedCalendarEvents } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
 
 const START = "2030-01-07T10:00:00.000Z";
 const END = "2030-01-07T11:00:00.000Z";
@@ -67,4 +67,30 @@ test("the daily limit is part of the booking statement itself", async (t) => {
 	assert.equal(await createBookedCalendarEvents(env, limited, "Bia", "bia@example.net", at("15", 8), at("16", 8)), true);
 	// Another type's meetings are not counted.
 	assert.equal(await createBookedCalendarEvents(env, { ...limited, name: "Outro" }, "Cai", "cai@example.net", at("17"), at("18")), true);
+});
+
+const withRules = (env, values) => env.DB.db.prepare("INSERT INTO booking_rules (key, user_id, value, updated_at) VALUES ('event:book_1', 'host', ?, 1)").run(JSON.stringify(values));
+const book = (env, email, day, hour) => createBookedCalendarEvents(env, { ...bookingEvent, id: "book_1" }, "Guest", email, `2030-${day}T${hour}:00:00.000Z`, `2030-${day}T${hour}:30:00.000Z`);
+
+test("weekly and monthly limits count their own period, weeks starting on Monday", async (t) => {
+	const env = await fixture(t, null);
+	withRules(env, { weeklyLimit: 1, monthlyLimit: 2 });
+	assert.equal(await book(env, "a@example.net", "02-04", "10"), true);
+	assert.equal(await book(env, "b@example.net", "02-10", "10"), false, "Sunday of the same week");
+	assert.equal(await book(env, "b@example.net", "02-11", "10"), true);
+	assert.equal(await book(env, "c@example.net", "02-20", "10"), false, "the month is full");
+	assert.equal(await book(env, "c@example.net", "03-04", "10"), true);
+});
+
+test("one e-mail only holds as many meetings as allowed", async (t) => {
+	const env = await fixture(t, null);
+	withRules(env, { clientLimit: 1 });
+	const event = { ...bookingEvent, id: "book_1" };
+	assert.equal(await clientAtLimit(env, event, "a_b@example.net"), false);
+	assert.equal(await book(env, "a_b@example.net", "02-04", "10"), true);
+	assert.equal(await clientAtLimit(env, event, "a_b@example.net"), true);
+	assert.equal(await book(env, "a_b@example.net", "02-05", "10"), false);
+	// The underscore is a letter here, not a wildcard.
+	assert.equal(await clientAtLimit(env, event, "axb@example.net"), false);
+	assert.equal(await book(env, "axb@example.net", "02-05", "10"), true);
 });

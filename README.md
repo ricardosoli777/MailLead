@@ -69,7 +69,7 @@ Guias: [funis](docs/marketing/funis.md) · [modelos](docs/marketing/modelos.md) 
 ### Calendário e agendamento
 - Visões de dia, semana e mês, eventos repetidos, lembretes por push e convites recebidos por e-mail.
 - Tipos de reunião sem limite: duração, dias e várias faixas de horário, vários anfitriões e e-mail de confirmação editável, com arquivo de agenda.
-- Regras por tipo: antecedência mínima, janela de datas, intervalo entre inícios, descanso antes e depois, limite por dia e folgas.
+- Regras por tipo: antecedência mínima, janela de datas, intervalo entre inícios, descanso antes e depois, limites por dia, semana, mês e cliente, "parecer ocupado" e folgas.
 - Datas específicas (horário extra ou fechado) e agendas salvas, usadas por vários tipos.
 - Construtor de formulários (também na captura do Marketing): texto, telefone com DDI, e-mail, CPF, CNPJ, CEP, endereço, escolhas e outros.
 - Quem agenda pode entrar em uma lista do Marketing, com aceite, e você recebe o aviso do novo lead.

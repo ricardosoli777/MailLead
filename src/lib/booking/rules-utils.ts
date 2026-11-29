@@ -1,6 +1,6 @@
 import type { BookingRules, TimeOff } from "./rules-types";
 
-export const DEFAULT_BOOKING_RULES: BookingRules = { noticeMinutes: 60, windowDays: 60, stepMinutes: 15, bufferBefore: 0, bufferAfter: 0, dailyLimit: 0 };
+export const DEFAULT_BOOKING_RULES: BookingRules = { noticeMinutes: 60, windowDays: 60, stepMinutes: 15, bufferBefore: 0, bufferAfter: 0, dailyLimit: 0, weeklyLimit: 0, monthlyLimit: 0, clientLimit: 0, lookBusy: 0 };
 export const MAX_TIME_OFF = 100;
 
 const LIMITS: Record<keyof BookingRules, [min: number, max: number]> = {
@@ -10,6 +10,10 @@ const LIMITS: Record<keyof BookingRules, [min: number, max: number]> = {
 	bufferBefore: [0, 240],
 	bufferAfter: [0, 240],
 	dailyLimit: [0, 100],
+	weeklyLimit: [0, 500],
+	monthlyLimit: [0, 2000],
+	clientLimit: [0, 20],
+	lookBusy: [0, 80],
 };
 
 /** Anything missing or out of range falls back to the default of that rule alone. */
@@ -36,6 +40,31 @@ export function readTimeOff(input: unknown): TimeOff[] | null {
 		periods.push({ from, to });
 	}
 	return periods.sort((a, b) => a.from.localeCompare(b.from));
+}
+
+const DAY_MS = 86_400_000;
+
+/** First day of the period holding `localDate` and of the next one. Weeks start on Monday. */
+export function periodBounds(localDate: string, period: "day" | "week" | "month"): [string, string] {
+	const day = new Date(`${localDate}T00:00:00Z`);
+	const iso = (value: Date) => value.toISOString().slice(0, 10);
+	if (period === "month") return [`${localDate.slice(0, 7)}-01`, iso(new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 1)))];
+	const start = period === "week" ? day.getTime() - ((day.getUTCDay() + 6) % 7) * DAY_MS : day.getTime();
+	return [iso(new Date(start)), iso(new Date(start + (period === "week" ? 7 : 1) * DAY_MS))];
+}
+
+/**
+ * Whether "look busy" hides this time. The same time always gets the same answer, so what the page
+ * showed is still there when the person books it.
+ */
+export function hiddenToLookBusy(key: string, percent: number): boolean {
+	if (percent <= 0) return false;
+	let hash = 2166136261;
+	for (let index = 0; index < key.length; index++) hash = Math.imul(hash ^ key.charCodeAt(index), 16777619);
+	// The last mixing step spreads keys that differ in one character.
+	hash ^= hash >>> 15;
+	hash = Math.imul(hash, 2246822507);
+	return ((hash ^ (hash >>> 13)) >>> 0) % 100 < percent;
 }
 
 export const isDayOff = (localDate: string, periods: TimeOff[]) => periods.some((period) => localDate >= period.from && localDate <= period.to);

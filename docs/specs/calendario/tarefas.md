@@ -47,7 +47,7 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 
 ### Onda 3: disponibilidade e tipos (R4, R5, R6)
 - [x] 3.1 Agendas salvas (atualizar muda os tipos ligados), datas específicas com horário extra ou fechado, folgas
-- [ ] 3.2 Antecedência, janela, intervalo, folgas, limites, "parecer ocupado"
+- [x] 3.2 Antecedência, janela, intervalo, folgas, limites, "parecer ocupado"
 - [ ] 3.3 Grupo, convidados, vários locais e durações
 - [x] 3.4 Perguntas próprias (construtor de formulários, também na captura do Marketing; exportar respostas fica para a tela de reservas)
 - [ ] 3.5 Compartilhar: uso único, botão e janela flutuante, assinatura, QR code
