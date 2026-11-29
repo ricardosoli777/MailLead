@@ -197,6 +197,13 @@
       "when": 1795911928023,
       "tag": "0027_booking_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "5",
+      "when": 1795921762766,
+      "tag": "0028_bookings",
+      "breakpoints": true
     }
   ]
 }

@@ -518,6 +518,17 @@
         "CREATE TABLE `booking_rules` (\n\t`key` varchar(191) NOT NULL,\n\t`user_id` varchar(191) NOT NULL,\n\t`value` longtext NOT NULL DEFAULT ('{}'),\n\t`updated_at` bigint NOT NULL,\n\tCONSTRAINT `booking_rules_key` PRIMARY KEY(`key`)\n);",
         "ALTER TABLE `booking_rules` ADD CONSTRAINT `booking_rules_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;"
       ]
+    },
+    {
+      "name": "0028_bookings.sql",
+      "statements": [
+        "CREATE TABLE `booking_messages` (\n\t`key` varchar(191) NOT NULL,\n\t`booking_id` varchar(191) NOT NULL,\n\t`status` varchar(64) NOT NULL DEFAULT 'claimed',\n\t`error` longtext NOT NULL DEFAULT (''),\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `booking_messages_key` PRIMARY KEY(`key`)\n);",
+        "CREATE TABLE `bookings` (\n\t`id` varchar(191) NOT NULL,\n\t`user_id` varchar(191) NOT NULL,\n\t`event_id` longtext NOT NULL,\n\t`event_name` longtext NOT NULL,\n\t`guest_name` longtext NOT NULL,\n\t`guest_email` longtext NOT NULL,\n\t`guest_emails` longtext NOT NULL DEFAULT ('[]'),\n\t`phone` longtext NOT NULL DEFAULT (''),\n\t`details` longtext NOT NULL DEFAULT (''),\n\t`location` longtext NOT NULL DEFAULT (''),\n\t`starts_at` bigint NOT NULL,\n\t`ends_at` bigint NOT NULL,\n\t`time_zone` longtext NOT NULL,\n\t`status` varchar(64) NOT NULL DEFAULT 'confirmed',\n\t`calendar_ids` longtext NOT NULL DEFAULT ('[]'),\n\t`token_hash` varchar(191) NOT NULL,\n\t`locale` longtext NOT NULL DEFAULT ('en'),\n\t`cancel_reason` longtext NOT NULL DEFAULT (''),\n\t`changes` bigint NOT NULL DEFAULT 0,\n\t`created_at` bigint NOT NULL,\n\t`updated_at` bigint NOT NULL,\n\tCONSTRAINT `bookings_id` PRIMARY KEY(`id`),\n\tCONSTRAINT `bookings_token_idx` UNIQUE(`token_hash`)\n);",
+        "ALTER TABLE `booking_messages` ADD CONSTRAINT `booking_messages_booking_id_bookings_id_fk` FOREIGN KEY (`booking_id`) REFERENCES `bookings`(`id`) ON DELETE cascade ON UPDATE no action;",
+        "ALTER TABLE `bookings` ADD CONSTRAINT `bookings_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;",
+        "CREATE INDEX `bookings_user_starts_idx` ON `bookings` (`user_id`,`starts_at`);",
+        "CREATE INDEX `bookings_status_starts_idx` ON `bookings` (`status`,`starts_at`);"
+      ]
     }
   ]
 }

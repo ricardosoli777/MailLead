@@ -6,10 +6,11 @@ import { newId } from "@/lib/ids";
 import { mailboxAddress } from "@/lib/profile/identity-utils";
 import { buildBookingCalendarFile, buildBookingConfirmation } from "./confirmation-utils";
 import { getConfirmationTemplates } from "./confirmation-templates";
+import { manageLine } from "./notices-utils";
 import type { BookingEventRecord } from "./types";
 
 /** The event owner's own mailbox: the one at their account address, else their oldest personal one. */
-async function findHostMailbox(env: CloudflareEnv, userId: string): Promise<{ id: string; address: string } | null> {
+export async function findHostMailbox(env: CloudflareEnv, userId: string): Promise<{ id: string; address: string } | null> {
 	const db = getDb(env);
 	const rows = await db
 		.select({ id: mailboxes.id, localPart: mailboxes.localPart, hostname: domains.hostname, accountEmail: users.email })
@@ -30,7 +31,7 @@ async function findHostMailbox(env: CloudflareEnv, userId: string): Promise<{ id
  */
 export async function sendBookingConfirmation(
 	env: CloudflareEnv,
-	input: { event: BookingEventRecord; hostName: string; guestName: string; guestEmail: string; notes: string; startsAt: string; endsAt: string; locale?: string; publicOrigin?: string },
+	input: { event: BookingEventRecord; hostName: string; guestName: string; guestEmail: string; notes: string; startsAt: string; endsAt: string; locale?: string; publicOrigin?: string; uid?: string; manageLink?: string },
 ): Promise<boolean> {
 	try {
 		const mailbox = await findHostMailbox(env, input.event.userId);
@@ -58,7 +59,7 @@ export async function sendBookingConfirmation(
 			location: input.event.location,
 			startsAt,
 			endsAt,
-			uid: newId("bkg"),
+			uid: input.uid ?? newId("bkg"),
 		});
 		await sendEmail(env, {
 			userId: input.event.userId,
@@ -66,7 +67,7 @@ export async function sendBookingConfirmation(
 			from: mailbox.address,
 			to: input.guestEmail,
 			subject,
-			text,
+			text: input.manageLink ? `${text}\n\n${manageLine(input.manageLink, input.locale ?? "pt-BR")}` : text,
 			attachments: [{ filename: "invite.ics", type: "text/calendar; charset=utf-8", content: invite }],
 			scheduledAt: new Date(Date.now() + 5_000),
 			publicOrigin: input.publicOrigin,

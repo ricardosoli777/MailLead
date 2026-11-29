@@ -15,6 +15,8 @@ export type BookingRules = {
 	clientLimit: number;
 	/** Percentage of the free times left out of the page, so the agenda looks fuller. */
 	lookBusy: number;
+	/** How long before the meeting the person who booked can still move or cancel it by their link. */
+	changeNoticeMinutes: number;
 	/** 1: only someone with a single-use link can see and book the type. */
 	inviteOnly: number;
 };

@@ -1161,6 +1161,48 @@ export const bookingConfirmationTemplates = sqliteTable("booking_confirmation_te
 	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
 });
 
+/**
+ * One public booking. The calendar events stay the truth of what is busy; this keeps who booked, what happened
+ * to it and the hash of the guest's secret link. `eventId` has no foreign key: deleting a type keeps its history.
+ */
+export const bookings = sqliteTable(
+	"bookings",
+	{
+		id: text("id").primaryKey(),
+		userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+		eventId: text("event_id").notNull(),
+		eventName: text("event_name").notNull(),
+		guestName: text("guest_name").notNull(),
+		guestEmail: text("guest_email").notNull(),
+		guestEmails: text("guest_emails").notNull().default("[]"),
+		phone: text("phone").notNull().default(""),
+		details: text("details").notNull().default(""),
+		location: text("location").notNull().default(""),
+		startsAt: timestamp("starts_at").notNull(),
+		endsAt: timestamp("ends_at").notNull(),
+		timeZone: text("time_zone").notNull(),
+		status: text("status", { enum: ["confirmed", "canceled", "no_show"] }).notNull().default("confirmed"),
+		calendarIds: text("calendar_ids").notNull().default("[]"),
+		tokenHash: text("token_hash").notNull(),
+		locale: text("locale").notNull().default("en"),
+		cancelReason: text("cancel_reason").notNull().default(""),
+		/** How many times the guest moved it. */
+		changes: integer("changes").notNull().default(0),
+		createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+		updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
+	},
+	(t) => [index("bookings_user_starts_idx").on(t.userId, t.startsAt), uniqueIndex("bookings_token_idx").on(t.tokenHash), index("bookings_status_starts_idx").on(t.status, t.startsAt)],
+);
+
+/** One row per message already taken for sending, so a reminder never goes twice. */
+export const bookingMessages = sqliteTable("booking_messages", {
+	key: text("key").primaryKey(),
+	bookingId: text("booking_id").notNull().references(() => bookings.id, { onDelete: "cascade" }),
+	status: text("status", { enum: ["claimed", "sent", "failed"] }).notNull().default("claimed"),
+	error: text("error").notNull().default(""),
+	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+});
+
 /** Scheduling rules of one booking type (`event:<id>`) and a user's days off (`off:<userId>`), as JSON. */
 export const bookingRules = sqliteTable("booking_rules", {
 	key: text("key").primaryKey(),

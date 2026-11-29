@@ -1,6 +1,6 @@
 import type { BookingRules, TimeOff } from "./rules-types";
 
-export const DEFAULT_BOOKING_RULES: BookingRules = { noticeMinutes: 60, windowDays: 60, stepMinutes: 15, bufferBefore: 0, bufferAfter: 0, dailyLimit: 0, weeklyLimit: 0, monthlyLimit: 0, clientLimit: 0, lookBusy: 0, inviteOnly: 0 };
+export const DEFAULT_BOOKING_RULES: BookingRules = { noticeMinutes: 60, windowDays: 60, stepMinutes: 15, bufferBefore: 0, bufferAfter: 0, dailyLimit: 0, weeklyLimit: 0, monthlyLimit: 0, clientLimit: 0, lookBusy: 0, changeNoticeMinutes: 0, inviteOnly: 0 };
 export const MAX_TIME_OFF = 100;
 
 const LIMITS: Record<keyof BookingRules, [min: number, max: number]> = {
@@ -14,6 +14,7 @@ const LIMITS: Record<keyof BookingRules, [min: number, max: number]> = {
 	monthlyLimit: [0, 2000],
 	clientLimit: [0, 20],
 	lookBusy: [0, 80],
+	changeNoticeMinutes: [0, 30 * 24 * 60],
 	inviteOnly: [0, 1],
 };
 

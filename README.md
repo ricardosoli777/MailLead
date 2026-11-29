@@ -75,6 +75,7 @@ Guias: [funis](docs/marketing/funis.md) · [modelos](docs/marketing/modelos.md) 
 - Quem agenda pode entrar em uma lista do Marketing, com aceite, e você recebe o aviso do novo lead.
 - Página pública própria; no seu site, embutida, como botão ou botão flutuante.
 - QR code, link para a assinatura de e-mail e tipos fechados com link de uso único.
+- Tela Reservas (busca, cancelamento, ausência e exportação CSV) e link para o próprio cliente remarcar ou cancelar, com prazo por tipo.
 - **MailLead → Google Calendar:** assinatura somente leitura. Crie o link em Calendário e adicione no Google em *Adicionar agenda por URL*. O Google atualiza no ritmo dele, às vezes em horas. O link contém uma chave: trate como senha.
 - **Google Calendar → MailLead:** somente importando um arquivo `.ics`. Não há sincronização automática, então compromissos feitos no Google não bloqueiam horários do agendamento.
 
@@ -282,7 +283,7 @@ Nunca faça commit de `.dev.vars`, chaves, senhas ou exportações com dados de 
 ## Ainda não tem
 
 - Sincronização de mão dupla com o Google Calendar. O CalDAV hoje só faz a descoberta da conta.
-- No agendamento: link para o convidado cancelar ou reagendar, link automático de videochamada, lembrete ao convidado, reunião em grupo e pagamento. O plano está em [docs/specs/calendario](docs/specs/calendario/tarefas.md).
+- No agendamento: link automático de videochamada, lembrete ao convidado, reunião em grupo e pagamento. O plano está em [docs/specs/calendario](docs/specs/calendario/tarefas.md).
 - Resposta "SAIR" automática no WhatsApp (hoje é o botão **Parar WhatsApp** no contato) e mensagem de texto no funil.
 - Adaptadores para plataformas de venda, espera até uma data, testes A/B e pontuação de leads.
 

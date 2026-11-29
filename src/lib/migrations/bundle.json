@@ -992,6 +992,16 @@
       "statements": [
         "CREATE TABLE `booking_rules` (\n\t`key` text PRIMARY KEY NOT NULL,\n\t`user_id` text NOT NULL,\n\t`value` text DEFAULT '{}' NOT NULL,\n\t`updated_at` integer NOT NULL,\n\tFOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade\n);"
       ]
+    },
+    {
+      "name": "0104_bookings.sql",
+      "statements": [
+        "CREATE TABLE `bookings` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`user_id` text NOT NULL,\n\t`event_id` text NOT NULL,\n\t`event_name` text NOT NULL,\n\t`guest_name` text NOT NULL,\n\t`guest_email` text NOT NULL,\n\t`guest_emails` text DEFAULT '[]' NOT NULL,\n\t`phone` text DEFAULT '' NOT NULL,\n\t`details` text DEFAULT '' NOT NULL,\n\t`location` text DEFAULT '' NOT NULL,\n\t`starts_at` integer NOT NULL,\n\t`ends_at` integer NOT NULL,\n\t`time_zone` text NOT NULL,\n\t`status` text DEFAULT 'confirmed' NOT NULL,\n\t`calendar_ids` text DEFAULT '[]' NOT NULL,\n\t`token_hash` text NOT NULL,\n\t`locale` text DEFAULT 'en' NOT NULL,\n\t`cancel_reason` text DEFAULT '' NOT NULL,\n\t`changes` integer DEFAULT 0 NOT NULL,\n\t`created_at` integer NOT NULL,\n\t`updated_at` integer NOT NULL,\n\tFOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+        "CREATE INDEX `bookings_user_starts_idx` ON `bookings` (`user_id`,`starts_at`);",
+        "CREATE UNIQUE INDEX `bookings_token_idx` ON `bookings` (`token_hash`);",
+        "CREATE INDEX `bookings_status_starts_idx` ON `bookings` (`status`,`starts_at`);",
+        "CREATE TABLE `booking_messages` (\n\t`key` text PRIMARY KEY NOT NULL,\n\t`booking_id` text NOT NULL,\n\t`status` text DEFAULT 'claimed' NOT NULL,\n\t`error` text DEFAULT '' NOT NULL,\n\t`created_at` integer NOT NULL,\n\tFOREIGN KEY (`booking_id`) REFERENCES `bookings`(`id`) ON UPDATE no action ON DELETE cascade\n);"
+      ]
     }
   ]
 }

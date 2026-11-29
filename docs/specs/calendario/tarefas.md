@@ -53,12 +53,12 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 - [x] 3.5 Compartilhar: uso único, botão e janela flutuante, assinatura, QR code (limite de domínios do iframe ainda não)
 
 ### Onda 4: ciclo da reserva e mensagens (R7, R8 por e-mail e WhatsApp)
-- [ ] 4.1 Reserva como entidade, com estados; tela de reservas e clientes
-- [ ] 4.2 Cancelar e remarcar pelo cliente
+- [x] 4.1 Reserva como entidade, com estados; tela de reservas (confirmada, cancelada, ausente; os estados de aprovação e pagamento entram com 4.4 e a onda 6; reservas antigas não são registradas)
+- [x] 4.2 Cancelar e remarcar pelo cliente (link secreto na confirmação, prazo por tipo, até 5 remarcações)
 - [ ] 4.3 Lembretes e mensagens de pós-reunião
 - [ ] 4.4 Aprovação, lista de espera, verificação de e-mail, bloqueios
 - [ ] 4.5 Agendar pelo cliente
-- [ ] 4.6 Exportar e marcar ausência
+- [x] 4.6 Exportar e marcar ausência
 
 ### Onda 5: Marketing e calendários externos (R9, R10, R11)
 - [ ] 5.1 Eventos de reserva iniciam fluxos do Marketing

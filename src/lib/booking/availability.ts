@@ -100,7 +100,7 @@ function repeatsDuring(event: ExistingCalendarEvent, start: Date, end: Date, ove
 }
 
 /** Offers the times of the type's rules; `days` may shorten how far ahead they go. */
-export async function availableBookingSlots(env: CloudflareEnv, event: BookingEventRecord, days?: number) {
+export async function availableBookingSlots(env: CloudflareEnv, event: BookingEventRecord, days?: number, ignoreIds: string[] = []) {
 	const now = new Date();
 	const rules = await getBookingRules(getDb(env), event.id);
 	const timeOff = await getTimeOff(getDb(env), event.hostIds);
@@ -114,7 +114,8 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 	const end = new Date(now.getTime() + (horizon + 2) * 86_400_000);
 	// A day back for the rest time and today's limit; further back to count the week or month under way.
 	const since = new Date(now.getTime() - (rules.monthlyLimit ? 32 : rules.weeklyLimit ? 8 : 1) * 86_400_000);
-	const existing = await getDb(env).select().from(calendarEvents).where(and(inArray(calendarEvents.userId, event.hostIds), lt(calendarEvents.startsAt, end), or(gt(calendarEvents.endsAt, since), ne(calendarEvents.repeat, "none")), or(isNull(calendarEvents.responseStatus), ne(calendarEvents.responseStatus, "needs-action"))));
+	const rows = await getDb(env).select().from(calendarEvents).where(and(inArray(calendarEvents.userId, event.hostIds), lt(calendarEvents.startsAt, end), or(gt(calendarEvents.endsAt, since), ne(calendarEvents.repeat, "none")), or(isNull(calendarEvents.responseStatus), ne(calendarEvents.responseStatus, "needs-action"))));
+	const existing = rows.filter((row) => !ignoreIds.includes(row.id));
 	// Moved/extra occurrences block at their override time: one map for the whole host set, in D1-safe chunks.
 	const overridesById = new Map<string, BookingOverride[]>();
 	if (existing.length) {

@@ -3,6 +3,8 @@ import { availableBookingSlots } from "@/lib/booking/availability";
 import { getEnv } from "@/lib/cloudflare";
 import { clientAtLimit, createBookedCalendarEvents } from "@/lib/booking/create";
 import { sendBookingConfirmation } from "@/lib/booking/confirmation";
+import { recordBooking } from "@/lib/booking/bookings";
+import { manageUrl } from "@/lib/booking/notices";
 import { allowBookingAttempt } from "@/lib/auth/rate-limit";
 import { turnstileSiteKey, verifyTurnstileToken } from "@/lib/auth/turnstile";
 import { readBookingMarketing, recordBookingContact } from "@/lib/booking/marketing";
@@ -89,13 +91,16 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	// Claimed before booking, so the same link cannot book twice at once; given back if nothing was booked.
 	if (inviteOnly && !(await claimInvite(db, found.event.id, invite!))) return NextResponse.json({ error: text.eventNotFound }, { status: 404 });
 	let booked = false;
+	const calendarIds: string[] = [];
 	try {
-		booked = await createBookedCalendarEvents(getEnv(), found.event, name, email, slot.startsAt, slot.endsAt, guestEmails, [answered, notes].filter(Boolean).join("\n\n"));
+		booked = await createBookedCalendarEvents(getEnv(), found.event, name, email, slot.startsAt, slot.endsAt, guestEmails, [answered, notes].filter(Boolean).join("\n\n"), calendarIds);
 	} finally {
 		if (!booked && inviteOnly) await releaseInvite(db, found.event.id, invite!);
 	}
 	if (!booked) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
-	await sendBookingConfirmation(getEnv(), { event: found.event, hostName: found.hostName, guestName: name, guestEmail: email, notes, startsAt: slot.startsAt, endsAt: slot.endsAt, locale, publicOrigin: new URL(request.url).origin });
+	const record = await recordBooking(getEnv(), { event: found.event, guestName: name, guestEmail: email, guestEmails, phone: phone ?? "", details: [answered, notes].filter(Boolean).join("\n\n"), startsAt: slot.startsAt, endsAt: slot.endsAt, calendarIds, locale });
+	const manageLink = record ? manageUrl(getEnv(), new URL(request.url).origin, record.token) : undefined;
+	await sendBookingConfirmation(getEnv(), { uid: record?.id, manageLink, event: found.event, hostName: found.hostName, guestName: name, guestEmail: email, notes, startsAt: slot.startsAt, endsAt: slot.endsAt, locale, publicOrigin: new URL(request.url).origin });
 	let confirmMarketing = false;
 	try {
 		const notice = await marketingNotice(found, locale);

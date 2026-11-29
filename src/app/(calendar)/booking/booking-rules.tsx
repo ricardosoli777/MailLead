@@ -25,6 +25,7 @@ const FIELDS: { key: keyof BookingRules; label: TranslationKey; options: number[
 	{ key: "monthlyLimit", label: "booking.rules.monthly", options: [0, 1, 2, 4, 5, 10, 20, 30, 50, 100] },
 	{ key: "clientLimit", label: "booking.rules.client", options: [0, 1, 2, 3, 5, 10] },
 	{ key: "lookBusy", label: "booking.rules.busy", options: [0, 10, 25, 40, 50, 60, 75] },
+	{ key: "changeNoticeMinutes", label: "booking.rules.change", options: [0, 60, 120, 240, 720, 1440, 2880, 10080] },
 	{ key: "inviteOnly", label: "booking.rules.access", options: [0, 1] },
 ];
 
@@ -36,8 +37,9 @@ export function BookingRulesCard({ rules, onChange }: BookingRulesCardProps) {
 		if (key === "inviteOnly") return t(value ? "booking.rules.accessLink" : "booking.rules.accessOpen");
 		if (key === "lookBusy") return value ? t("booking.rules.busyShare", { count: value }) : t("booking.rules.none");
 		if (key === "windowDays") return t("booking.rules.days", { count: value });
-		if (key === "noticeMinutes" && value >= 1440 && value % 1440 === 0) return t("booking.rules.days", { count: value / 1440 });
-		if (key === "noticeMinutes" && value >= 60 && value % 60 === 0) return t("booking.rules.hours", { count: value / 60 });
+		const notice = key === "noticeMinutes" || key === "changeNoticeMinutes";
+		if (notice && value >= 1440 && value % 1440 === 0) return t("booking.rules.days", { count: value / 1440 });
+		if (notice && value >= 60 && value % 60 === 0) return t("booking.rules.hours", { count: value / 60 });
 		return value ? t("booking.duration.min", { count: value }) : t("booking.rules.none");
 	}
 
