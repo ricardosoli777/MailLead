@@ -41,7 +41,6 @@ export function readFields(input: unknown): FormField[] {
 		}
 		const help = typeof raw.help === "string" ? raw.help.trim().slice(0, 200) : "";
 		if (help) field.help = help;
-		if (type === "phone" && raw.anyCountry === true) field.anyCountry = true;
 		fields.push(field);
 	}
 	return fields;
@@ -95,7 +94,7 @@ function readValue(field: FormField, raw: string): string | null {
 	switch (type) {
 		case "text": return value;
 		case "phone": {
-			const digits = readDialPhone(value, field.anyCountry);
+			const digits = readDialPhone(value);
 			return digits ? `+${digits}` : null;
 		}
 		case "email": return /^\S+@\S+\.\S+$/.test(value) ? value.toLowerCase() : null;

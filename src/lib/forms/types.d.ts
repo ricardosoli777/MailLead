@@ -11,15 +11,13 @@ export type FormField = {
 	type?: FieldType;
 	options?: string[];
 	help?: string;
-	/** Phone only: any country code. Without it the number is locked to Brazil (+55). */
-	anyCountry?: boolean;
 };
 
 /** What a form submits: the field key and what was typed or ticked. */
 export type FormAnswers = Record<string, string | string[]>;
 
 /** Whether the form also asks for WhatsApp, with the text the person accepts. */
-export type WhatsAppAsk = { enabled: boolean; text: string; anyCountry: boolean };
+export type WhatsAppAsk = { enabled: boolean; text: string };
 
 export type ReadAnswers =
 	| { ok: true; values: Record<string, string> }

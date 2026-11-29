@@ -66,7 +66,7 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	const answers = readAnswers(intake.fields, body.answers);
 	if (!answers.ok) return NextResponse.json({ error: (answers.problem === "missing" ? text.fieldMissing : text.fieldInvalid).replace("{field}", () => answers.field) }, { status: 400 });
 	const typedWhatsApp = intake.whatsapp.enabled && typeof body.whatsapp === "string" ? body.whatsapp.trim() : "";
-	const whatsapp = typedWhatsApp ? readDialPhone(typedWhatsApp, intake.whatsapp.anyCountry) : null;
+	const whatsapp = typedWhatsApp ? readDialPhone(typedWhatsApp) : null;
 	const allowsWhatsApp = intake.whatsapp.enabled && body.whatsappConsent === true;
 	if ((typedWhatsApp || allowsWhatsApp) && !whatsapp) return NextResponse.json({ error: text.whatsappInvalid }, { status: 400 });
 	const answered = [...answerLines(intake.fields, answers.values), ...(whatsapp ? [`WhatsApp: +${whatsapp}${allowsWhatsApp ? " (autorizou mensagens)" : ""}`] : [])].join("\n").slice(0, 7000);

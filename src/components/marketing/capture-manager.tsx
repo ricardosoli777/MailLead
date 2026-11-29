@@ -14,8 +14,8 @@ type List = { id: string; name: string };
 type Kind = "form" | "hook" | "key";
 
 const SELECT = "h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm";
-const EMPTY = { name: "", listId: "", tags: "", consentText: "", doubleOptIn: true, button: "Quero receber", fields: [] as FormField[], whatsapp: false, whatsappText: "Quero receber mensagens e áudios pelo WhatsApp.", whatsappAnyCountry: false };
-const draftOf = (form: CaptureForm) => ({ name: form.name, listId: form.listId, tags: form.tags.join(", "), consentText: form.consentText, doubleOptIn: form.doubleOptIn, button: form.button, fields: form.fields, whatsapp: !!form.whatsappText, whatsappText: form.whatsappText || EMPTY.whatsappText, whatsappAnyCountry: !!form.whatsappAnyCountry });
+const EMPTY = { name: "", listId: "", tags: "", consentText: "", doubleOptIn: true, button: "Quero receber", fields: [] as FormField[], whatsapp: false, whatsappText: "Quero receber mensagens e áudios pelo WhatsApp." };
+const draftOf = (form: CaptureForm) => ({ name: form.name, listId: form.listId, tags: form.tags.join(", "), consentText: form.consentText, doubleOptIn: form.doubleOptIn, button: form.button, fields: form.fields, whatsapp: !!form.whatsappText, whatsappText: form.whatsappText || EMPTY.whatsappText });
 const escapes: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const escapeHtml = (value: string) => value.replace(/[&<>"]/g, (char) => escapes[char]);
 
@@ -27,7 +27,7 @@ const snippet = (url: string, form: CaptureForm) => [
 	...form.fields.map((field) => fieldHtml(field)).filter(Boolean).map((html) => `  ${html}`),
 	`  <div style="position:absolute;left:-9999px" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>`,
 	...(form.whatsappText ? [
-		`  ${phoneHtml("whatsapp_phone", "ddi.whatsapp_phone", "WhatsApp com DDD", !!form.whatsappAnyCountry)}`,
+		`  ${phoneHtml("whatsapp_phone", "ddi.whatsapp_phone", "WhatsApp com DDD")}`,
 		`  <label><input type="checkbox" name="whatsapp_ok" value="1"> ${escapeHtml(form.whatsappText)}</label>`,
 	] : []),
 	`  <p>${escapeHtml(form.consentText)}</p>`,
@@ -41,7 +41,7 @@ function FieldsEditor({ value, onChange }: { value: typeof EMPTY; onChange: (pat
 			<fieldset className="space-y-2">
 				<legend className="text-xs font-medium text-neutral-600">Campos que o formulário pede</legend>
 				<FormBuilder fields={value.fields} onChange={(fields: FormField[]) => onChange({ fields })}
-					whatsapp={{ value: { enabled: value.whatsapp, text: value.whatsappText, anyCountry: value.whatsappAnyCountry }, onChange: (ask) => onChange({ whatsapp: ask.enabled, whatsappText: ask.text, whatsappAnyCountry: ask.anyCountry }) }} />
+					whatsapp={{ value: { enabled: value.whatsapp, text: value.whatsappText }, onChange: (ask) => onChange({ whatsapp: ask.enabled, whatsappText: ask.text }) }} />
 			</fieldset>
 			<label className="block space-y-1">
 				<span className="block text-xs font-medium text-neutral-600">Texto do botão</span>

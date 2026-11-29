@@ -266,7 +266,7 @@ export default function PublicBookingEventPage() {
 						{intake && <FormFields fields={intake.fields} values={answers} onChange={setAnswers} />}
 						{intake?.whatsapp.enabled && <div>
 							<p className="text-sm font-medium text-neutral-700">{t("formBuilder.whatsappLabel")}</p>
-							<PhoneInput label={t("formBuilder.whatsappLabel")} anyCountry={intake.whatsapp.anyCountry} required={whatsappOk} value={whatsapp} onChange={setWhatsapp} />
+							<PhoneInput label={t("formBuilder.whatsappLabel")} required={whatsappOk} value={whatsapp} onChange={setWhatsapp} />
 							<label className="mt-2 flex cursor-pointer items-start gap-2 text-sm text-neutral-700"><input type="checkbox" checked={whatsappOk} onChange={(input) => setWhatsappOk(input.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600" /><span>{intake.whatsapp.text}</span></label>
 						</div>}
 						{showGuests ? <label className="block text-sm font-medium text-neutral-700">{t("public.guestEmails")} <span className="font-normal text-neutral-500">{t("public.commaSeparated")}</span><Input type="text" value={guestEmails} onChange={(input) => setGuestEmails(input.target.value)} placeholder="guest@example.com" className="mt-2" /></label> : <Button type="button" variant="outline" onClick={() => setShowGuests(true)} className="rounded-lg">{t("public.addGuests")}</Button>}

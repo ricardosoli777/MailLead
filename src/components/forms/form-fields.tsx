@@ -17,10 +17,10 @@ const choiceBox = "mt-0.5 h-4 w-4 shrink-0 accent-blue-600";
 
 const INPUT_TYPES: Record<string, string> = { email: "email", date: "date", time: "time", rating: "number" };
 
-/** Country code and number. Locked to +55 unless the field takes any country. */
-export function PhoneInput({ label, anyCountry, required, value = "", onChange }: { label: string; anyCountry?: boolean; required?: boolean; value?: string; onChange: (value: string) => void }) {
+/** Country code and number, starting at Brazil (+55). */
+export function PhoneInput({ label, required, value = "", onChange }: { label: string; required?: boolean; value?: string; onChange: (value: string) => void }) {
 	const { t, locale } = useLanguage();
-	const countries = useMemo(() => (anyCountry ? countryChoices(locale) : []), [anyCountry, locale]);
+	const countries = useMemo(() => countryChoices(locale), [locale]);
 	// What was already typed comes back when the dialog is opened again.
 	const [, dial, rest] = /^\+(\d+) (.*)$/.exec(value) ?? [];
 	const [iso, setIso] = useState(() => (!dial || dial === "55" ? "BR" : countries.find((country) => country.dial === dial)?.iso ?? "BR"));
@@ -28,9 +28,7 @@ export function PhoneInput({ label, anyCountry, required, value = "", onChange }
 	const emit = (nextIso: string, nextNumber: string) => onChange(joinDialPhone(countries.find((country) => country.iso === nextIso)?.dial, nextNumber));
 	return (
 		<div className="mt-2 flex gap-2">
-			{anyCountry
-				? <Select aria-label={t("formBuilder.countryCode")} containerClassName="w-36 shrink-0" className="w-full" value={iso} onChange={(event) => { setIso(event.target.value); emit(event.target.value, number); }}>{countries.map((country) => <option key={country.iso} value={country.iso}>{country.name} +{country.dial}</option>)}</Select>
-				: <span className="flex shrink-0 items-center rounded-md border border-neutral-200 bg-neutral-100 px-3 text-sm text-neutral-600">+55</span>}
+			<Select aria-label={t("formBuilder.countryCode")} containerClassName="w-36 shrink-0" className="w-full" value={iso} onChange={(event) => { setIso(event.target.value); emit(event.target.value, number); }}>{countries.map((country) => <option key={country.iso} value={country.iso}>{country.name} +{country.dial}</option>)}</Select>
 			<Input type="tel" aria-label={label} placeholder={t("formBuilder.phoneHint")} autoComplete="tel-national" maxLength={30} required={required} value={number} onChange={(event) => { setNumber(event.target.value); emit(iso, event.target.value); }} className="min-w-0 flex-1" />
 		</div>
 	);
@@ -79,7 +77,7 @@ function Field({ field, value, onChange }: { field: FormField; value: string | s
 			</fieldset>
 		);
 	}
-	if (type === "phone") return <div><p className={labelClass}>{title}</p>{help}<PhoneInput label={field.label} anyCountry={field.anyCountry} required={field.required} value={text} onChange={onChange} /></div>;
+	if (type === "phone") return <div><p className={labelClass}>{title}</p>{help}<PhoneInput label={field.label} required={field.required} value={text} onChange={onChange} /></div>;
 	if (type === "address") return <fieldset><legend className={labelClass}>{title}</legend>{help}<AddressInputs value={list} onChange={onChange} /></fieldset>;
 
 	let control;

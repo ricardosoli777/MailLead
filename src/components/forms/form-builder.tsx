@@ -47,7 +47,6 @@ export function FormBuilder({ fields, onChange, whatsapp }: FormBuilderProps) {
 							<Textarea aria-label={t("formBuilder.options")} placeholder={t("formBuilder.options")} rows={3} value={(field.options ?? []).join("\n")} onChange={(event) => set(index, { options: event.target.value.split("\n") })} />
 							{!(field.options ?? []).some((option) => option.trim()) && <p className="text-xs text-amber-700">{t("formBuilder.needOptions")}</p>}
 						</>}
-						{type === "phone" && <Select aria-label={t("formBuilder.countryCode")} containerClassName="w-full" className="w-full" value={field.anyCountry ? "any" : "br"} onChange={(event) => set(index, { anyCountry: event.target.value === "any" })}><option value="br">{t("formBuilder.lockBrazil")}</option><option value="any">{t("formBuilder.anyCountry")}</option></Select>}
 						{type !== "fullname" && <Input aria-label={t("formBuilder.help")} placeholder={t("formBuilder.help")} maxLength={200} value={field.help ?? ""} onChange={(event) => set(index, { help: event.target.value })} />}
 						<div className="flex flex-wrap items-center gap-2">
 							{type !== "section" && <label className="mr-auto flex items-center gap-2 text-sm"><input type="checkbox" checked={field.required} onChange={(event) => set(index, { required: event.target.checked })} />{t("formBuilder.required")}</label>}
@@ -79,7 +78,6 @@ export function FormBuilder({ fields, onChange, whatsapp }: FormBuilderProps) {
 						<Button type="button" variant="outline" className={chip} onClick={() => whatsapp.onChange({ ...whatsapp.value, enabled: false })}>{t("formBuilder.remove")}</Button>
 					</div>
 					<p className="text-xs text-neutral-500">{t("formBuilder.whatsappHint")}</p>
-					<Select aria-label={t("formBuilder.countryCode")} containerClassName="w-full" className="w-full" value={whatsapp.value.anyCountry ? "any" : "br"} onChange={(event) => whatsapp.onChange({ ...whatsapp.value, anyCountry: event.target.value === "any" })}><option value="br">{t("formBuilder.lockBrazil")}</option><option value="any">{t("formBuilder.anyCountry")}</option></Select>
 					<Input aria-label={t("formBuilder.whatsappConsent")} placeholder={t("formBuilder.whatsappConsent")} maxLength={300} value={whatsapp.value.text} onChange={(event) => whatsapp.onChange({ ...whatsapp.value, text: event.target.value })} />
 				</div>
 			)}

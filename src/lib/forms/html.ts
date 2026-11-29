@@ -6,11 +6,9 @@ import type { FormAnswers, FormField } from "./types";
 const escapes: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = (value: string) => value.replace(/[&<>"']/g, (char) => escapes[char]);
 
-/** The visitor picks the code only when the field takes any country; otherwise +55 is shown and cannot change. */
-export function phoneHtml(name: string, dialName: string, label: string, anyCountry: boolean, value = "", required = false): string {
-	const code = anyCountry
-		? `<select name="${esc(dialName)}" aria-label="Código do país" style="width:11em;flex:none">${countryChoices("pt-BR").map((country) => `<option value="${country.dial}"${country.iso === "BR" ? " selected" : ""}>${esc(country.name)} +${country.dial}</option>`).join("")}</select>`
-		: `<span style="flex:none;align-self:center">+55</span><input type="hidden" name="${esc(dialName)}" value="55">`;
+/** Starts at Brazil (+55), the first of the list; someone from abroad picks another code. */
+export function phoneHtml(name: string, dialName: string, label: string, value = "", required = false): string {
+	const code = `<select name="${esc(dialName)}" aria-label="Código do país" style="width:11em;flex:none">${countryChoices("pt-BR").map((country) => `<option value="${country.dial}"${country.iso === "BR" ? " selected" : ""}>${esc(country.name)} +${country.dial}</option>`).join("")}</select>`;
 	return `<div style="display:flex;gap:8px">${code}<input name="${esc(name)}" type="tel" placeholder="${esc(label)}" aria-label="${esc(label)}" maxlength="30" autocomplete="tel-national"${required ? " required" : ""} value="${esc(value)}" style="flex:1;min-width:0"></div>`;
 }
 
@@ -57,7 +55,7 @@ export function fieldHtml(field: FormField, given: FormAnswers = {}): string {
 		return `${help}<input name="${esc(name)}" type="${input}" placeholder="${esc(field.label)}" aria-label="${esc(field.label)}" maxlength="500"${required} value="${esc(value)}">`;
 	}
 	const label = (control: string) => `<label style="display:block;text-align:left">${esc(title)}${help}${control}</label>`;
-	if (type === "phone") return `<div style="text-align:left">${esc(title)}${help}${phoneHtml(name, `ddi.${field.key}`, field.label, !!field.anyCountry, value, field.required)}</div>`;
+	if (type === "phone") return `<div style="text-align:left">${esc(title)}${help}${phoneHtml(name, `ddi.${field.key}`, field.label, value, field.required)}</div>`;
 	if (type === "textarea") return label(`<textarea name="${esc(name)}" rows="3" maxlength="1000"${required}>${esc(value)}</textarea>`);
 	if (type === "select" || type === "state" || type === "country") {
 		const options: [string, string][] = type === "country" ? countryChoices("pt-BR").map((country) => [country.iso, country.name])
@@ -74,7 +72,7 @@ export function readPosted(fields: FormField[], data: URLSearchParams): FormAnsw
 		const name = `campo.${field.key}`;
 		if (fieldType(field) === "checkboxes" || fieldType(field) === "address") return [field.key, data.getAll(name)];
 		const value = data.get(name) ?? "";
-		// The code is joined here, so a locked field refuses another country typed with "+".
+		// The code is joined here, unless the number already says its country with "+".
 		return [field.key, fieldType(field) === "phone" ? joinDialPhone(data.get(`ddi.${field.key}`), value) : value];
 	}));
 }

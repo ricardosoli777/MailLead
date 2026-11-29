@@ -19,11 +19,11 @@ const field = (type, label = type, extra = {}) => ({ key: label.toLowerCase(), l
 const read = (type, value, extra) => forms.readAnswers([field(type, "x", extra)], { x: value });
 const kept = (type, value, extra) => read(type, value, extra).values?.x;
 
-test("a phone is locked to +55 unless the field takes any country", () => {
+test("a phone starts at +55 and takes another country picked with it", () => {
 	assert.equal(forms.readDialPhone("(11) 99999-9999"), "5511999999999");
 	assert.equal(forms.readDialPhone("+55 11 99999-9999"), "5511999999999");
-	assert.equal(forms.readDialPhone("+1 415 555 0100"), null);
-	assert.equal(forms.readDialPhone("+1 415 555 0100", true), "14155550100");
+	assert.equal(forms.readDialPhone("+1 415 555 0100"), "14155550100");
+	assert.equal(forms.readDialPhone("415 555 01"), null, "without a code only Brazil is understood");
 	assert.equal(forms.readDialPhone("+55 99999-9999"), null, "no area code");
 	assert.equal(forms.readDialPhone("abc 11999999999"), null);
 	assert.equal(forms.joinDialPhone("351", "912 345 678"), "+351 912 345 678");
@@ -67,8 +67,8 @@ test("a full address needs street, number, city and state", () => {
 });
 
 test("a definition drops reserved, repeated and empty-choice fields", () => {
-	const fields = forms.readFields([{ label: "E-mail" }, { label: "Cidade" }, { label: "cidade" }, { label: "Plano", type: "select", options: [" ", ""] }, { label: "x", type: "nonsense" }, { label: "Fone", type: "phone", anyCountry: true }]);
-	assert.deepEqual(fields, [{ key: "cidade", label: "Cidade", required: false }, { key: "x", label: "x", required: false }, { key: "fone", label: "Fone", required: false, type: "phone", anyCountry: true }]);
+	const fields = forms.readFields([{ label: "E-mail" }, { label: "Cidade" }, { label: "cidade" }, { label: "Plano", type: "select", options: [" ", ""] }, { label: "x", type: "nonsense" }, { label: "Fone", type: "phone" }]);
+	assert.deepEqual(fields, [{ key: "cidade", label: "Cidade", required: false }, { key: "x", label: "x", required: false }, { key: "fone", label: "Fone", required: false, type: "phone" }]);
 	assert.equal(forms.readFields(Array.from({ length: 40 }, (_, index) => ({ label: `c${index}` }))).length, forms.MAX_FIELDS);
 });
 
@@ -81,6 +81,5 @@ test("the HTML form escapes the owner's and the visitor's text and posts back wh
 	const fields = [field("checkboxes", "c", { options: ["A", "B"] }), field("phone", "p")];
 	const posted = new URLSearchParams([["campo.c", "A"], ["campo.c", "B"], ["ddi.p", "55"], ["campo.p", "11 99999-9999"]]);
 	assert.deepEqual(forms.readAnswers(fields, forms.readPosted(fields, posted)), { ok: true, values: { c: "A, B", p: "+5511999999999" } });
-	assert.ok(forms.fieldHtml(field("phone", "p")).includes('value="55"'));
-	assert.ok(!forms.fieldHtml(field("phone", "p")).includes("<select"));
+	assert.ok(forms.fieldHtml(field("phone", "p")).match(/<option[^>]*>/)[0] === '<option value="55" selected>');
 });

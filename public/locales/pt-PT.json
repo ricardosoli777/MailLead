@@ -3133,8 +3133,6 @@
 	"formBuilder.other": "Adicionar por tipo",
 	"formBuilder.full": "O formulário aceita até {count} campos.",
 	"formBuilder.countryCode": "Código do país",
-	"formBuilder.lockBrazil": "Travado no Brasil (+55)",
-	"formBuilder.anyCountry": "Qualquer país, começando no Brasil (+55)",
 	"formBuilder.whatsappHint": "A pessoa só recebe mensagens se marcar a caixa abaixo.",
 	"formBuilder.whatsappConsent": "Texto da autorização",
 	"formBuilder.whatsappLabel": "WhatsApp com DDD",

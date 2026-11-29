@@ -20,16 +20,17 @@ export function countryChoices(locale: string): { iso: string; dial: string; nam
 }
 
 /**
- * The digits of an international number, country code first, or null. Locked to Brazil unless
- * `anyCountry`; what has no "+" is a Brazilian number with its area code.
+ * The digits of an international number, country code first, or null. The forms start at Brazil (+55)
+ * and let a person from abroad pick another code; what has no "+" is a Brazilian number with its area code.
  */
-export function readDialPhone(value: unknown, anyCountry = false): string | null {
+export function readDialPhone(value: unknown): string | null {
 	const typed = String(value ?? "").trim();
 	if (!/^\+?[\d\s().-]{6,30}$/.test(typed)) return null;
 	let digits = typed.replace(/\D/g, "");
 	if (!typed.startsWith("+") && (digits.length === 10 || digits.length === 11)) digits = `${BRAZIL_DIAL}${digits}`;
 	if (digits.startsWith(BRAZIL_DIAL)) return digits.length === 12 || digits.length === 13 ? digits : null;
-	if (!anyCountry) return null;
+	// Without "+" only a Brazilian number is understood.
+	if (!typed.startsWith("+")) return null;
 	return digits.length >= 8 && digits.length <= 15 && DIAL_CODES.some((country) => digits.startsWith(country.dial)) ? digits : null;
 }
 

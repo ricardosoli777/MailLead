@@ -3103,8 +3103,6 @@
 	"formBuilder.other": "Add by type",
 	"formBuilder.full": "The form takes up to {count} fields.",
 	"formBuilder.countryCode": "Country code",
-	"formBuilder.lockBrazil": "Locked to Brazil (+55)",
-	"formBuilder.anyCountry": "Any country, starting at Brazil (+55)",
 	"formBuilder.whatsappHint": "The person only receives messages if they tick the box below.",
 	"formBuilder.whatsappConsent": "Consent text",
 	"formBuilder.whatsappLabel": "WhatsApp with area code",

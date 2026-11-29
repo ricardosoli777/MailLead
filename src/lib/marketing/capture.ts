@@ -38,31 +38,31 @@ export const DEFAULT_CONSENT = "Aceito receber novidades e ofertas por e-mail.";
 export { DEFAULT_WHATSAPP_CONSENT };
 
 /** The extra fields and the button text of a form. */
-export function readFormExtras(input: unknown): { fields: FormField[]; button: string; whatsappText: string; whatsappAnyCountry?: boolean } {
-	const value = (input ?? {}) as { fields?: unknown; button?: unknown; whatsapp?: unknown; whatsappText?: unknown; whatsappAnyCountry?: unknown };
+export function readFormExtras(input: unknown): { fields: FormField[]; button: string; whatsappText: string } {
+	const value = (input ?? {}) as { fields?: unknown; button?: unknown; whatsapp?: unknown; whatsappText?: unknown };
 	const fields = readFields(value.fields);
 	const button = typeof value.button === "string" ? value.button.trim().slice(0, 40) : "";
 	const text = typeof value.whatsappText === "string" ? value.whatsappText.trim().slice(0, 300) : "";
-	return { fields, button: button || DEFAULT_BUTTON, whatsappText: value.whatsapp === true ? text || DEFAULT_WHATSAPP_CONSENT : "", ...(value.whatsapp === true && value.whatsappAnyCountry === true ? { whatsappAnyCountry: true } : {}) };
+	return { fields, button: button || DEFAULT_BUTTON, whatsappText: value.whatsapp === true ? text || DEFAULT_WHATSAPP_CONSENT : "" };
 }
 
-type FormInput = Target & { doubleOptIn?: boolean; fields?: FormField[]; button?: string; whatsappText?: string; whatsappAnyCountry?: boolean };
-const formValues = (input: FormInput) => [input.name, input.listId, JSON.stringify(input.tags), input.consentText, input.doubleOptIn === false ? 0 : 1, JSON.stringify(input.fields ?? []), input.button ?? DEFAULT_BUTTON, input.whatsappText ?? "", input.whatsappAnyCountry ? 1 : 0];
+type FormInput = Target & { doubleOptIn?: boolean; fields?: FormField[]; button?: string; whatsappText?: string };
+const formValues = (input: FormInput) => [input.name, input.listId, JSON.stringify(input.tags), input.consentText, input.doubleOptIn === false ? 0 : 1, JSON.stringify(input.fields ?? []), input.button ?? DEFAULT_BUTTON, input.whatsappText ?? ""];
 
 export async function createForm(db: D1Database, input: FormInput, now = Date.now()): Promise<string> {
 	const id = newId("frm");
-	await db.prepare("INSERT INTO marketing_forms (id, name, list_id, tags, consent_text, double_opt_in, fields, button, whatsapp_text, whatsapp_any_country, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+	await db.prepare("INSERT INTO marketing_forms (id, name, list_id, tags, consent_text, double_opt_in, fields, button, whatsapp_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
 		.bind(id, ...formValues(input), now).run();
 	return id;
 }
 
 export async function updateForm(db: D1Database, id: string, input: FormInput): Promise<boolean> {
-	return (await db.prepare("UPDATE marketing_forms SET name = ?, list_id = ?, tags = ?, consent_text = ?, double_opt_in = ?, fields = ?, button = ?, whatsapp_text = ?, whatsapp_any_country = ? WHERE id = ?")
+	return (await db.prepare("UPDATE marketing_forms SET name = ?, list_id = ?, tags = ?, consent_text = ?, double_opt_in = ?, fields = ?, button = ?, whatsapp_text = ? WHERE id = ?")
 		.bind(...formValues(input), id).run()).meta.changes > 0;
 }
 
-type FormRow = TargetRow & { double_opt_in: number; fields: string; button: string; whatsapp_text: string; whatsapp_any_country?: number };
-const toForm = (row: FormRow): CaptureForm => ({ ...target(row), doubleOptIn: !!row.double_opt_in, fields: JSON.parse(row.fields), button: row.button, whatsappText: row.whatsapp_text, ...(row.whatsapp_any_country ? { whatsappAnyCountry: true } : {}) });
+type FormRow = TargetRow & { double_opt_in: number; fields: string; button: string; whatsapp_text: string };
+const toForm = (row: FormRow): CaptureForm => ({ ...target(row), doubleOptIn: !!row.double_opt_in, fields: JSON.parse(row.fields), button: row.button, whatsappText: row.whatsapp_text });
 
 export async function getForm(db: D1Database, id: string): Promise<CaptureForm | null> {
 	const row = await db.prepare(`SELECT * FROM marketing_forms f WHERE id = ? AND EXISTS (SELECT 1 FROM marketing_lists l WHERE l.id = f.list_id)`).bind(id).first<FormRow>();
@@ -161,7 +161,7 @@ export async function submitForm(
 	if (isRoleAddress(email)) return { ok: false, error: "Use um e-mail pessoal ou de contato." };
 	if (deps.checkDomain && (await deps.checkDomain(email.slice(email.lastIndexOf("@") + 1)))) return { ok: false, error: "Não foi possível confirmar o domínio deste e-mail." };
 	const wantsWhatsApp = !!form.whatsappText && input.whatsapp !== undefined;
-	const phone = wantsWhatsApp ? readDialPhone(input.whatsapp, form.whatsappAnyCountry) : null;
+	const phone = wantsWhatsApp ? readDialPhone(input.whatsapp) : null;
 	if (wantsWhatsApp && !phone) return { ok: false, error: "Informe o WhatsApp com DDD, por exemplo 11 99999-9999." };
 	const fullName = fullNameField(form.fields);
 	if (fullName && (name ? !isFullName(name) : fullName.required)) return { ok: false, error: "Informe seu nome completo." };
