@@ -133,6 +133,15 @@ export async function askAi(input: Account & { messages: AiMessage[]; tags: stri
 	return answer.funnel ? { ...answer, funnel: keepAttachedImages(answer.funnel, input.files ?? [], input.funnel) } : answer;
 }
 
+/** Answers "where is it, how do I do it" from the app's own help text, and nothing else. */
+export async function askSupport(input: Account & { question: string; guide: string }, request?: typeof fetch): Promise<string> {
+	const answer = await write(input, `Você é o suporte do aplicativo. Responda em português do Brasil, em passos curtos e numerados, dizendo o caminho nos menus.
+Use APENAS o guia abaixo. Se a resposta não estiver nele, diga que não sabe e não invente telas, botões ou recursos. Não peça senha nem chave. Texto simples, sem Markdown.
+
+${input.guide}`, [{ role: "user", content: input.question }], request);
+	return answer.trim().slice(0, 4000);
+}
+
 /** A short double opt-in message for one form or meeting. The owner approves it before it is ever sent. */
 export async function draftConfirmation(input: Account & { name: string; about: string }, request?: typeof fetch): Promise<ConfirmationText> {
 	const answer = await write(input, `Você escreve o e-mail de confirmação de inscrição (dupla confirmação), em português do Brasil, como as ferramentas sérias de e-mail: curto, direto, cordial e sem propaganda.

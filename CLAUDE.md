@@ -207,6 +207,7 @@ The admin overview dispatches `deploy-update.yml` (constant in `src/app/api/admi
 
 ## Conventions
 
+- A new or moved screen or feature needs its article in `src/lib/support/articles.ts` (the Support balloon answers from it).
 - Tabs for indentation. `@/*` maps to `src/*`.
 - Types and pure helpers are split out of components and modules into sibling `*-types.d.ts` and `*-utils.ts` files (41 and 27 of them respectively). Follow this when adding anything non-trivial.
 - Server code reaches bindings through `getEnv()` / `getEnvAsync()` in `src/lib/cloudflare.ts`, then `getDb(env)` from `src/db`. Keep binding access centralized here.
