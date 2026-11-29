@@ -73,6 +73,17 @@ Ao confirmar, o app grava os envios futuros em `booking_messages` com chave úni
 
 ### Campos por provedor (conferir de novo na onda)
 
+Implementação da onda 5 (2026-11-29): conexões e metadados de sincronização reutilizam `booking_rules`, preservando os três bancos e backups existentes, sem tabelas novas. CalDAV usa `calendar-query REPORT` somente leitura, URL direta da coleção, autenticação Basic sobre HTTPS e senha de aplicativo; proíbe redirecionamentos com credenciais. Microsoft usa `calendarView` (contas pessoais e profissionais), `Calendars.ReadWrite` delegado e PKCE; não usa `getSchedule`, que não atende contas pessoais. Zoom usa OAuth confidencial de usuário (Client ID + segredo); PKCE público tem outro tipo de cliente no Zoom e não é usado neste fluxo. Tokens de acesso/refresh são cifrados juntos; a renovação tem trava curta no banco para impedir gastar o mesmo refresh token rotativo em dois Workers. Criações remotas têm claim persistido por reserva; uma resposta perdida exige conferência no provedor, sem repetição automática. Links de início de anfitrião do Zoom nunca são guardados. Calendários padrão apenas para Google/Microsoft, uma conta de cada por pessoa; vídeo gerado apenas para reuniões individuais. Contas reais ainda não verificadas.
+
+Documentação oficial consultada nesta implementação:
+- CalDAV: https://www.rfc-editor.org/rfc/rfc4791 (seção 7.8).
+- Microsoft OAuth: https://learn.microsoft.com/entra/identity-platform/v2-oauth2-auth-code-flow
+- Microsoft calendarView: https://learn.microsoft.com/graph/api/calendar-list-calendarview?view=graph-rest-1.0
+- Microsoft criação de eventos/Teams: https://learn.microsoft.com/graph/api/user-post-events?view=graph-rest-1.0
+- Zoom OAuth: https://developers.zoom.us/docs/integrations/oauth/
+- Zoom PKCE e distinção de clientes: https://developers.zoom.us/docs/integrations/PKCE/
+- Zoom criação, alteração, exclusão e escopos: https://developers.zoom.us/docs/api/meetings/
+
 | Provedor | Campos | Aviso recebido | Documentação |
 |---|---|---|---|
 | Stripe | chave secreta (de preferência restrita), segredo do webhook (`whsec_`) | cabeçalho `Stripe-Signature` sobre o corpo bruto; Pix só confirma em `checkout.session.async_payment_succeeded` | https://docs.stripe.com/webhooks |

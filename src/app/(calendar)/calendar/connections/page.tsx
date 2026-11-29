@@ -10,6 +10,7 @@ import { authFetch } from "@/lib/auth/client";
 import type { ExternalCalendarView } from "@/lib/booking/external-types";
 import { formatUserDate } from "@/lib/time/utils";
 import { GoogleCard } from "./google-card";
+import { ProviderCard } from "./provider-card";
 
 const HELP = [
 	{ id: "google", name: "Google Agenda", href: "https://support.google.com/calendar/answer/37648" },
@@ -17,12 +18,15 @@ const HELP = [
 	{ id: "apple", name: "Apple (iCloud)", href: "https://support.apple.com/guide/icloud/mm6b1a9479/icloud" },
 ] as const;
 
-const ERRORS = ["bad_url", "unreachable", "not_calendar", "too_big", "unreadable_key", "limit", "google_app", "reconnect"] as const;
+const ERRORS = ["bad_url", "unreachable", "not_calendar", "too_big", "unreadable_key", "limit", "google_app", "reconnect", "permission"] as const;
 
 export default function ConnectionsPage() {
 	const { t } = useLanguage();
 	const [items, setItems] = useState<ExternalCalendarView[] | null>(null);
 	const [url, setUrl] = useState("");
+	const [kind, setKind] = useState("ics");
+	const [username, setUsername] = useState("");
+	const [password, setPassword] = useState("");
 	const [name, setName] = useState("");
 	const [onError, setOnError] = useState("keep");
 	const [busy, setBusy] = useState(false);
@@ -67,8 +71,8 @@ export default function ConnectionsPage() {
 	}
 
 	async function add() {
-		const done = await call("/api/booking/external", "POST", { url, name, onError, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
-		if (done) { setUrl(""); setName(""); }
+		const done = await call("/api/booking/external", "POST", { url, name, onError, kind, ...(kind === "caldav" ? { username, password } : {}), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+		if (done) { setUrl(""); setName(""); setUsername(""); setPassword(""); }
 	}
 
 	const policy = (value: string, change: (value: string) => void) => (
@@ -81,10 +85,12 @@ export default function ConnectionsPage() {
 	return (
 		<div className="h-full overflow-y-auto p-5 max-md:p-3">
 			<div className="mx-auto max-w-2xl space-y-5">
-				<p className="text-sm text-neutral-600">{t("calendar.external.intro")}</p>
+				<p className="text-sm text-neutral-600">{t("calendar.provider.intro")}</p>
 				{message && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{message}</p>}
 
 				<GoogleCard connected={items?.some((item) => item.kind === "google") ?? false} />
+				<ProviderCard provider="microsoft" onChange={() => setVersion((value) => value + 1)} />
+				<ProviderCard provider="zoom" onChange={() => setVersion((value) => value + 1)} />
 
 				{items?.map((item) => (
 					<section key={item.id} className="space-y-2 rounded-2xl border border-neutral-200 p-4">
@@ -108,7 +114,14 @@ export default function ConnectionsPage() {
 
 				<form className="space-y-3 rounded-2xl border border-neutral-200 p-4" onSubmit={(event) => { event.preventDefault(); void add(); }}>
 					<h2 className="font-semibold text-neutral-900">{t("calendar.external.add")}</h2>
-					<label className="block text-sm font-medium text-neutral-700">{t("calendar.external.link")}<Input type="password" autoComplete="off" required value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://…  /  webcal://…" className="mt-1" /></label>
+					<label className="block text-sm font-medium text-neutral-700">{t("calendar.caldav.method")}<Select value={kind} disabled={busy} onChange={(event) => { setKind(event.target.value); setUrl(""); setPassword(""); }} className="mt-1 w-full"><option value="ics">{t("calendar.caldav.ics")}</option><option value="caldav">CalDAV</option></Select></label>
+					<label className="block text-sm font-medium text-neutral-700">{t(kind === "caldav" ? "calendar.caldav.url" : "calendar.external.link")}<Input type="password" autoComplete="off" required value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://…" className="mt-1" /></label>
+					{kind === "caldav" && <>
+						<p className="text-sm text-neutral-600">{t("calendar.caldav.guide")}</p>
+						<a href="https://support.apple.com/102654" target="_blank" rel="noopener noreferrer" className="text-sm text-blue-700 underline">{t("calendar.caldav.apple")}</a>
+						<label className="block text-sm font-medium text-neutral-700">{t("calendar.caldav.username")}<Input autoComplete="off" required maxLength={320} value={username} onChange={(event) => setUsername(event.target.value)} className="mt-1" /></label>
+						<label className="block text-sm font-medium text-neutral-700">{t("calendar.caldav.password")}<Input type="password" autoComplete="new-password" required maxLength={1000} value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1" /></label>
+					</>}
 					<label className="block text-sm font-medium text-neutral-700">{t("calendar.external.name")}<Input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} className="mt-1" /></label>
 					<label className="block text-sm font-medium text-neutral-700">{t("calendar.external.onError")}<span className="mt-1 block">{policy(onError, setOnError)}</span></label>
 					<div className="flex justify-end"><Button type="submit" disabled={busy || !url.trim()} className="bg-blue-600 text-white hover:bg-blue-500">{busy ? t("calendar.external.testing") : t("calendar.external.connect")}</Button></div>

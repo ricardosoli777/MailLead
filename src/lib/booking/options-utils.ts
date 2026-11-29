@@ -18,7 +18,8 @@ export function readOptions(input: unknown): BookingOptions {
 		locations,
 		seats: SEAT_OPTIONS.includes(value.seats as number) ? (value.seats as number) : 1,
 		guests: value.guests !== false,
-		meet: value.meet === true,
+		meet: value.meet === true && value.video !== "teams" && value.video !== "zoom",
+		...(value.video === "teams" || value.video === "zoom" ? { video: value.video } : {}),
 	};
 }
 

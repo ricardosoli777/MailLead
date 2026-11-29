@@ -3,7 +3,7 @@ import type { BusyInterval } from "./external-utils";
 export type ExternalCalendar = {
 	id: string;
 	/** Absent for a link; "google" keeps a sealed refresh token in `url`. */
-	kind?: "google";
+	kind?: "google" | "caldav" | "microsoft";
 	name: string;
 	host: string;
 	/** Sealed. */

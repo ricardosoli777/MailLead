@@ -15,6 +15,7 @@ await build({
 			export { applyMigrations } from "./server/runtime/migrate.ts";
 			export * from "./src/lib/booking/external-utils.ts";
 			export * from "./src/lib/booking/external.ts";
+			export * from "./src/lib/booking/caldav.ts";
 			export { availableBookingSlots } from "./src/lib/booking/availability.ts";
 		`,
 		resolveDir: root,
@@ -112,6 +113,45 @@ const tomorrow = new Date(Date.now() + 86_400_000);
 const day = tomorrow.toISOString().slice(0, 10).replaceAll("-", "");
 const calendar = ics(["UID:a", `DTSTART:${day}T100000Z`, `DTEND:${day}T110000Z`]);
 const add = (env, extra = {}, body = calendar) => lib.addExternalCalendar(env, "host", { url: LINK, name: "Pessoal", zone: "UTC", onError: "keep", ...extra }, net(body));
+
+const xmlCalendar = (body, status = 200) => `<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:response><d:href>/calendar/a.ics</d:href><d:propstat><d:prop><c:calendar-data><![CDATA[${body}]]></c:calendar-data></d:prop><d:status>HTTP/1.1 ${status} Result</d:status></d:propstat></d:response></d:multistatus>`;
+const caldavInput = { kind: "caldav", url: "https://calendar.example.com/private/", username: "ana@example.com", password: "app-password-secret", name: "CalDAV", zone: "UTC", onError: "pause" };
+
+test("CalDAV REPORT authenticates, seals credentials and blocks busy slots after refresh", async (t) => {
+	const { env, database } = await fixture(t);
+	const calls = [];
+	const network = { resolve: async () => {}, fetch: async (url, init) => { calls.push({ url, ...init }); return new Response(xmlCalendar(calendar), { status: 207 }); } };
+	const item = await lib.addExternalCalendar(env, "host", caldavInput, network);
+	assert.equal(item.kind, "caldav");
+	assert.equal(item.times, 1);
+	assert.equal(calls[0].method, "REPORT");
+	assert.equal(calls[0].redirect, "manual");
+	assert.equal(calls[0].headers.Depth, "1");
+	assert.match(calls[0].headers.Authorization, /^Basic /);
+	assert.match(calls[0].body, /time-range start="\d{8}T\d{6}Z"/);
+	const stored = JSON.stringify(database.db.prepare("SELECT * FROM booking_rules").all());
+	assert.ok(!stored.includes(caldavInput.password) && !stored.includes(caldavInput.username) && !stored.includes(caldavInput.url));
+	assert.ok(!JSON.stringify(await lib.listExternalCalendars(env, "host")).includes(caldavInput.password));
+	assert.equal((await lib.getExternalBusy(env, ["host"])).busy.length, 1);
+	await lib.updateExternalCalendar(env, "host", item.id, { refresh: true }, network);
+	assert.equal(calls.length, 2);
+	const failed = await lib.updateExternalCalendar(env, "host", item.id, { refresh: true }, net("denied", { status: 401 }));
+	assert.deepEqual([failed.error, failed.times], ["permission", 1]);
+	assert.equal(await lib.removeExternalCalendar(env, "other", item.id), false);
+	assert.equal(await lib.removeExternalCalendar(env, "host", item.id), true);
+});
+
+test("CalDAV refuses partial, hostile and redirected replies instead of advertising free time", async () => {
+	const credentials = { url: caldavInput.url, username: "ana", password: "pw" };
+	for (const [body, status, expected] of [["", 302, "unreachable"], ["", 401, "permission"], ["<html/>", 207, "not_calendar"], [xmlCalendar(calendar, 403), 207, "not_calendar"], [xmlCalendar("BEGIN:VCALENDAR"), 207, "not_calendar"], ['<!DOCTYPE x [<!ENTITY e SYSTEM "file:///secret">]><x/>', 207, "not_calendar"], ["x".repeat(5 * 1024 * 1024 + 1), 207, "too_big"]]) {
+		await assert.rejects(lib.readCaldavBusy(credentials, "UTC", FROM, TO, net(body, { status })), code(expected));
+	}
+	await assert.rejects(lib.readCaldavBusy({ ...credentials, url: "https://127.0.0.1/" }, "UTC", FROM, TO), code("bad_url"));
+	await assert.rejects(lib.readCaldavBusy(credentials, "UTC", FROM, TO, { resolve: async () => { throw new Error("private DNS"); }, fetch: async () => assert.fail("must not transmit credentials") }), code("unreachable"));
+	assert.deepEqual(lib.caldavBusy('<d:multistatus xmlns:d="DAV:"/>', "UTC", FROM, TO), { busy: [], events: 0, unusual: 0 });
+	assert.equal(lib.caldavBusy(xmlCalendar(ics(["UID:a", "DTSTART:20300107T100000Z", "DTEND:20300107T110000Z", "RRULE:FREQ=WEEKLY;COUNT=3"])), "UTC", FROM, TO).events, 1);
+	assert.equal(lib.caldavBusy(xmlCalendar(ics(["UID:a", "DTSTART:20300107T100000Z", "DTEND:20300107T110000Z", "RRULE:FREQ=WEEKLY;COUNT=3"])), "UTC", FROM, TO).busy.length, 3);
+});
 const event = { id: "book_1", userId: "host", hostIds: ["host"], name: "Intro", durationMinutes: 60, location: "", color: "#2563eb", timeZone: "UTC", weekdays: [0, 1, 2, 3, 4, 5, 6], timeRanges: [{ startTime: "09:00", endTime: "12:00" }] };
 const timesTomorrow = async (env) => (await lib.availableBookingSlots(env, event)).filter((slot) => slot.localDate === tomorrow.toISOString().slice(0, 10) && slot.time.endsWith(":00")).map((slot) => slot.time);
 

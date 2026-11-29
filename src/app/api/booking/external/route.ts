@@ -28,9 +28,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
 	const { env, user, error } = await session(request, true);
 	if (error) return error;
-	const body = await request.json().catch(() => null) as { url?: unknown; name?: unknown; zone?: unknown; onError?: unknown } | null;
+	const body = await request.json().catch(() => null) as { url?: unknown; name?: unknown; zone?: unknown; onError?: unknown; kind?: unknown; username?: unknown; password?: unknown } | null;
 	try {
-		return NextResponse.json({ calendar: await addExternalCalendar(env, user.id, { url: body?.url, name: body?.name, zone: body?.zone, onError: body?.onError }) });
+		return NextResponse.json({ calendar: await addExternalCalendar(env, user.id, { url: body?.url, name: body?.name, zone: body?.zone, onError: body?.onError, kind: body?.kind, username: body?.username, password: body?.password }) });
 	} catch (failure) {
 		if (failure instanceof ExternalCalendarError) return NextResponse.json({ error: failure.code }, { status: 400 });
 		throw failure;

@@ -10,7 +10,7 @@ export type BusyInterval = [start: number, end: number];
 export type BusyResult = { busy: BusyInterval[]; events: number; unusual: number };
 
 export class ExternalCalendarError extends Error {
-	constructor(readonly code: "bad_url" | "unreachable" | "not_calendar" | "too_big" | "unreadable_key" | "limit" | "google_app" | "reconnect" | "permission" | "expired") {
+	constructor(readonly code: "bad_url" | "unreachable" | "not_calendar" | "too_big" | "unreadable_key" | "limit" | "google_app" | "provider_app" | "reconnect" | "permission" | "expired") {
 		super(code);
 	}
 }

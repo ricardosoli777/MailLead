@@ -14,6 +14,9 @@ import { assertResolvesPublic, isPublicHttpsUrl } from "@/lib/security/public-ur
 import { normalizeTimeZone } from "@/lib/time/utils";
 import { busyFromIcs, ExternalCalendarError, subtractIntervals, type BusyInterval } from "./external-utils";
 import { readGoogleBusy, revokeGoogle } from "./google";
+import { readCaldavBusy, readCaldavCredentials } from "./caldav";
+import { readMicrosoftBusy } from "./microsoft";
+import { disconnectProvider } from "./provider-oauth";
 import { integrationKey as keyFor } from "./secret-key";
 import type { ExternalCalendar, ExternalCalendarView, ExternalNet } from "./external-types";
 
@@ -117,18 +120,20 @@ export async function listExternalCalendars(env: CloudflareEnv, userId: string):
 }
 
 /** Reads the link first, so only one that works is kept. */
-export async function addExternalCalendar(env: CloudflareEnv, userId: string, input: { url: unknown; name: unknown; zone: unknown; onError: unknown }, net: ExternalNet = {}, now = Date.now()): Promise<ExternalCalendarView> {
-	const url = readCalendarUrl(input.url);
+export async function addExternalCalendar(env: CloudflareEnv, userId: string, input: { url: unknown; name: unknown; zone: unknown; onError: unknown; kind?: unknown; username?: unknown; password?: unknown }, net: ExternalNet = {}, now = Date.now()): Promise<ExternalCalendarView> {
+	const credentials = input.kind === "caldav" ? readCaldavCredentials(input) : null;
+	const url = credentials?.url ?? readCalendarUrl(input.url);
 	if (!url) throw new ExternalCalendarError("bad_url");
 	if ((await rows(env, [userId])).filter((row) => !row.key.endsWith(":google")).length >= MAX_EXTERNAL_CALENDARS) throw new ExternalCalendarError("limit");
 	const zone = normalizeTimeZone(typeof input.zone === "string" ? input.zone : "UTC");
-	const read = await readBusy(url, zone, now, net);
+	const read = credentials ? await readCaldavBusy(credentials, zone, now - 2 * 86_400_000, now + AHEAD_MS, net) : await readBusy(url, zone, now, net);
 	const id = newId("ics");
 	const host = new URL(url).hostname;
 	const item: ExternalCalendar = {
 		id, host, zone,
+		...(credentials ? { kind: "caldav" as const } : {}),
 		name: (typeof input.name === "string" ? input.name.trim().slice(0, 80) : "") || host,
-		url: await seal(url, await keyFor(env)),
+		url: await seal(credentials ? JSON.stringify(credentials) : url, await keyFor(env)),
 		onError: input.onError === "pause" ? "pause" : "keep",
 		checkedAt: now, okAt: now, error: "", fails: 0,
 		events: read.events, unusual: read.unusual, busy: read.busy,
@@ -157,6 +162,13 @@ async function googleRow(env: CloudflareEnv, userId: string) {
 	const row = (await rows(env, [userId])).find((candidate) => candidate.key === `${prefix(userId)}google`);
 	const item = row && parse(row);
 	return row && item ? { row, item } : null;
+}
+
+export async function saveMicrosoftCalendar(env: CloudflareEnv, userId: string, zone: string, net: ExternalNet = {}, now = Date.now()): Promise<void> {
+	const busy = await readMicrosoftBusy(env, userId, now - 2 * 86_400_000, now + AHEAD_MS, net);
+	const item: ExternalCalendar = { id: "microsoft", kind: "microsoft", name: "Outlook", host: "microsoft.com", zone: normalizeTimeZone(zone), url: await seal("microsoft", await keyFor(env)), onError: "keep", checkedAt: now, okAt: now, error: "", fails: 0, events: busy.length, unusual: 0, busy };
+	const values = { value: JSON.stringify(item), updatedAt: new Date(now) };
+	await getDb(env).insert(bookingRules).values({ key: `${prefix(userId)}microsoft`, userId, ...values }).onConflictDoUpdate({ target: bookingRules.key, set: values });
 }
 
 /** Null when the person has no Google account connected, or its token can no longer be opened. */
@@ -191,6 +203,8 @@ async function refreshRow(env: CloudflareEnv, row: Row, item: ExternalCalendar, 
 		if (!url) throw new ExternalCalendarError("unreadable_key");
 		const read = item.kind === "google"
 			? await readGoogleBusy(env, url, now - 2 * 86_400_000, now + AHEAD_MS, net).then((busy) => ({ busy, events: busy.length, unusual: 0 }))
+			: item.kind === "microsoft" ? await readMicrosoftBusy(env, row.userId, now - 2 * 86_400_000, now + AHEAD_MS, net).then((busy) => ({ busy, events: busy.length, unusual: 0 }))
+			: item.kind === "caldav" ? await readCaldavBusy(JSON.parse(url), item.zone, now - 2 * 86_400_000, now + AHEAD_MS, net)
 			: await readBusy(url, item.zone, now, net);
 		next = { ...item, checkedAt: now, okAt: now, error: "", fails: 0, events: read.events, unusual: read.unusual, busy: read.busy };
 	} catch (error) {
@@ -216,6 +230,7 @@ export async function updateExternalCalendar(env: CloudflareEnv, userId: string,
 }
 
 export async function removeExternalCalendar(env: CloudflareEnv, userId: string, id: string, net: ExternalNet = {}): Promise<boolean> {
+	if (id === "microsoft") await disconnectProvider(env, "microsoft", userId);
 	// Google is also told to forget the permission.
 	const token = id === "google" ? await googleRefreshToken(env, userId) : null;
 	if (token) await revokeGoogle(token, net);

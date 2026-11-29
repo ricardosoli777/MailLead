@@ -10,4 +10,6 @@ export type BookingOptions = {
 	guests: boolean;
 	/** A Google Meet link for each booking, when the owner has Google connected. */
 	meet: boolean;
+	/** Other generated video links; mutually exclusive with Meet. */
+	video?: "teams" | "zoom";
 };

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { availableBookingSlots } from "@/lib/booking/availability";
 import { recordBooking } from "@/lib/booking/bookings";
-import { syncNewBooking } from "@/lib/booking/google-sync";
+import { syncNewBooking } from "@/lib/booking/sync";
 import { markBookingEvent } from "@/lib/booking/events";
 import { sendBookingConfirmation } from "@/lib/booking/confirmation";
 import { createBookedCalendarEvents } from "@/lib/booking/create";

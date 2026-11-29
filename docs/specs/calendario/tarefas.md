@@ -62,10 +62,10 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 
 ### Onda 5: Marketing e calendários externos (R9, R10, R11)
 - [x] 5.1 Eventos de reserva iniciam fluxos do Marketing, por etiquetas (criada, remarcada, cancelada, ausente, concluída; "paga" entra com a onda 6)
-- [ ] 5.2 Tela de chaves e conexões cifradas (R16); URL ICS e CalDAV bloqueando horários. Feito: tela Agendas externas, URL ICS cifrada bloqueando horários, política de falha e aviso (R10.2). Falta: CalDAV; as chaves de provedores entram com 5.3
+- [ ] 5.2 Tela de chaves e conexões cifradas (R16); URL ICS e CalDAV bloqueando horários. Construído: ICS e CalDAV (URL da coleção + usuário + senha de aplicativo cifrados), teste antes de salvar, releitura, política de falha e aviso (R10.2). Falta conferir CalDAV com uma conta real; descoberta automática da URL não está incluída
 - [ ] 5.3 Google Calendar e Meet. Construído e testado com respostas simuladas do Google; falta conferir com uma conta real
-- [ ] 5.4 Microsoft Outlook e Teams
-- [ ] 5.5 Zoom
+- [ ] 5.4 Microsoft Outlook e Teams. Construído com OAuth delegado, PKCE, cache de ocupados e cópia/criação/remarcação/exclusão na agenda principal; Teams em reuniões individuais. Testado com respostas simuladas; falta conta real, várias contas e escolha da agenda de destino
+- [ ] 5.5 Zoom. Construído com OAuth de usuário, sala individual por reserva, remarcação/exclusão, teste de conexão e proteção contra criação duplicada quando a resposta se perde. Testado com respostas simuladas; falta conta real e salas compartilhadas de grupo
 
 ### Onda 6: pagamentos (R12, R16)
 - [ ] 6.1 Contrato de pagamento e segurada de horário

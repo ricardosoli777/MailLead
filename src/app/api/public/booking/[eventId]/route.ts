@@ -4,7 +4,7 @@ import { getEnv } from "@/lib/cloudflare";
 import { clientAtLimit, createBookedCalendarEvents } from "@/lib/booking/create";
 import { sendBookingConfirmation } from "@/lib/booking/confirmation";
 import { recordBooking } from "@/lib/booking/bookings";
-import { syncNewBooking } from "@/lib/booking/google-sync";
+import { syncNewBooking } from "@/lib/booking/sync";
 import { markBookingEvent } from "@/lib/booking/events";
 import { manageUrl, sendBookingChange } from "@/lib/booking/notices";
 import { checkCode, getBlocks, consumeCode } from "@/lib/booking/guards";

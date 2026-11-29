@@ -6,7 +6,7 @@ import { allowBookingAttempt } from "@/lib/auth/rate-limit";
 import { availableBookingSlots } from "@/lib/booking/availability";
 import { calendarIdsOf, cancelBooking, findByToken, guestCanChange, MAX_GUEST_CHANGES, rescheduleBooking, stillInCalendar } from "@/lib/booking/bookings";
 import { markBookingEvent } from "@/lib/booking/events";
-import { syncBookingToGoogle } from "@/lib/booking/google-sync";
+import { syncBookingToCalendars } from "@/lib/booking/sync";
 import { manageUrl, sendBookingChange } from "@/lib/booking/notices";
 import { notifyWaitlist } from "@/lib/booking/guards";
 import { getBookingRules } from "@/lib/booking/rules";
@@ -57,7 +57,7 @@ export async function POST(request: Request, { params }: ManageRouteContext) {
 		const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
 		if (!(await cancelBooking(db, booking, reason))) return NextResponse.json({ error: "This booking can no longer be changed" }, { status: 409 });
 		await markBookingEvent(env, booking, "canceled");
-		await syncBookingToGoogle(env, booking, "remove");
+		await syncBookingToCalendars(env, booking, "remove");
 		await sendBookingChange(env, booking, { kind: "canceled", by: "guest", publicOrigin: origin, reason });
 		await notifyWaitlist(env, booking, origin);
 		return NextResponse.json({ done: true });
@@ -69,7 +69,7 @@ export async function POST(request: Request, { params }: ManageRouteContext) {
 		const moved = slot ? await rescheduleBooking(env, found!.event, booking, slot.startsAt, slot.endsAt) : null;
 		if (!moved) return NextResponse.json({ error: "That time is no longer available" }, { status: 409 });
 		await markBookingEvent(env, moved, "rescheduled");
-		await syncBookingToGoogle(env, moved, "move");
+		await syncBookingToCalendars(env, moved, "move");
 		await sendBookingChange(env, moved, { kind: "rescheduled", by: "guest", publicOrigin: origin, manageLink: manageUrl(env, origin, token) });
 		return NextResponse.json({ done: true });
 	}

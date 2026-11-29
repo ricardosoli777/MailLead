@@ -42,7 +42,7 @@ export function BookingOptionsCard({ options, durationMinutes, onChange }: Booki
 				</Select>
 			</label>
 			<label className="flex cursor-pointer items-center gap-3 text-sm text-neutral-700"><input type="checkbox" checked={options.guests} onChange={(event) => onChange({ ...options, guests: event.target.checked })} className="h-4 w-4 shrink-0 accent-blue-600" />{t("booking.options.guests")}</label>
-			<label className="flex cursor-pointer items-start gap-3 text-sm text-neutral-700"><input type="checkbox" checked={options.meet} disabled={options.seats > 1} onChange={(event) => onChange({ ...options, meet: event.target.checked })} className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600" /><span>{t("booking.options.meet")}<span className="mt-0.5 block text-xs text-neutral-500">{t("booking.options.meetHint")}</span></span></label>
+			<label className="block text-sm font-medium text-neutral-700">{t("booking.options.video")}<Select value={options.meet ? "meet" : options.video ?? "none"} disabled={options.seats > 1} onChange={(event) => onChange({ ...options, meet: event.target.value === "meet", video: event.target.value === "teams" || event.target.value === "zoom" ? event.target.value : undefined })} className="mt-1 w-full"><option value="none">{t("booking.options.videoNone")}</option><option value="meet">Google Meet</option><option value="teams">Microsoft Teams</option><option value="zoom">Zoom</option></Select><span className="mt-1 block text-xs font-normal text-neutral-500">{t("booking.options.videoHint")}</span></label>
 		</div>
 	);
 }
