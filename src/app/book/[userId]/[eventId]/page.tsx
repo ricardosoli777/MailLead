@@ -64,6 +64,7 @@ export default function PublicBookingEventPage() {
 	const [loading, setLoading] = useState(true);
 	const [submitting, setSubmitting] = useState(false);
 	const [done, setDone] = useState(false);
+	const [checkoutUrl, setCheckoutUrl] = useState("");
 	const [error, setError] = useState("");
 	const [listView, setListView] = useState(false);
 	const [options, setOptions] = useState<PageOptions>({ verifyEmail: false, waitlist: false, approval: false, durations: [], durationMinutes: 0, locations: [], guests: true });
@@ -140,11 +141,17 @@ export default function PublicBookingEventPage() {
 	}, [slotsEndpoint, userId, t]);
 
 	async function book(turnstileToken?: string) {
-		if (!selectedSlot) return;
+		if (!selectedSlot || checkoutUrl) return;
 		setSubmitting(true);
 		setError("");
 		try {
 			const result = await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken, { answers, whatsapp, whatsappConsent: whatsappOk, emailCode: code, durationMinutes: duration, location: place || options.locations[0] || "" });
+			if (result.awaitingPayment && result.checkoutUrl) {
+				const url = new URL(result.checkoutUrl);
+				if (url.origin !== "https://checkout.stripe.com") throw new Error(t("payments.failed"));
+				setCheckoutUrl(url.href);
+				return;
+			}
 			setAskedToConfirm(!!result.confirmMarketing);
 			setPending(!!result.pending);
 			setDone(true);
@@ -182,12 +189,14 @@ export default function PublicBookingEventPage() {
 
 	const closeConfirmation = () => {
 		if (submitting) return;
+		setCheckoutUrl("");
 		setSelectedSlot(null);
 		setDone(false);
 		setError("");
 		writeBookingPageSelection(selectedDate, null, timeZone, true);
 	};
 	const pickSlot = (date: string, slot: BookingSlot) => {
+		setCheckoutUrl("");
 		setSelectedDate(date);
 		setSelectedSlot(slot);
 		setDone(false);
@@ -320,7 +329,7 @@ export default function PublicBookingEventPage() {
 						{pending && <p className="mb-2 text-sm font-medium text-neutral-800">{t("public.pendingApproval")}</p>}
 						<p className="text-sm text-neutral-600">{t(pending ? "public.requestedFor" : "public.scheduledFor", { when: formatUserDate(selectedSlot.startsAt, { dateStyle: "full", timeStyle: "short", timeZone }) })}</p>
 						{askedToConfirm && <p className="mt-3 text-sm text-neutral-600">{t("public.confirmNews")}</p>}
-					</div> : <form onSubmit={(formEvent) => { formEvent.preventDefault(); void book(String(new FormData(formEvent.currentTarget).get("turnstileToken") ?? "")); }} className="mt-4 space-y-4 border-t border-neutral-200 pt-4">
+					</div> : checkoutUrl ? <div className="mt-4 space-y-3 border-t border-neutral-200 pt-4"><p className="text-sm text-neutral-700">{t("payments.publicPrice", { price: new Intl.NumberFormat(undefined, { style: "currency", currency: options.payment?.currency.toUpperCase() ?? "BRL" }).format((options.payment?.amount ?? 0) / 100) })}</p><a href={checkoutUrl} target="_blank" rel="noopener noreferrer" className="block rounded-lg bg-blue-600 px-4 py-3 text-center font-semibold text-white">{t("payments.continue")}</a></div> : <form onSubmit={(formEvent) => { formEvent.preventDefault(); void book(String(new FormData(formEvent.currentTarget).get("turnstileToken") ?? "")); }} className="mt-4 space-y-4 border-t border-neutral-200 pt-4">
 						<label className="block text-sm font-medium text-neutral-700">{fullName?.label ?? t("public.name")} <span aria-hidden="true">*</span><Input required value={name} onChange={(input) => setName(input.target.value)} maxLength={120} autoComplete="name" className="mt-2" /></label>
 						<label className="block text-sm font-medium text-neutral-700">{t("public.email")} <span aria-hidden="true">*</span><Input required type="email" value={email} onChange={(input) => setEmail(input.target.value)} maxLength={254} autoComplete="email" className="mt-2" /></label>
 						{options.locations.length > 1 && <label className="block text-sm font-medium text-neutral-700">{t("public.where")}<Select value={shownPlace} onChange={(input) => setPlace(input.target.value)} containerClassName="mt-2" className="w-full">{options.locations.map((value) => <option key={value} value={value}>{value}</option>)}</Select></label>}
@@ -340,7 +349,8 @@ export default function PublicBookingEventPage() {
 						<TurnstileField siteKey={siteKey ?? undefined} action="booking" resetSignal={attempt} />
 						{error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 						{notice && <p className="text-xs leading-5 text-neutral-500">{notice}</p>}
-						<Button type="submit" disabled={submitting || !name.trim() || !email.trim() || (options.verifyEmail && code.length !== 6)} className="h-11 w-full rounded-lg text-sm font-semibold text-white hover:brightness-110" style={{ backgroundColor: accent }}>{submitting ? t("public.booking") : t("public.schedule")}</Button>
+						{options.payment && <p className="text-sm text-neutral-700">{t("payments.publicPrice", { price: new Intl.NumberFormat(undefined, { style: "currency", currency: options.payment.currency.toUpperCase() }).format(options.payment.amount / 100) })}</p>}
+						{checkoutUrl ? <a href={checkoutUrl} target="_blank" rel="noopener noreferrer" className="block rounded-lg bg-blue-600 px-4 py-3 text-center font-semibold text-white">{t("payments.continue")}</a> : <Button type="submit" disabled={submitting || !name.trim() || !email.trim() || (options.verifyEmail && code.length !== 6)} className="h-11 w-full rounded-lg text-sm font-semibold text-white hover:brightness-110" style={{ backgroundColor: accent }}>{submitting ? t("public.booking") : t(options.payment ? "payments.reservePay" : "public.schedule")}</Button>}
 					</form>}
 				</DialogFrame>
 			</div>

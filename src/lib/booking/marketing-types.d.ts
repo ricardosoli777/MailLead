@@ -9,6 +9,7 @@ export type BookingContact = {
 	name: string;
 	email: string;
 	noticeText: string;
+	awaitingPayment?: boolean;
 	/** Answers to the type's questions, kept on the contact. */
 	fields?: Record<string, string>;
 	/** Present only when the person ticked the WhatsApp box. */

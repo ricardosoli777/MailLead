@@ -1,5 +1,9 @@
 # Repository agent instructions
 
+## Help for integrations
+
+Every new or changed connection must include an up-to-date article in the Support balloon (`src/lib/support/`). Explain who performs the one-time administrator setup, where to obtain each required field, the exact screen and button names, any return/webhook URL, how a user selects and authorizes their account, how to test, and how to reconnect or remove access. State current limitations. Do not describe planned features as available. Keep the article searchable by the provider name and common questions. This is Rica's explicit instruction of 2026-11-29.
+
 ## Database schema changes: update every dialect
 
 Mailflare runs on SQLite/D1, PostgreSQL and MySQL from one schema file. Any change to `src/db/schema/index.ts` (table, column, index, default) **must ship a migration for all three dialects in the same change**:

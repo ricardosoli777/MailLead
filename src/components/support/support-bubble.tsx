@@ -15,7 +15,7 @@ import type { SupportArticle } from "@/lib/support/types";
 /** Only the signed-in screens: never the public booking, form, download or sign-in pages. */
 const APP_SCREENS = new Set("accounts activity admin agent ai-usage api-keys audit-logs backups branding deliverability domains general licenses mailboxes routing spam-filter webhooks booking calendar archived compose contacts drafts folders import-export inbox promotions rules scheduled sent snoozed spam starred subscriptions trash drive marketing settings".split(" "));
 
-const SUGGESTIONS = ["marketing", "booking-new", "mk-form", "signature", "folders", "mailboxes", "notifications", "password"];
+const SUGGESTIONS = ["connect-google", "connect-outlook", "connect-zoom", "connect-caldav", "marketing", "booking-new", "mk-form", "signature", "folders", "mailboxes", "notifications", "password"];
 
 export function SupportBubble() {
 	const first = usePathname()?.split("/")[1] ?? "";

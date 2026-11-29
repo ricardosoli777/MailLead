@@ -95,6 +95,7 @@ const EXEMPT = {
 	"provider-events/resend/route.ts": "Svix-signed provider webhook (bounce and complaint events)",
 	"provider-events/ses/route.ts": "SNS endpoint guarded by a secret URL token and the SNS signature",
 	"public/booking/[eventId]/route.ts": "public booking form, designed to be posted from external pages",
+	"public/payments/stripe/route.ts": "Stripe webhook: authenticates timestamped HMAC over the bounded raw body with verifyStripeSignature; does not read a session cookie",
 	"public/manage/[token]/route.ts": "a guest with no account moves or cancels one booking; the secret token in the URL is the whole authority and no cookie is read",
 	"public/booking/[eventId]/code/route.ts": "public booking page asks for an e-mail code; rate limited, per-address cooldown, no cookie read",
 	"public/booking/[eventId]/waitlist/route.ts": "public booking page joins a waitlist; rate limited and capped, no cookie read",

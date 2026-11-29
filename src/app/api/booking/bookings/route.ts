@@ -15,6 +15,11 @@ import { listBookings, messagesOf } from "@/lib/booking/bookings";
 import type { BookingListItem } from "@/lib/booking/bookings-types";
 import { calendarAccessError } from "@/lib/calendar/api-auth";
 import { getEnv } from "@/lib/cloudflare";
+import { getOptions } from "@/lib/booking/options";
+import { bookingPayments } from "@/db/schema";
+import { inArray } from "drizzle-orm";
+import { chunkIds } from "@/lib/calendar/chunks";
+import { isMissingTableError } from "@/lib/database-errors";
 
 /** The signed-in user's bookings, newest meeting first. */
 export async function GET(request: Request) {
@@ -25,10 +30,16 @@ export async function GET(request: Request) {
 	if (denied) return denied;
 	const rows = await listBookings(getDb(env), user.id);
 	const messages = await messagesOf(getDb(env), rows.map((row) => row.id));
+	const payments = new Map<string, NonNullable<BookingListItem["payment"]>>();
+	try {
+		for (const ids of chunkIds(rows.map((row) => row.id))) {
+			for (const payment of await getDb(env).select({ bookingId: bookingPayments.bookingId, status: bookingPayments.status, amount: bookingPayments.amount, currency: bookingPayments.currency, error: bookingPayments.error }).from(bookingPayments).where(inArray(bookingPayments.bookingId, ids))) payments.set(payment.bookingId, payment);
+		}
+	} catch (failure) { if (!isMissingTableError(failure)) throw failure; }
 	const items: BookingListItem[] = rows.map((row) => {
 		let guestEmails: string[] = [];
 		try { guestEmails = JSON.parse(row.guestEmails) as string[]; } catch { /* kept empty */ }
-		return { id: row.id, eventName: row.eventName, guestName: row.guestName, guestEmail: row.guestEmail, guestEmails, phone: row.phone, details: row.details, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), status: row.status, cancelReason: row.cancelReason, createdAt: row.createdAt.toISOString(), messages: messages.get(row.id) ?? [] };
+		return { id: row.id, eventName: row.eventName, guestName: row.guestName, guestEmail: row.guestEmail, guestEmails, phone: row.phone, details: row.details, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), status: row.status, cancelReason: row.cancelReason, createdAt: row.createdAt.toISOString(), messages: messages.get(row.id) ?? [], ...(payments.has(row.id) ? { payment: payments.get(row.id) } : {}) };
 	});
 	return NextResponse.json({ bookings: items });
 }
@@ -51,6 +62,7 @@ export async function POST(request: Request) {
 	if (typeof body?.eventId !== "string" || !name || name.length > 120 || !/^\S+@\S+\.\S+$/.test(email) || email.length > 254) return NextResponse.json({ error: "Enter the client's name and e-mail." }, { status: 400 });
 	const found = await loadPublicBookingEvent(body.eventId);
 	if (!found || found.event.userId !== user.id) return NextResponse.json({ error: "Booking event not found" }, { status: 404 });
+	if ((await getOptions(getDb(env), found.event.id)).payment) return NextResponse.json({ error: "Envie o link público deste tipo ao cliente para que ele conclua o pagamento." }, { status: 409 });
 	const slot = (await availableBookingSlots(env, found.event, undefined, [], true)).find((item) => item.startsAt === body.startsAt);
 	if (!slot) return NextResponse.json({ error: "That time is no longer available." }, { status: 409 });
 	const calendarIds: string[] = [];

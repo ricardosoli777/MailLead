@@ -1,0 +1,83 @@
+import type { SupportArticle } from "./types";
+
+/** Every connection guide states who prepares it, the user's steps and how to verify the result. */
+export const CONNECTION_ARTICLES: SupportArticle[] = [
+	{ id: "connect-overview", area: "Configurações", title: "Preciso conectar um serviço. Por onde começo?", keywords: "conectar servico integracao preparar configurar conta botao chaves senha teste", href: "/calendar/connections", steps: [
+		"Procure no Suporte pelo nome do serviço: Google Agenda, Outlook, Zoom, CalDAV, ICS, WhatsApp, Stripe, IA ou provedor de e-mail.",
+		"Quando o serviço oferece conexão por botão, o administrador prepara o aplicativo uma vez; depois cada pessoa escolhe sua conta e autoriza no próprio provedor.",
+		"Quando são necessárias chaves, a tela indica quais campos preencher, onde obtê-las e o endereço de retorno ou webhook. Não cole uma senha de login no lugar de uma chave ou senha de aplicativo.",
+		"Use Testar conexão ou o teste de envio/leitura indicado no guia. Uma chave salva não comprova que todos os recursos e permissões do serviço funcionam.",
+		"Para substituir credenciais, siga o botão de troca ou remova a conexão e conecte novamente. Remover do MailLead não encerra contratos, assinaturas ou cobranças do provedor.",
+	] },
+	{ id: "connect-mail-provider", area: "Administração", audience: "domains", title: "Como conecto Cloudflare, Amazon SES ou Resend para e-mail?", keywords: "conectar cloudflare amazon ses aws resend envio recebimento provedor dominio mx credenciais", href: "/domains", steps: [
+		"Na Administração, abra Domínios e selecione o domínio desejado. Envio e recebimento são configurados separadamente.",
+		"Escolha o provedor de envio ou recebimento. Escolher não altera o DNS sozinho; abra a configuração do provedor e siga a preparação da tela.",
+		"Para Cloudflare, confira o acesso à zona DNS e ao Email Routing. Para Resend, use a chave de API da conta. Para Amazon SES, use as credenciais de um usuário IAM com as permissões indicadas, na região correta; não use uma chave root.",
+		"Conclua as verificações DNS indicadas e confira se o provedor foi marcado como pronto. Não substitua registros MX de outro serviço sem planejar a mudança, pois eles determinam onde chegam os e-mails do domínio.",
+		"Teste o envio e o recebimento no domínio configurado. Para Marketing, confira também Marketing > Envio. Limites e restrições de conta são definidos pelo provedor.",
+	] },
+	{ id: "connect-stripe", area: "Calendário", audience: "primary", title: "Como conecto o Stripe e cobro por um agendamento?", keywords: "conectar stripe pagamento cobrar cartao chave webhook sk_test whsec checkout preco", href: "/calendar/payments", steps: [
+		"Entre como administrador principal e abra Calendário > Pagamentos > Stripe.",
+		"No painel do Stripe, use primeiro o modo de teste e obtenha a chave secreta sk_test_. Na área de webhooks, crie um destino com o endereço mostrado pelo MailLead e o evento checkout.session.completed. Copie o segredo de assinatura whsec_.",
+		"Cole a chave secreta e o segredo do webhook nos campos correspondentes e clique em Salvar chaves. Use Testar conexão. Esse teste verifica a chave da API; confira a entrega do webhook também no painel do Stripe.",
+		"Abra um tipo de reunião, ligue Cobrar por esta reunião, informe preço e moeda e salve. O visitante verá o preço antes de continuar ao checkout seguro do Stripe, em outra aba.",
+		"O horário fica reservado por até 31 minutos. A reunião só é confirmada após um aviso válido de pagamento do Stripe, nunca apenas por voltar do checkout. Se houver aprovação manual no tipo, o pagamento encaminha a reserva para aprovação.",
+		"Ao testar, use os cartões de teste fornecidos pelo Stripe, sem cartão real. Para cobrar de verdade, conclua a ativação da sua conta Stripe e substitua a chave e o segredo do webhook pelos do modo de produção.",
+		"Nesta etapa, pagamentos avulsos por cartão estão disponíveis. Pix, Hotmart, Ticto, cupons, pacotes, assinaturas e reembolsos automáticos ainda não foram entregues. Um pagamento recebido após liberar o horário exige conferência e, se necessário, reembolso manual no Stripe.",
+	] },
+	{ id: "connect-google", area: "Calendário", title: "Como conecto o Google Agenda e o Meet pelo botão?", keywords: "conectar google agenda gmail meet selecionar escolher conta botao autorizar oauth", href: "/calendar/connections", steps: [
+		"Abra Calendário > Agendas externas > Google Agenda e Meet.",
+		"Se aparecer Primeiro salve as chaves, o administrador principal precisa configurar o aplicativo uma única vez. Procure no Suporte: configurar aplicativo Google.",
+		"Depois dessa preparação, clique em Conectar Google. Na janela do Google, escolha sua conta e autorize as permissões solicitadas. A senha é digitada no Google, não no MailLead.",
+		"Você volta automaticamente ao MailLead. Confira o aviso de sucesso e a agenda na lista; use Atualizar leitura para conferir os horários ocupados.",
+		"Para gerar um link Meet, abra Tipos de reunião, o tipo desejado e Gerar link de videochamada > Google Meet. Salve o tipo. Hoje isso atende reuniões individuais e a agenda principal da conta.",
+		"Se o acesso expirar, use Conectar de novo. Para parar a leitura, remova a conexão e confirme. Nenhum compromisso externo é apagado por desconectar.",
+	] },
+	{ id: "setup-google", area: "Calendário", audience: "primary", title: "Como configuro o aplicativo Google uma única vez?", keywords: "configurar aplicativo google chaves client id secret cloud consentimento uri retorno administrador", href: "/calendar/connections", steps: [
+		"Entre como administrador principal e abra Calendário > Agendas externas > Chaves do app Google. Os links Abrir levam às telas oficiais de cada passo.",
+		"No Google Cloud, crie ou selecione um projeto, ative a Google Calendar API e configure a tela de consentimento. Para atender outras contas, configure o público permitido pelo seu projeto.",
+		"Crie um cliente OAuth do tipo Aplicativo da Web. Copie exatamente a URI de redirecionamento mostrada no MailLead para as URIs autorizadas do cliente.",
+		"Copie Client ID e Client secret para os campos correspondentes e clique em Salvar chaves. O segredo fica cifrado e não é mostrado novamente.",
+		"Depois, cada pessoa usa Conectar Google, escolhe a própria conta e autoriza. As chaves da instalação não precisam ser copiadas para cada usuário.",
+		"Em modo de teste, o Google pode exigir usuários de teste e expirar a autorização em poucos dias. Confira o estado de publicação no Google antes de depender da conexão; ele pode exigir verificação do aplicativo.",
+	] },
+	{ id: "connect-outlook", area: "Calendário", title: "Como conecto o Outlook e o Microsoft Teams?", keywords: "conectar outlook microsoft teams office365 escolher conta agenda permissao", href: "/calendar/connections", steps: [
+		"Abra Calendário > Agendas externas > Outlook e Microsoft Teams.",
+		"O administrador principal configura as chaves uma vez, seguindo as instruções na tela: aplicativo Web no Microsoft Entra, permissão delegada Calendars.ReadWrite, locatário e endereço de retorno exatamente como mostrado no MailLead.",
+		"Em Client secret deve entrar o VALOR do segredo, não o identificador dele. Quem não é administrador pode pedir essa preparação ao responsável pela instalação.",
+		"Com o aplicativo preparado, clique em Conectar minha conta, selecione a conta na Microsoft e autorize. Algumas organizações exigem aprovação do administrador da Microsoft.",
+		"Ao voltar, clique em Testar conexão. Sua agenda principal passa a bloquear horários e receber as reservas. Para Teams, escolha Microsoft Teams em Gerar link de videochamada no tipo de reunião e salve.",
+		"Teams depende de a conta Microsoft oferecer esse recurso. A geração automática atual é para reuniões individuais. Use Conectar de novo se o acesso for revogado.",
+	] },
+	{ id: "connect-zoom", area: "Calendário", title: "Como conecto o Zoom e gero salas automaticamente?", keywords: "conectar zoom sala videochamada marketplace aplicativo client secret autorizar", href: "/calendar/connections", steps: [
+		"Abra Calendário > Agendas externas > Zoom.",
+		"Uma vez por instalação, o administrador principal cria um General App no Zoom App Marketplace com OAuth de usuário e cliente confidencial. As instruções oficiais, os escopos necessários e o endereço de retorno estão na própria tela.",
+		"Cadastre no Zoom o endereço de retorno e a lista de URLs permitidas. Copie Client ID e Client secret para o MailLead e clique em Salvar chaves.",
+		"Depois clique em Conectar minha conta, selecione sua conta no Zoom e autorize. Ao voltar, clique em Testar conexão.",
+		"No tipo de reunião, escolha Zoom em Gerar link de videochamada e salve. Hoje é criada uma sala por reserva individual; remarcar atualiza e cancelar remove essa reunião.",
+		"Os limites e as exigências de publicação são do Zoom. Se aparecer aviso de sincronização incompleta, confira a reserva também no Zoom antes de tentar de novo: uma resposta perdida não é repetida automaticamente para evitar salas duplicadas.",
+	] },
+	{ id: "connect-caldav", area: "Calendário", title: "Como conecto uma agenda privada por CalDAV?", keywords: "conectar caldav apple icloud nextcloud fastmail usuario senha aplicativo endereco colecao privada", href: "/calendar/connections", steps: [
+		"Abra Calendário > Agendas externas > Conectar agenda e em Como conectar escolha CalDAV.",
+		"No provedor da agenda, obtenha a URL HTTPS da agenda específica (coleção CalDAV), não apenas o endereço inicial da conta. A descoberta automática desse endereço ainda não está disponível.",
+		"Crie no provedor uma senha de aplicativo, quando ele oferecer essa opção. O link para as instruções da Apple está no formulário. Não use a senha principal se o provedor exigir uma senha de aplicativo.",
+		"Informe o endereço, usuário e senha de aplicativo, dê um nome se quiser e escolha o que fazer se a leitura falhar. Clique em Testar e conectar.",
+		"A leitura bloqueia horários ocupados, mas não escreve nem apaga eventos na agenda externa. Endereço e credenciais ficam cifrados e não são exibidos de volta.",
+		"Para trocar a senha ou o endereço, remova a conexão e conecte novamente. Use Atualizar leitura para conferir; a atualização automática ocorre a cada 15 minutos.",
+	] },
+	{ id: "connect-ics", area: "Calendário", title: "Como conecto uma agenda com link ICS?", keywords: "conectar ics ical webcal assinatura link secreto importar ocupado agenda externa", href: "/calendar/connections", steps: [
+		"Abra Calendário > Agendas externas > Conectar agenda e mantenha Link de assinatura ICS em Como conectar.",
+		"Copie no provedor o link de assinatura, não um arquivo baixado nem o endereço da página da agenda. A tela mostra instruções para Google, Outlook e Apple.",
+		"Trate o link como segredo: quem tiver acesso a ele poderá ler o conteúdo que o provedor publicar. No iCloud, tornar uma agenda pública pode expor a agenda inteira pelo link; use CalDAV se precisar de acesso privado.",
+		"Cole o link, escolha a política em caso de falha e clique em Testar e conectar. Confira a agenda na lista e use Atualizar leitura.",
+		"ICS é somente leitura e não cria links de Meet ou Teams. A leitura se repete a cada 15 minutos, mas a origem pode demorar mais para atualizar o arquivo.",
+	] },
+	{ id: "connect-troubleshoot", area: "Calendário", title: "A conexão da agenda falhou. O que devo conferir?", keywords: "conexao falhou expirou revogado erro conectar agenda sem permissao redirecionamento retorno invalid_client invalid_grant", href: "/calendar/connections", steps: [
+		"Abra Calendário > Agendas externas e leia o aviso do provedor ou da agenda. As chaves da instalação e a autorização da sua conta são etapas diferentes.",
+		"Se faltam chaves, peça ao administrador principal a configuração inicial. Se há chaves mas o acesso expirou, use Conectar de novo e autorize na conta correta.",
+		"O endereço de retorno deve ser idêntico ao mostrado pelo MailLead: protocolo, domínio e caminho. Confira também o valor do segredo, validade e permissões no aplicativo do provedor.",
+		"No CalDAV, confira URL da coleção, usuário e senha de aplicativo. No ICS, confira se o link ainda permite baixar a agenda.",
+		"Na política Continuar agendando, vale a última leitura de ocupados. Na política de pausar, após três falhas seguidas os horários ficam fechados até uma leitura voltar a funcionar. O dono recebe aviso.",
+		"Se uma reserva não sincronizou com a agenda ou sala externa, confira as duas antes de refazer a ação. Desconectar no MailLead interrompe o uso local; para revogar permissões na origem, use a área de aplicativos autorizados do próprio provedor.",
+	] },
+];

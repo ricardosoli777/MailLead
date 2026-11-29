@@ -38,6 +38,7 @@ export default function BookingsPage() {
 	const [username, setUsername] = useState("");
 	const [hosts, setHosts] = useState<BookingHost[]>([]);
 	const [canManageHosts, setCanManageHosts] = useState(false);
+	const [canCharge, setCanCharge] = useState(false);
 	const [currentUserId, setCurrentUserId] = useState("");
 	const [marketingLists, setMarketingLists] = useState<{ id: string; name: string }[] | null>(null);
 	const [loading, setLoading] = useState(true);
@@ -57,11 +58,11 @@ export default function BookingsPage() {
 		let active = true;
 		void authFetch("/api/booking").then(async (response) => {
 			if (!response.ok) throw new Error();
-			return response.json() as Promise<{ events: BookingEvent[]; username: string | null; currentUser: BookingHost; canManageHosts: boolean; hosts: BookingHost[]; marketingLists: { id: string; name: string }[] | null }>;
+			return response.json() as Promise<{ events: BookingEvent[]; username: string | null; currentUser: BookingHost; canManageHosts: boolean; canCharge?: boolean; hosts: BookingHost[]; marketingLists: { id: string; name: string }[] | null }>;
 		}).then((data) => {
 			if (!active) return;
 			setEvents(data.events); setUsername(data.username ?? ""); setCurrentUserId(data.currentUser.id);
-			setHosts([data.currentUser, ...data.hosts]); setCanManageHosts(data.canManageHosts); setMarketingLists(data.marketingLists);
+			setHosts([data.currentUser, ...data.hosts]); setCanManageHosts(data.canManageHosts); setCanCharge(data.canCharge === true); setMarketingLists(data.marketingLists);
 		})
 			.catch(() => { if (active) toast.error(t("booking.loadFailed")); })
 			.finally(() => { if (active) setLoading(false); });
@@ -175,6 +176,6 @@ export default function BookingsPage() {
 		</div>
 				{sharing && <ShareDialog username={username} event={sharing} onClose={() => setSharing(null)} />}
 				{embed && <EmbedDialog username={username} slug={embed.slug} title={embed.title} onClose={() => setEmbed(null)} />}
-				{form && <BookingEditor form={form} open={panelOpen} editingId={editingId} username={username} hosts={hosts} canManageHosts={canManageHosts} currentUserId={currentUserId} marketingLists={marketingLists} saving={saving} onChange={setForm} onClose={closeEditor} onSave={() => void save()} onDelete={() => { const event = events.find((item) => item.id === editingId); if (event) void remove(event); }} onToggleEnabled={() => { const event = events.find((item) => item.id === editingId); if (event) void setEnabled(event, !event.enabled); }} onClosed={() => { if (!panelOpen) { setForm(null); setEditingId(null); } }} />}
+				{form && <BookingEditor form={form} open={panelOpen} editingId={editingId} username={username} hosts={hosts} canManageHosts={canManageHosts} canCharge={canCharge} currentUserId={currentUserId} marketingLists={marketingLists} saving={saving} onChange={setForm} onClose={closeEditor} onSave={() => void save()} onDelete={() => { const event = events.find((item) => item.id === editingId); if (event) void remove(event); }} onToggleEnabled={() => { const event = events.find((item) => item.id === editingId); if (event) void setEnabled(event, !event.enabled); }} onClosed={() => { if (!panelOpen) { setForm(null); setEditingId(null); } }} />}
 	</div>;
 }

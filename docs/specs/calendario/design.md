@@ -98,6 +98,20 @@ Ticto e Hotmart autenticam o aviso por um segredo fixo, sem assinatura do corpo.
 
 ## Incorporação em outros sites
 
+### Pagamentos avulsos — implementação inicial de 2026-11-29
+
+`booking_payments` mantém uma linha por reserva, com valor em centavos/moeda esperados, ID do checkout, estado e prazo; o token para o e-mail posterior fica cifrado. Incluída em backups depois de `bookings`, compatível com backups antigos e bancos ainda sem a migração. Novas migrações SQLite 0105 e PostgreSQL/MySQL 0029. O gerador SQLite partia de snapshot anterior às migrações manuais: o SQL novo foi limitado à tabela de pagamentos e numerado depois de 0104; nenhum SQL aplicado foi alterado, e o snapshot novo cobre o esquema atual.
+
+Tipos pagos só podem ser configurados pelo administrador principal e exigem Stripe e migração disponíveis. Preço sai do servidor; o valor e a moeda do webhook precisam coincidir com o snapshot da reserva. O fluxo reserva os eventos locais atomicamente (inclusive vagas de grupo), registra a reserva como `awaiting_payment` e só então cria o Checkout com chave de idempotência por reserva. Em caso de resposta perdida, não confirma nem libera cedo um checkout que pode existir; o prazo libera o horário. Uma rejeição explícita libera a reserva. Holds sem linha de pagamento também expiram.
+
+Checkout é hospedado pelo Stripe, aberto por link em nova aba para funcionar no iframe. Primeira etapa aceita cartão e moedas de duas casas decimais BRL/USD/EUR. O prazo é 31 minutos para respeitar o mínimo de 30 minutos do Stripe com margem de comunicação; início da reunião deve estar a mais de 32 minutos. Não foi habilitado Pix sem verificar a conta.
+
+Somente o webhook autenticado (HMAC SHA-256 do corpo bruto limitado, tolerância de 5 minutos, modo teste/produção e vínculo de sessão/reserva) pode marcar pago. Voltar do checkout nunca confirma. Um UPDATE condicional confirma uma vez ou encaminha à aprovação; avisos repetidos não reenviam a confirmação. Falha de envio fica registrada na reserva. Pagamento após liberar o horário vira `late_paid`, sem retomar um horário possivelmente vendido a outra pessoa; o dono confere atendimento/reembolso manualmente no Stripe. Cancelar uma reserva não faz reembolso automático nesta etapa.
+
+O formulário continua registrando consentimento de Marketing, com etiqueta de pagamento pendente; confirmação de pagamento muda a etiqueta. Se o pagamento ocorre antes do duplo opt-in, a etiqueta é reconciliada após a confirmação do e-mail, sem criar consentimento pelo pagamento. Nenhum dado de cartão é guardado pelo app.
+
+Documentação consultada: https://docs.stripe.com/api/checkout/sessions/create ; https://docs.stripe.com/events/manage-webhook-endpoints ; https://docs.stripe.com/checkout/fulfillment ; https://docs.stripe.com/payments/checkout/managing-limited-inventory . Versão de API da integração: `2026-11-18.endive`.
+
 Hoje `src/lib/security/headers.ts` envia `frame-ancestors 'self'` e `X-Frame-Options: SAMEORIGIN`. Criar a rota `/embed/…`, única com cabeçalhos próprios (`frame-ancestors` com os domínios do dono, ou todos, e sem `X-Frame-Options`). Ela não usa cookie de sessão nem expõe nada além do agendamento. Um script pequeno ajusta a altura por `postMessage`. Pagamento que não pode rodar em iframe abre em nova aba.
 
 ## Segurança

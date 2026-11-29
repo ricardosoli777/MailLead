@@ -1181,7 +1181,7 @@ export const bookings = sqliteTable(
 		startsAt: timestamp("starts_at").notNull(),
 		endsAt: timestamp("ends_at").notNull(),
 		timeZone: text("time_zone").notNull(),
-		status: text("status", { enum: ["pending", "confirmed", "canceled", "no_show"] }).notNull().default("confirmed"),
+		status: text("status", { enum: ["pending", "confirmed", "canceled", "no_show", "awaiting_payment"] }).notNull().default("confirmed"),
 		calendarIds: text("calendar_ids").notNull().default("[]"),
 		tokenHash: text("token_hash").notNull(),
 		locale: text("locale").notNull().default("en"),
@@ -1202,6 +1202,23 @@ export const bookingMessages = sqliteTable("booking_messages", {
 	error: text("error").notNull().default(""),
 	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
 });
+
+/** A payment is separate from the booking: holds can expire without discarding the payment audit trail. */
+export const bookingPayments = sqliteTable("booking_payments", {
+	bookingId: text("booking_id").primaryKey().references(() => bookings.id, { onDelete: "cascade" }),
+	provider: text("provider", { enum: ["stripe", "hotmart", "ticto"] }).notNull(),
+	providerId: text("provider_id"),
+	amount: integer("amount").notNull(),
+	currency: text("currency").notNull(),
+	status: text("status", { enum: ["pending", "paid", "expired", "late_paid", "failed"] }).notNull().default("pending"),
+	expiresAt: timestamp("expires_at").notNull(),
+	/** The guest link for the eventual confirmation, sealed with the installation key. */
+	confirmationToken: text("confirmation_token").notNull(),
+	approval: bool("approval").notNull().default(false),
+	error: text("error").notNull().default(""),
+	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [uniqueIndex("booking_payments_provider_id_idx").on(t.provider, t.providerId), index("booking_payments_status_expires_idx").on(t.status, t.expiresAt)]);
 
 /** Scheduling rules of one booking type (`event:<id>`) and a user's days off (`off:<userId>`), as JSON. */
 export const bookingRules = sqliteTable("booking_rules", {

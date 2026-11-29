@@ -12,4 +12,5 @@ export type BookingOptions = {
 	meet: boolean;
 	/** Other generated video links; mutually exclusive with Meet. */
 	video?: "teams" | "zoom";
+	payment?: import("./payments/types").BookingPrice;
 };

@@ -25,6 +25,7 @@ import { readNotify } from "@/lib/booking/notify-utils";
 import { saveHours, withHours } from "@/lib/booking/hours";
 import { readDates } from "@/lib/booking/hours-utils";
 import { readIntake } from "@/lib/booking/intake-utils";
+import { paymentOptionsError } from "@/lib/booking/payments/validate";
 
 export async function PATCH(request: Request, { params }: BookingEventRouteContext) {
 	const env = getEnv();
@@ -34,6 +35,8 @@ export async function PATCH(request: Request, { params }: BookingEventRouteConte
 	if (denied) return denied;
 	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
 	const body = await request.json().catch(() => null);
+	const paymentError = await paymentOptionsError(env, user, body);
+	if (paymentError) return NextResponse.json({ error: paymentError }, { status: 400 });
 	const input = parseBookingEventInput(body);
 	const sentDates = (body as { dates?: unknown } | null)?.dates;
 	if (sentDates !== undefined && !readDates(sentDates)) return NextResponse.json({ error: "Check the specific dates." }, { status: 400 });

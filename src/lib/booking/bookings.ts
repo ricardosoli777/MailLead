@@ -59,7 +59,7 @@ export async function recordBooking(env: CloudflareEnv, input: NewBooking): Prom
 			calendarIds: JSON.stringify(input.calendarIds),
 			tokenHash: await hashToken(token),
 			locale: input.locale,
-			status: input.pending ? "pending" : "confirmed",
+			status: input.awaitingPayment ? "awaiting_payment" : input.pending ? "pending" : "confirmed",
 		});
 		return { id, token };
 	} catch (error) {
@@ -97,7 +97,7 @@ export async function messagesOf(db: Db, ids: string[]): Promise<Map<string, Boo
 				const [, kind, minutes] = row.key.split("|");
 				if (kind === "d") continue;
 				const list = map.get(row.bookingId) ?? [];
-				list.push({ kind: kind === "f" ? "followUp" : "reminder", minutes: Number(minutes) || 0, status: row.status, error: row.error, at: row.createdAt.toISOString() });
+				list.push({ kind: kind === "payment" ? "payment" : kind === "f" ? "followUp" : "reminder", minutes: Number(minutes) || 0, status: row.status, error: row.error, at: row.createdAt.toISOString() });
 				map.set(row.bookingId, list);
 			}
 		}

@@ -1,5 +1,5 @@
 /** The tags booking events leave on a contact. Each one says where the person stands, so it replaces its opposites. */
-export type BookingEventKind = "created" | "rescheduled" | "canceled" | "declined" | "no_show" | "completed";
+export type BookingEventKind = "created" | "rescheduled" | "canceled" | "declined" | "no_show" | "completed" | "paid";
 
 export const BOOKING_MADE_TAG = "reserva-feita";
 const MOVED = "reserva-remarcada";
@@ -8,6 +8,7 @@ const ABSENT = "reserva-faltou";
 const DONE = "reserva-concluida";
 
 export const BOOKING_EVENT_TAGS: Record<BookingEventKind, { tag: string; clears: string[] }> = {
+	paid: { tag: "agendou-pago", clears: ["pagamento-pendente"] },
 	created: { tag: BOOKING_MADE_TAG, clears: [MOVED, CANCELED, ABSENT, DONE] },
 	rescheduled: { tag: MOVED, clears: [] },
 	canceled: { tag: CANCELED, clears: [BOOKING_MADE_TAG, MOVED] },

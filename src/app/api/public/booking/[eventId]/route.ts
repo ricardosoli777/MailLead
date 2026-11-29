@@ -17,9 +17,11 @@ import { readBookingMarketing, recordBookingContact } from "@/lib/booking/market
 import { calendarText } from "@/lib/calendar/mail-text-utils";
 import { checkMailDomain } from "@/lib/marketing/domain-check";
 import { alertNewLead } from "@/lib/lead-alert-send";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { bookings } from "@/db/schema";
+import { bookings, calendarEvents, bookingPayments } from "@/db/schema";
+import { startBookingPayment, expireBookingPayments } from "@/lib/booking/payments/service";
+import { stripeConfig } from "@/lib/booking/payments/stripe";
 import { getIntake } from "@/lib/booking/intake";
 import { claimInvite, inviteUsable, releaseInvite } from "@/lib/booking/invites";
 import { getBookingRules } from "@/lib/booking/rules";
@@ -63,9 +65,10 @@ export async function GET(request: Request, { params }: PublicBookingRouteContex
 	const durations = durationChoices(found.event.durationMinutes, choices);
 	const asked = Number(new URL(request.url).searchParams.get("duracao"));
 	const durationMinutes = durations.includes(asked) ? asked : found.event.durationMinutes;
-	const slots = await availableBookingSlots(getEnv(), { ...found.event, durationMinutes });
+	await expireBookingPayments(getEnv());
+	const slots = (await availableBookingSlots(getEnv(), { ...found.event, durationMinutes })).filter((slot) => !choices.payment || Date.parse(slot.startsAt) > Date.now() + 32 * 60_000);
 	const rules = await getBookingRules(getDb(getEnv()), found.event.id);
-	return NextResponse.json({ options: { verifyEmail: !!rules.verifyEmail, waitlist: !!rules.waitlist, approval: !!rules.requireApproval, durations, durationMinutes, locations: locationChoices(found.event.location, choices), guests: choices.guests }, event: found.event, intake: await publicIntake(found), hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null });
+	return NextResponse.json({ options: { verifyEmail: !!rules.verifyEmail, waitlist: !!rules.waitlist, approval: !!rules.requireApproval, durations, durationMinutes, locations: locationChoices(found.event.location, choices), guests: choices.guests, ...(choices.payment ? { payment: choices.payment } : {}) }, event: found.event, intake: await publicIntake(found), hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null });
 }
 
 export async function POST(request: Request, { params }: PublicBookingRouteContext) {
@@ -85,6 +88,14 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
 	if (!name || name.length > 120 || !/^\S+@\S+\.\S+$/.test(email) || email.length > 254 || typeof body?.startsAt !== "string") return NextResponse.json({ error: text.missingDetails }, { status: 400 });
 	const choices = await getOptions(db, found.event.id);
+	const price = choices.payment;
+	if (price) {
+		try {
+			if (!await stripeConfig(getEnv())) return NextResponse.json({ error: text.paymentUnavailable }, { status: 503 });
+			await db.select({ id: bookingPayments.bookingId }).from(bookingPayments).limit(1);
+		} catch { return NextResponse.json({ error: text.paymentUnavailable }, { status: 503 }); }
+		await expireBookingPayments(getEnv());
+	}
 	const chosen = body as { durationMinutes?: unknown; location?: unknown } | null;
 	const duration = chosen?.durationMinutes === undefined ? found.event.durationMinutes : Number(chosen.durationMinutes);
 	const places = locationChoices(found.event.location, choices);
@@ -113,6 +124,7 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	const slots = await availableBookingSlots(getEnv(), found.event);
 	const slot = slots.find((item) => item.startsAt === body.startsAt);
 	if (!slot) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
+	if (price && Date.parse(slot.startsAt) <= Date.now() + 32 * 60_000) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
 	// Claimed before booking, so the same link cannot book twice at once; given back if nothing was booked.
 	if (inviteOnly && !(await claimInvite(db, found.event.id, invite!))) return NextResponse.json({ error: text.eventNotFound }, { status: 404 });
 	let booked = false;
@@ -125,15 +137,22 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	if (!booked) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
 	if (rules.verifyEmail) await consumeCode(db, found.event.id, email);
 	const pending = !!rules.requireApproval;
-	const record = await recordBooking(getEnv(), { event: found.event, guestName: name, guestEmail: email, guestEmails, phone: phone ?? "", details: [answered, notes].filter(Boolean).join("\n\n"), startsAt: slot.startsAt, endsAt: slot.endsAt, calendarIds, locale, pending });
+	const record = await recordBooking(getEnv(), { event: found.event, guestName: name, guestEmail: email, guestEmails, phone: phone ?? "", details: [answered, notes].filter(Boolean).join("\n\n"), startsAt: slot.startsAt, endsAt: slot.endsAt, calendarIds, locale, pending, awaitingPayment: !!price });
+	if (price && !record) {
+		if (calendarIds.length) await db.delete(calendarEvents).where(inArray(calendarEvents.id, calendarIds));
+		if (inviteOnly) await releaseInvite(db, found.event.id, invite!);
+		return NextResponse.json({ error: text.slotTaken }, { status: 503 });
+	}
 	// Before the confirmation, so it carries the Meet link.
-	const meet = record && !pending ? await syncNewBooking(getEnv(), record.id) : null;
+	const meet = record && !pending && !price ? await syncNewBooking(getEnv(), record.id) : null;
 	if (meet) found.event = { ...found.event, location: meet };
 	const manageLink = record ? manageUrl(getEnv(), new URL(request.url).origin, record.token) : undefined;
 	// A request waiting for approval gets its confirmation, and its link, only once approved.
 	const [stored] = pending && record ? await db.select().from(bookings).where(eq(bookings.id, record.id)).limit(1) : [];
-	if (stored) await sendBookingChange(getEnv(), stored, { kind: "pending", by: "guest", publicOrigin: new URL(request.url).origin });
-	else await sendBookingConfirmation(getEnv(), { uid: record?.id, manageLink, event: found.event, hostName: found.hostName, guestName: name, guestEmail: email, notes, startsAt: slot.startsAt, endsAt: slot.endsAt, locale, publicOrigin: new URL(request.url).origin });
+	if (!price) {
+		if (stored) await sendBookingChange(getEnv(), stored, { kind: "pending", by: "guest", publicOrigin: new URL(request.url).origin });
+		else await sendBookingConfirmation(getEnv(), { uid: record?.id, manageLink, event: found.event, hostName: found.hostName, guestName: name, guestEmail: email, notes, startsAt: slot.startsAt, endsAt: slot.endsAt, locale, publicOrigin: new URL(request.url).origin });
+	}
 	let confirmMarketing = false;
 	try {
 		const notice = await marketingNotice(found, locale);
@@ -148,6 +167,7 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 				noticeText: notice,
 				fields: answers.values,
 				whatsapp: whatsapp && allowsWhatsApp ? { phone: whatsapp, text: intake.whatsapp.text } : undefined,
+				awaitingPayment: !!price,
 				sendConfirmation: (to, token, listId) => sendConfirmationMail(getEnv(), db, to, `agendamento ${found.event.name}`, token, [["booking", found.event.id], ["list", listId]]),
 			})).confirm;
 		}
@@ -155,13 +175,20 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 		// The meeting is booked: a marketing failure must not tell the person otherwise.
 		console.error("Booking contact was not recorded", error);
 	}
-	await markBookingEvent(getEnv(), { userId: found.event.userId, guestEmail: email }, "created");
+	if (!price) await markBookingEvent(getEnv(), { userId: found.event.userId, guestEmail: email }, "created");
 	const marketingDb = getEnv().MARKETING_DB;
 	if (marketingDb) {
 		const env = getEnv();
 		const when = new Date(slot.startsAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: found.event.timeZone });
 		// Sent after the answer, so the visitor never waits for the owner's phone.
 		after(() => alertNewLead(env, marketingDb, { origin: `Agendamento: ${found.event.name}`, name, email, phone, when }));
+	}
+	if (price && record) {
+		try {
+			const origin = (getEnv().APP_URL?.trim() || new URL(request.url).origin).replace(/\/+$/, "");
+			const checkoutUrl = await startBookingPayment(getEnv(), record.id, record.token, price, origin, pending);
+			return NextResponse.json({ awaitingPayment: true, checkoutUrl, confirmMarketing });
+		} catch { return NextResponse.json({ error: text.paymentFailed }, { status: 503 }); }
 	}
 	return NextResponse.json({ booked: true, pending, confirmMarketing, startsAt: slot.startsAt, endsAt: slot.endsAt });
 }

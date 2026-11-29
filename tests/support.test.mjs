@@ -32,6 +32,12 @@ test("questions in everyday words find the right place", () => {
 		["quero perguntar o CPF no agendamento", "booking-form"],
 		["como criar um novo endereço de email", "mailboxes"],
 		["como conectar o whatsapp", "mk-whatsapp"],
+		["como conectar o google agenda pelo botao", "connect-google"],
+		["configurar aplicativo google client id secret", "setup-google"],
+		["como conectar outlook e teams", "connect-outlook"],
+		["como conectar zoom", "connect-zoom"],
+		["conectar agenda privada caldav", "connect-caldav"],
+		["link de assinatura ICS", "connect-ics"],
 		["onde está o drive", "drive"],
 		["como enviar uma campanha", "mk-campaign"],
 	];

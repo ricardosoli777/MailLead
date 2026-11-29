@@ -2,6 +2,8 @@
 // sentences written into messages, so they only come in Portuguese and English.
 
 const english = {
+	paymentUnavailable: "Payment is unavailable. Please contact the organiser.",
+	paymentFailed: "Could not open payment. The time will be released when the hold expires; contact the organiser before trying again.",
 	invitation: (title: string) => `Invitation: ${title}`,
 	invitationBody: (title: string) => `You are invited to ${title}.`,
 	updated: (title: string) => `Updated invitation: ${title}`,
@@ -32,6 +34,8 @@ const english = {
 };
 
 const portuguese: typeof english = {
+	paymentUnavailable: "Pagamento indisponível. Fale com o responsável pela reunião.",
+	paymentFailed: "Não foi possível abrir o pagamento. O horário será liberado ao fim do prazo; fale com o responsável antes de tentar novamente.",
 	invitation: (title) => `Convite: ${title}`,
 	invitationBody: (title) => `Você recebeu um convite para ${title}.`,
 	updated: (title) => `Convite atualizado: ${title}`,

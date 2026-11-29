@@ -7,6 +7,7 @@ export type BookingEditorProps = {
 	username: string;
 	hosts: BookingHost[];
 	canManageHosts: boolean;
+	canCharge?: boolean;
 	currentUserId: string;
 	/** Null when this account has no marketing. */
 	marketingLists: { id: string; name: string }[] | null;

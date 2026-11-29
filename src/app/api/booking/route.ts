@@ -25,6 +25,7 @@ import { readNotify } from "@/lib/booking/notify-utils";
 import { saveHours, withHours } from "@/lib/booking/hours";
 import { readDates } from "@/lib/booking/hours-utils";
 import { readIntake } from "@/lib/booking/intake-utils";
+import { paymentOptionsError } from "@/lib/booking/payments/validate";
 
 export async function GET(request: Request) {
 	const env = getEnv();
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
 	events = await withOptions(db, await withNotify(db, await withHours(db, await withIntake(db, await withBookingRules(db, events)))));
 	const [currentUser] = await db.select({ avatarKey: users.avatarKey }).from(users).where(eq(users.id, user.id)).limit(1);
 	const canManageHosts = user.role === "admin";
-	return NextResponse.json({ events, username, currentUser: { id: user.id, name: user.name, email: user.email, hasAvatar: !!currentUser?.avatarKey }, canManageHosts, hosts: canManageHosts ? await listBookingHostCandidates(db, user.id) : [], marketingLists: marketing ? await listMailingLists(marketing) : null });
+	return NextResponse.json({ events, username, currentUser: { id: user.id, name: user.name, email: user.email, hasAvatar: !!currentUser?.avatarKey }, canCharge: user.isPrimaryAdmin, canManageHosts, hosts: canManageHosts ? await listBookingHostCandidates(db, user.id) : [], marketingLists: marketing ? await listMailingLists(marketing) : null });
 }
 
 export async function POST(request: Request) {
@@ -51,6 +52,8 @@ export async function POST(request: Request) {
 	if (denied) return denied;
 	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
 	const body = await request.json().catch(() => null);
+	const paymentError = await paymentOptionsError(env, user, body);
+	if (paymentError) return NextResponse.json({ error: paymentError }, { status: 400 });
 	const input = parseBookingEventInput(body);
 	const sentDates = (body as { dates?: unknown } | null)?.dates;
 	if (sentDates !== undefined && !readDates(sentDates)) return NextResponse.json({ error: "Check the specific dates." }, { status: 400 });

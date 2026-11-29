@@ -3,6 +3,7 @@ import { getEnv } from "@/lib/cloudflare";
 import { confirmSubscription, findPending } from "@/lib/marketing/capture";
 import { confirmPage, confirmedPage, notFoundPage } from "@/lib/marketing/capture-page";
 import { overLimit } from "@/lib/marketing/capture-public";
+import { reconcilePaidContact } from "@/lib/booking/payments/marketing";
 
 type Context = { params: Promise<{ token: string }> };
 
@@ -18,6 +19,11 @@ export async function GET(request: Request, { params }: Context) {
 
 export async function POST(request: Request, { params }: Context) {
 	const env = getEnv();
-	if (env.MARKETING_DB && (await confirmSubscription(env.MARKETING_DB, (await params).token))) return confirmedPage();
+	const token = (await params).token;
+	const pending = env.MARKETING_DB ? await findPending(env.MARKETING_DB, token) : null;
+	if (env.MARKETING_DB && pending && (await confirmSubscription(env.MARKETING_DB, token))) {
+		if (!pending.confirmed_at && pending.form_id.startsWith("booking:")) await reconcilePaidContact(env, pending.email, pending.form_id.slice("booking:".length)).catch(() => console.error("Paid booking tag reconciliation failed"));
+		return confirmedPage();
+	}
 	return missing(env, request);
 }

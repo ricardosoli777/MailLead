@@ -572,6 +572,15 @@
         "CREATE UNIQUE INDEX \"bookings_token_idx\" ON \"bookings\" USING btree (\"token_hash\");",
         "CREATE INDEX \"bookings_status_starts_idx\" ON \"bookings\" USING btree (\"status\",\"starts_at\");"
       ]
+    },
+    {
+      "name": "0029_deep_the_hand.sql",
+      "statements": [
+        "CREATE TABLE \"booking_payments\" (\n\t\"booking_id\" text PRIMARY KEY NOT NULL,\n\t\"provider\" text NOT NULL,\n\t\"provider_id\" text,\n\t\"amount\" bigint NOT NULL,\n\t\"currency\" text NOT NULL,\n\t\"status\" text DEFAULT 'pending' NOT NULL,\n\t\"expires_at\" bigint NOT NULL,\n\t\"confirmation_token\" text NOT NULL,\n\t\"approval\" boolean DEFAULT false NOT NULL,\n\t\"error\" text DEFAULT '' NOT NULL,\n\t\"created_at\" bigint NOT NULL,\n\t\"updated_at\" bigint NOT NULL\n);",
+        "ALTER TABLE \"booking_payments\" ADD CONSTRAINT \"booking_payments_booking_id_bookings_id_fk\" FOREIGN KEY (\"booking_id\") REFERENCES \"public\".\"bookings\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+        "CREATE UNIQUE INDEX \"booking_payments_provider_id_idx\" ON \"booking_payments\" USING btree (\"provider\",\"provider_id\");",
+        "CREATE INDEX \"booking_payments_status_expires_idx\" ON \"booking_payments\" USING btree (\"status\",\"expires_at\");"
+      ]
     }
   ]
 }

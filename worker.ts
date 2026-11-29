@@ -47,6 +47,7 @@ import { runPromotionsBackfill } from "@/lib/promotions/backfill";
 import { runCalendarReminders } from "./src/lib/calendar/reminders";
 import { runBookingReminders } from "./src/lib/booking/reminders";
 import { runExternalCalendars } from "./src/lib/booking/external";
+import { expireBookingPayments } from "./src/lib/booking/payments/service";
 import { handleDavRequest, isDavPath } from "./src/lib/dav/handler";
 import { runMarketingSending } from "./src/lib/marketing/run";
 import { saveBackup as saveMarketingBackup } from "./src/lib/marketing/backup";
@@ -205,6 +206,7 @@ export default {
 		ctx.waitUntil(runCalendarReminders(env, new Date(controller.scheduledTime)));
 		ctx.waitUntil(runBookingReminders(env, new Date(controller.scheduledTime)).catch((error) => console.error("Booking reminders failed", error)));
 		ctx.waitUntil(runExternalCalendars(env).catch((error) => console.error("External calendars failed", error)));
+		ctx.waitUntil(expireBookingPayments(env, new Date(controller.scheduledTime)).catch(() => console.error("Booking payment expiry failed")));
 		ctx.waitUntil(runPromotionsBackfill(env, new Date(controller.scheduledTime)).catch((error) => console.error("Promotions backfill failed", error)));
 		ctx.waitUntil(sweepImportJobs(env, new Date(controller.scheduledTime)));
 		ctx.waitUntil(pruneExpiredMessageActionUndoClaims(env, new Date(controller.scheduledTime)));

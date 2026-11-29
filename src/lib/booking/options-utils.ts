@@ -1,4 +1,5 @@
 import type { BookingOptions } from "./options-types";
+import { readBookingPrice } from "./payments/utils";
 
 export const EXTRA_DURATIONS = [15, 30, 45, 60, 90, 120, 180];
 export const SEAT_OPTIONS = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50];
@@ -20,6 +21,7 @@ export function readOptions(input: unknown): BookingOptions {
 		guests: value.guests !== false,
 		meet: value.meet === true && value.video !== "teams" && value.video !== "zoom",
 		...(value.video === "teams" || value.video === "zoom" ? { video: value.video } : {}),
+		...(readBookingPrice(value.payment) ? { payment: readBookingPrice(value.payment)! } : {}),
 	};
 }
 

@@ -529,6 +529,14 @@
         "CREATE INDEX `bookings_user_starts_idx` ON `bookings` (`user_id`,`starts_at`);",
         "CREATE INDEX `bookings_status_starts_idx` ON `bookings` (`status`,`starts_at`);"
       ]
+    },
+    {
+      "name": "0029_workable_vindicator.sql",
+      "statements": [
+        "CREATE TABLE `booking_payments` (\n\t`booking_id` varchar(191) NOT NULL,\n\t`provider` varchar(64) NOT NULL,\n\t`provider_id` varchar(191),\n\t`amount` bigint NOT NULL,\n\t`currency` longtext NOT NULL,\n\t`status` varchar(64) NOT NULL DEFAULT 'pending',\n\t`expires_at` bigint NOT NULL,\n\t`confirmation_token` longtext NOT NULL,\n\t`approval` boolean NOT NULL DEFAULT false,\n\t`error` longtext NOT NULL DEFAULT (''),\n\t`created_at` bigint NOT NULL,\n\t`updated_at` bigint NOT NULL,\n\tCONSTRAINT `booking_payments_booking_id` PRIMARY KEY(`booking_id`),\n\tCONSTRAINT `booking_payments_provider_id_idx` UNIQUE(`provider`,`provider_id`)\n);",
+        "ALTER TABLE `booking_payments` ADD CONSTRAINT `booking_payments_booking_id_bookings_id_fk` FOREIGN KEY (`booking_id`) REFERENCES `bookings`(`id`) ON DELETE cascade ON UPDATE no action;",
+        "CREATE INDEX `booking_payments_status_expires_idx` ON `booking_payments` (`status`,`expires_at`);"
+      ]
     }
   ]
 }

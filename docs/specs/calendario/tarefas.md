@@ -68,8 +68,8 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 - [ ] 5.5 Zoom. Construído com OAuth de usuário, sala individual por reserva, remarcação/exclusão, teste de conexão e proteção contra criação duplicada quando a resposta se perde. Testado com respostas simuladas; falta conta real e salas compartilhadas de grupo
 
 ### Onda 6: pagamentos (R12, R16)
-- [ ] 6.1 Contrato de pagamento e segurada de horário
-- [ ] 6.2 Stripe: avulso
+- [ ] 6.1 Contrato de pagamento e segurada de horário. Construído: booking_payments nos três bancos e backups, estado aguardando pagamento, hold de 31 minutos com expiração e recuperação de holds órfãos, preço imutável por reserva, confirmação idempotente e tratamento manual de pagamento tardio. Testado localmente; falta aceite com conta real
+- [ ] 6.2 Stripe: avulso. Construído: chaves cifradas, teste de API, configuração e guia no Suporte, preço/moeda por tipo do administrador principal, Checkout hospedado em nova aba (cartão), webhook com HMAC/corpo bruto/tempo, aprovação após pagar quando exigida e situação na tela Reservas. Testado com API simulada e webhooks assinados locais; falta validar ponta a ponta com uma conta Stripe de teste. Pix não habilitado
 - [ ] 6.3 Hotmart
 - [ ] 6.4a Ticto
 - [ ] 6.4 Cupons

@@ -13,12 +13,13 @@ import { formatUserDate } from "@/lib/time/utils";
 import { WaitlistAndBlocks } from "./waitlist-blocks";
 import { BookForClient } from "./book-for-client";
 
-const VIEWS = ["pending", "upcoming", "past", "canceled"] as const;
+const VIEWS = ["awaitingPayment", "pending", "upcoming", "past", "canceled"] as const;
 type View = (typeof VIEWS)[number];
 
 function viewOf(item: BookingListItem, now: number): View {
 	if (item.status === "canceled") return "canceled";
 	if (item.status === "pending") return "pending";
+	if (item.status === "awaiting_payment") return "awaitingPayment";
 	return new Date(item.endsAt).getTime() >= now ? "upcoming" : "past";
 }
 
@@ -64,7 +65,7 @@ export default function BookingsPage() {
 		}
 	}
 
-	const status = (value: BookingListItem["status"]) => value === "pending" ? t("bookings.status.pending") : t(value === "canceled" ? "bookings.status.canceled" : value === "no_show" ? "bookings.status.noShow" : "bookings.status.confirmed");
+	const status = (value: BookingListItem["status"]) => value === "awaiting_payment" ? t("bookings.status.awaitingPayment") : value === "pending" ? t("bookings.status.pending") : t(value === "canceled" ? "bookings.status.canceled" : value === "no_show" ? "bookings.status.noShow" : "bookings.status.confirmed");
 	const when = (iso: string) => formatUserDate(iso, { dateStyle: "medium", timeStyle: "short" });
 
 	const needle = search.trim().toLowerCase();
@@ -104,6 +105,7 @@ export default function BookingsPage() {
 							<p className={clsx("text-xs font-medium", item.status === "confirmed" ? "text-green-700" : "text-neutral-500")}>{status(item.status)}</p>
 						</div>
 						<p className="break-words text-neutral-700">{item.eventName}</p>
+						{item.payment && <div className="space-y-1 rounded-lg bg-neutral-50 p-2 text-xs text-neutral-700"><p>{t(`payments.state.${item.payment.status}`)} · {new Intl.NumberFormat(undefined, { style: "currency", currency: item.payment.currency.toUpperCase() }).format(item.payment.amount / 100)}</p>{item.payment.error && <p className="text-red-700">{item.payment.error}</p>}{item.payment.status === "paid" && <p>{t("payments.manualRefund")}</p>}</div>}
 						<p className="break-words text-neutral-900">{item.guestName} · <a href={`mailto:${item.guestEmail}`} className="text-blue-700 hover:underline">{item.guestEmail}</a>{item.phone && ` · ${item.phone}`}</p>
 						{(item.details || item.guestEmails.length > 0) && <details>
 							<summary className="cursor-pointer text-neutral-600">{t("bookings.details")}</summary>
@@ -112,7 +114,7 @@ export default function BookingsPage() {
 						</details>}
 						{item.messages.length > 0 && <ul className="space-y-0.5 text-xs text-neutral-500">
 							{item.messages.map((sent) => <li key={`${sent.kind}-${sent.minutes}-${sent.at}`} className={clsx(sent.status === "failed" && "text-red-600")}>
-								{t(sent.kind === "followUp" ? "bookings.sent.followUp" : "bookings.sent.reminder")} · {when(sent.at)} · {t(sent.status === "failed" ? "bookings.sent.failed" : sent.status === "sent" ? "bookings.sent.ok" : "bookings.sent.pending")}{sent.status === "failed" && sent.error ? `: ${sent.error}` : ""}
+								{t(sent.kind === "payment" ? "payments.confirmation" : sent.kind === "followUp" ? "bookings.sent.followUp" : "bookings.sent.reminder")} · {when(sent.at)} · {t(sent.status === "failed" ? "bookings.sent.failed" : sent.status === "sent" ? "bookings.sent.ok" : "bookings.sent.pending")}{sent.status === "failed" && sent.error ? `: ${sent.error}` : ""}
 							</li>)}
 						</ul>}
 						{item.cancelReason && <p className="break-words text-neutral-500">{t("bookings.csv.reason")}: {item.cancelReason}</p>}

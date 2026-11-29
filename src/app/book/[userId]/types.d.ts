@@ -16,4 +16,4 @@ export type PublicBookingEvent = {
 export type BookingSlot = { startsAt: string; endsAt: string; localDate: string; time: string; seatsLeft?: number };
 
 /** The steps and choices the type asks of the visitor. */
-export type PageOptions = { verifyEmail: boolean; waitlist: boolean; approval: boolean; durations: number[]; durationMinutes: number; locations: string[]; guests: boolean };
+export type PageOptions = { verifyEmail: boolean; waitlist: boolean; approval: boolean; durations: number[]; durationMinutes: number; locations: string[]; guests: boolean; payment?: import("@/lib/booking/payments/types").BookingPrice };
