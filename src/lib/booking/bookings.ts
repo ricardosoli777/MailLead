@@ -11,6 +11,7 @@ import { newId } from "@/lib/ids";
 import { dateFromZonedFields, zonedDateFields } from "@/lib/time/utils";
 import { BOOKED_PREFIX } from "./home-utils";
 import { getBookingRules } from "./rules";
+import { getOptions } from "./options";
 import { periodBounds } from "./rules-utils";
 import { escapeLike, LIKE_ESCAPE } from "@/db/sql";
 import type { Booking, BookingMessageItem, NewBooking } from "./bookings-types";
@@ -174,13 +175,20 @@ async function moveCalendarEvents(env: CloudflareEnv, event: BookingEventRecord,
 				and taken.${sql.identifier("title")} like ${`${escapeLike(event.name)} com %`} escape ${sql.raw(`'${LIKE_ESCAPE}'`)}
 				and taken.${sql.identifier("starts_at")} >= ${from} and taken.${sql.identifier("starts_at")} < ${to} limit 5000) counted) < ${limit}`;
 		});
+	const { seats } = await getOptions(getDb(env), event.id);
+	const sameTime = (alias: string) => sql`${sql.raw(alias)}.${sql.identifier("description")} like ${`${BOOKED_PREFIX}%`}
+		and ${sql.raw(alias)}.${sql.identifier("title")} like ${`${escapeLike(event.name)} com %`} escape ${sql.raw(`'${LIKE_ESCAPE}'`)}
+		and ${sql.raw(alias)}.${sql.identifier("starts_at")} = ${start} and ${sql.raw(alias)}.${sql.identifier("ends_at")} = ${end}`;
+	const group = seats > 1
+		? { skip: sql` and not (${sameTime("busy")})`, room: sql` and (select count(*) from (select seat.${sql.identifier("id")} from ${calendarEvents} seat where seat.${sql.identifier("user_id")} = ${event.hostIds[0]} and seat.${sql.identifier("id")} not in (${idList}) and ${sameTime("seat")} limit 5000) seated) < ${seats}` }
+		: { skip: sql``, room: sql`` };
 	const result = await getDb(env).run(sql`update ${calendarEvents}
 		set ${sql.identifier("starts_at")} = ${start}, ${sql.identifier("ends_at")} = ${end}, ${sql.identifier("updated_at")} = ${Math.floor(Date.now() / 1000)}
 		where ${sql.identifier("id")} in (${idList})
 		and (select count(*) from (select busy.${sql.identifier("id")} from ${calendarEvents} busy where busy.${sql.identifier("user_id")} in (${hostList})
 			and busy.${sql.identifier("id")} not in (${idList}) and busy.${sql.identifier("repeat")} = 'none'
 			and (busy.${sql.identifier("response_status")} is null or busy.${sql.identifier("response_status")} <> 'needs-action')
-			and busy.${sql.identifier("starts_at")} < ${end + rules.bufferAfter * 60} and busy.${sql.identifier("ends_at")} > ${start - rules.bufferBefore * 60} limit 1) clash) = 0${sql.join(limits, sql``)}`);
+			and busy.${sql.identifier("starts_at")} < ${end + rules.bufferAfter * 60} and busy.${sql.identifier("ends_at")} > ${start - rules.bufferBefore * 60}${group.skip} limit 1) clash) = 0${group.room}${sql.join(limits, sql``)}`);
 	return (result as unknown as { meta: { changes: number } }).meta.changes === ids.length;
 }
 

@@ -6,6 +6,7 @@ import { escapeLike, LIKE_ESCAPE } from "@/db/sql";
 import { dateFromZonedFields, zonedDateFields } from "@/lib/time/utils";
 import { BOOKED_PREFIX } from "./home-utils";
 import { getBookingRules } from "./rules";
+import { getOptions } from "./options";
 import { periodBounds } from "./rules-utils";
 import type { BookingEventRecord } from "./types";
 
@@ -58,6 +59,13 @@ export async function createBookedCalendarEvents(env: CloudflareEnv, event: Book
 			return sql` and (select count(*) ${bookingsOf(event)} and taken.${sql.identifier("starts_at")} >= ${from} and taken.${sql.identifier("starts_at")} < ${to}) < ${limit}`;
 		});
 	if (rules.clientLimit) conditions.push(sql` and (select count(*) ${upcomingOf(event, guestEmail, nowSeconds)}) < ${rules.clientLimit}`);
+	const { seats } = await getOptions(getDb(env), event.id);
+	const sameTime = (alias: string) => sql`${sql.raw(alias)}.${sql.identifier("description")} like ${`${BOOKED_PREFIX}%`}
+		and ${sql.raw(alias)}.${sql.identifier("title")} like ${`${escapeLike(event.name)} com %`} escape ${sql.raw(`'${LIKE_ESCAPE}'`)}
+		and ${sql.raw(alias)}.${sql.identifier("starts_at")} = ${startSeconds} and ${sql.raw(alias)}.${sql.identifier("ends_at")} = ${endSeconds}`;
+	// A group time: the people already in it do not block, until the seats run out.
+	if (seats > 1) conditions.push(sql` and (select count(*) from ${calendarEvents} seat where seat.${sql.identifier("user_id")} = ${hostIds[0]} and ${sameTime("seat")}) < ${seats}`);
+	const notSameGroup = seats > 1 ? sql` and not (${sameTime("busy")})` : sql``;
 	const underLimit = sql.join(conditions, sql``);
 	const description = [`Agendado por ${guestName} (${guestEmail})`, notes].filter(Boolean).join("\n\n");
 	const result = await getDb(env).run(sql`insert into ${calendarEvents} (${columns})
@@ -66,7 +74,7 @@ export async function createBookedCalendarEvents(env: CloudflareEnv, event: Book
 		from (${requested}) requested_hosts
 		where (select count(*) from ${calendarEvents} busy where busy.${sql.identifier("user_id")} in (${hostList}) and busy.${sql.identifier("repeat")} = 'none'
 			and (busy.${sql.identifier("response_status")} is null or busy.${sql.identifier("response_status")} <> 'needs-action')
-			and busy.${sql.identifier("starts_at")} < ${busyUntil} and busy.${sql.identifier("ends_at")} > ${busyFrom}) = 0${underLimit}`);
+			and busy.${sql.identifier("starts_at")} < ${busyUntil} and busy.${sql.identifier("ends_at")} > ${busyFrom}${notSameGroup}) = 0${underLimit}`);
 	const booked = (result as unknown as { meta: { changes: number } }).meta.changes === hostIds.length;
 	if (booked) createdIds.push(...ids);
 	return booked;

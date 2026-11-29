@@ -16,7 +16,7 @@ import { useBranding } from "@/components/branding-provider";
 import { RouteLoadingBar } from "@/components/route-loading-bar";
 import { TurnstileField } from "@/components/auth/turnstile";
 import { formatUserDate, getUserTimeZone } from "@/lib/time/utils";
-import type { BookingSlot, PublicBookingEvent } from "../types";
+import type { BookingSlot, PageOptions, PublicBookingEvent } from "../types";
 import { bookingTimeZones, calendarDays, formatCalendarDate, localDateForSlot, moveMonth, readBookingPageSelection, submitPublicBooking, writeBookingPageSelection } from "./utils";
 import { BookingDetailSkeleton } from "./booking-detail-skeleton";
 import { useEmbed } from "../use-embed";
@@ -66,7 +66,9 @@ export default function PublicBookingEventPage() {
 	const [done, setDone] = useState(false);
 	const [error, setError] = useState("");
 	const [listView, setListView] = useState(false);
-	const [options, setOptions] = useState({ verifyEmail: false, waitlist: false, approval: false });
+	const [options, setOptions] = useState<PageOptions>({ verifyEmail: false, waitlist: false, approval: false, durations: [], durationMinutes: 0, locations: [], guests: true });
+	const [pickedDuration, setPickedDuration] = useState(0);
+	const [place, setPlace] = useState("");
 	const [code, setCode] = useState("");
 	const [codeSent, setCodeSent] = useState(false);
 	const [codeBusy, setCodeBusy] = useState(false);
@@ -77,6 +79,8 @@ export default function PublicBookingEventPage() {
 	const [waitError, setWaitError] = useState("");
 	const sideEndpoint = (path: string) => endpoint.replace(/(\?|$)/, `/${path}$1`);
 	const accent = normalizeCalendarColor(event?.color);
+	const duration = pickedDuration || options.durationMinutes || event?.durationMinutes || 0;
+	const shownPlace = place || options.locations[0] || event?.location || "";
 	const slotsByDate = useMemo(() => {
 		const grouped = new Map<string, BookingSlot[]>();
 		for (const slot of slots) {
@@ -114,11 +118,13 @@ export default function PublicBookingEventPage() {
 		return () => window.removeEventListener("popstate", restoreSelection);
 	}, [slots, loading]);
 
+	const slotsEndpoint = pickedDuration ? `${endpoint}${endpoint.includes("?") ? "&" : "?"}duracao=${pickedDuration}` : endpoint;
+
 	useEffect(() => {
 		let active = true;
-		void fetch(endpoint).then(async (response) => {
+		void fetch(slotsEndpoint).then(async (response) => {
 			if (!response.ok) throw new Error();
-			return response.json() as Promise<{ event: PublicBookingEvent; hostName: string; slots: BookingSlot[]; notice: string | null; turnstileSiteKey: string | null; intake?: BookingIntake; options?: { verifyEmail: boolean; waitlist: boolean; approval: boolean } }>;
+			return response.json() as Promise<{ event: PublicBookingEvent; hostName: string; slots: BookingSlot[]; notice: string | null; turnstileSiteKey: string | null; intake?: BookingIntake; options?: PageOptions }>;
 		}).then((data) => {
 			if (!active) return;
 			if (userId && data.event.userId !== userId) throw new Error();
@@ -131,14 +137,14 @@ export default function PublicBookingEventPage() {
 			if (data.options) setOptions(data.options);
 		}).catch(() => { if (active) setError(t("public.unavailable")); }).finally(() => { if (active) setLoading(false); });
 		return () => { active = false; };
-	}, [endpoint, userId, t]);
+	}, [slotsEndpoint, userId, t]);
 
 	async function book(turnstileToken?: string) {
 		if (!selectedSlot) return;
 		setSubmitting(true);
 		setError("");
 		try {
-			const result = await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken, { answers, whatsapp, whatsappConsent: whatsappOk, emailCode: code });
+			const result = await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken, { answers, whatsapp, whatsappConsent: whatsappOk, emailCode: code, durationMinutes: duration, location: place || options.locations[0] || "" });
 			setAskedToConfirm(!!result.confirmMarketing);
 			setPending(!!result.pending);
 			setDone(true);
@@ -218,9 +224,12 @@ export default function PublicBookingEventPage() {
 						</p>}
 						<h1 className="mt-5 break-words text-2xl font-semibold tracking-tight">{event.name}</h1>
 						<p className="mt-4 flex flex-wrap gap-2 text-sm text-neutral-700">
-							<span className="inline-flex items-center gap-2 rounded-lg bg-neutral-100 px-3 py-1.5"><Clock3 size={16} />{t("public.minutesLong", { count: event.durationMinutes })}</span>
+							<span className="inline-flex items-center gap-2 rounded-lg bg-neutral-100 px-3 py-1.5"><Clock3 size={16} />{t("public.minutesLong", { count: duration })}</span>
 							{event.location && <span className="inline-flex min-w-0 items-center gap-2 rounded-lg bg-neutral-100 px-3 py-1.5"><MapPin size={16} className="shrink-0" /><span className="break-all">{event.location}</span></span>}
 						</p>
+						{options.durations.length > 1 && <div role="group" aria-label={t("public.duration")} className="mt-4 flex flex-wrap gap-2">
+							{options.durations.map((minutes) => <button key={minutes} type="button" aria-pressed={minutes === duration} onClick={() => { setPickedDuration(minutes); setSelectedSlot(null); }} className={clsx("rounded-lg px-3 py-1.5 text-sm font-medium", minutes === duration ? "text-white" : "bg-neutral-100 text-neutral-800 hover:bg-neutral-200")} style={minutes === duration ? { backgroundColor: accent } : undefined}>{t("public.minutesLong", { count: minutes })}</button>)}
+						</div>}
 						{event.description && <p className="mt-6 whitespace-pre-wrap break-words text-sm leading-6 text-neutral-700">{event.description}</p>}
 					</section>
 
@@ -302,8 +311,9 @@ export default function PublicBookingEventPage() {
 						{hostName && row(<UserRound size={16} />, t("public.with"), hostName)}
 						{row(<CalendarDays size={16} />, t("public.when"), formatUserDate(selectedSlot.startsAt, { dateStyle: "full", timeStyle: "short", timeZone }))}
 						{row(<Globe2 size={16} />, t("public.timeZone"), timeZone.replaceAll("_", " "))}
-						{row(<Clock3 size={16} />, t("public.duration"), t("public.minutesLong", { count: event.durationMinutes }))}
-						{event.location && row(<MapPin size={16} />, t("public.where"), event.location)}
+						{row(<Clock3 size={16} />, t("public.duration"), t("public.minutesLong", { count: duration }))}
+						{shownPlace && row(<MapPin size={16} />, t("public.where"), shownPlace)}
+						{selectedSlot.seatsLeft !== undefined && row(<UserRound size={16} />, t("public.seats"), String(selectedSlot.seatsLeft))}
 					</div>
 					{done ? <div className="mt-5 flex flex-col items-center text-center">
 						<div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-green-700"><Check className="h-6 w-6" /></div>
@@ -313,6 +323,7 @@ export default function PublicBookingEventPage() {
 					</div> : <form onSubmit={(formEvent) => { formEvent.preventDefault(); void book(String(new FormData(formEvent.currentTarget).get("turnstileToken") ?? "")); }} className="mt-4 space-y-4 border-t border-neutral-200 pt-4">
 						<label className="block text-sm font-medium text-neutral-700">{fullName?.label ?? t("public.name")} <span aria-hidden="true">*</span><Input required value={name} onChange={(input) => setName(input.target.value)} maxLength={120} autoComplete="name" className="mt-2" /></label>
 						<label className="block text-sm font-medium text-neutral-700">{t("public.email")} <span aria-hidden="true">*</span><Input required type="email" value={email} onChange={(input) => setEmail(input.target.value)} maxLength={254} autoComplete="email" className="mt-2" /></label>
+						{options.locations.length > 1 && <label className="block text-sm font-medium text-neutral-700">{t("public.where")}<Select value={shownPlace} onChange={(input) => setPlace(input.target.value)} containerClassName="mt-2" className="w-full">{options.locations.map((value) => <option key={value} value={value}>{value}</option>)}</Select></label>}
 						{options.verifyEmail && <div className="space-y-2">
 							<Button type="button" variant="outline" disabled={codeBusy || !/^\S+@\S+\.\S+$/.test(email.trim())} onClick={() => void sendCode()} className="rounded-lg">{codeSent ? t("public.resendCode") : t("public.sendCode")}</Button>
 							{codeSent && <p className="text-xs text-neutral-500">{t("public.codeSent")}</p>}
@@ -324,7 +335,7 @@ export default function PublicBookingEventPage() {
 							<PhoneInput label={t("formBuilder.whatsappLabel")} required={whatsappOk} value={whatsapp} onChange={setWhatsapp} />
 							<label className="mt-2 flex cursor-pointer items-start gap-2 text-sm text-neutral-700"><input type="checkbox" checked={whatsappOk} onChange={(input) => setWhatsappOk(input.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600" /><span>{intake.whatsapp.text}</span></label>
 						</div>}
-						{showGuests ? <label className="block text-sm font-medium text-neutral-700">{t("public.guestEmails")} <span className="font-normal text-neutral-500">{t("public.commaSeparated")}</span><Input type="text" value={guestEmails} onChange={(input) => setGuestEmails(input.target.value)} placeholder="guest@example.com" className="mt-2" /></label> : <Button type="button" variant="outline" onClick={() => setShowGuests(true)} className="rounded-lg">{t("public.addGuests")}</Button>}
+						{!options.guests ? null : showGuests ? <label className="block text-sm font-medium text-neutral-700">{t("public.guestEmails")} <span className="font-normal text-neutral-500">{t("public.commaSeparated")}</span><Input type="text" value={guestEmails} onChange={(input) => setGuestEmails(input.target.value)} placeholder="guest@example.com" className="mt-2" /></label> : <Button type="button" variant="outline" onClick={() => setShowGuests(true)} className="rounded-lg">{t("public.addGuests")}</Button>}
 						<label className="block text-sm font-medium text-neutral-700">{t("public.notes")}<Textarea value={notes} onChange={(input) => setNotes(input.target.value)} maxLength={2000} rows={3} className="mt-2 resize-y" /></label>
 						<TurnstileField siteKey={siteKey ?? undefined} action="booking" resetSignal={attempt} />
 						{error && <p role="alert" className="text-sm text-red-600">{error}</p>}

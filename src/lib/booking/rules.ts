@@ -14,6 +14,7 @@ export const intakeKey = (eventId: string) => `form:${eventId}`;
 export const datesKey = (eventId: string) => `dates:${eventId}`;
 export const scheduleLinkKey = (eventId: string) => `schedule:${eventId}`;
 export const notifyKey = (eventId: string) => `notify:${eventId}`;
+export const optionsKey = (eventId: string) => `options:${eventId}`;
 
 export async function readValues(db: Db, keys: string[]): Promise<Map<string, unknown>> {
 	if (!keys.length) return new Map();
@@ -49,7 +50,7 @@ export async function saveBookingRules(db: Db, eventId: string, userId: string, 
 
 export async function removeBookingRules(db: Db, eventId: string) {
 	try {
-		await db.delete(bookingRules).where(inArray(bookingRules.key, [eventKey(eventId), intakeKey(eventId), datesKey(eventId), scheduleLinkKey(eventId), notifyKey(eventId)]));
+		await db.delete(bookingRules).where(inArray(bookingRules.key, [eventKey(eventId), intakeKey(eventId), datesKey(eventId), scheduleLinkKey(eventId), notifyKey(eventId), optionsKey(eventId)]));
 	} catch (error) {
 		if (!isMissingTableError(error)) throw error;
 	}

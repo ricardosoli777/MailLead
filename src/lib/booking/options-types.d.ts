@@ -1,0 +1,11 @@
+/** Choices a booking type offers beyond its main duration and place. */
+export type BookingOptions = {
+	/** Other lengths the guest may pick, in minutes. */
+	durations: number[];
+	/** Other places the guest may pick. */
+	locations: string[];
+	/** People per time; above 1 it is a group meeting. */
+	seats: number;
+	/** Whether the guest may add other e-mails. */
+	guests: boolean;
+};

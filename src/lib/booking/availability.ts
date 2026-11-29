@@ -6,6 +6,7 @@ import { dateFromZonedFields, zonedDateFields } from "@/lib/time/utils";
 import { parseCalendarRepeatDays, parseExcludedOccurrences } from "@/lib/calendar/recurrence";
 import { BOOKED_PREFIX } from "./home-utils";
 import { getDates } from "./hours";
+import { getOptions } from "./options";
 import { hoursForDate } from "./hours-utils";
 import { getBookingRules, getTimeOff } from "./rules";
 import { hiddenToLookBusy, isDayOff, periodBounds } from "./rules-utils";
@@ -103,6 +104,7 @@ function repeatsDuring(event: ExistingCalendarEvent, start: Date, end: Date, ove
 export async function availableBookingSlots(env: CloudflareEnv, event: BookingEventRecord, days?: number, ignoreIds: string[] = [], forOwner = false) {
 	const now = new Date();
 	const rules = await getBookingRules(getDb(env), event.id);
+	const { seats } = await getOptions(getDb(env), event.id);
 	const timeOff = await getTimeOff(getDb(env), event.hostIds);
 	const dates = await getDates(getDb(env), event.id);
 	const horizon = Math.min(days ?? rules.windowDays, rules.windowDays);
@@ -140,7 +142,8 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 			for (const [period] of limits) booked.set(countKey(period, date), (booked.get(countKey(period, date)) ?? 0) + 1);
 		}
 	}
-	const slots: { startsAt: string; endsAt: string; localDate: string; time: string }[] = [];
+	const slots: { startsAt: string; endsAt: string; localDate: string; time: string; seatsLeft?: number }[] = [];
+	const ofThisType = (row: ExistingCalendarEvent) => row.repeat === "none" && row.description.startsWith(BOOKED_PREFIX) && row.title.startsWith(`${event.name} com `);
 	for (let offset = 0; offset < horizon; offset++) {
 		const day = new Date(today);
 		day.setUTCDate(day.getUTCDate() + offset);
@@ -154,8 +157,13 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 			const time = `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 			const slot = slotFromLocalDate(onThisDay, localDate, time);
 			if (!slot || slot.startsAt.getTime() < earliest || (!forOwner && hiddenToLookBusy(`${event.id}:${slot.startsAt.toISOString()}`, rules.lookBusy))) continue;
-			if (existing.some((calendarEvent) => repeatsDuring(calendarEvent, new Date(slot.startsAt.getTime() - before), new Date(slot.endsAt.getTime() + after), overridesById.get(calendarEvent.id)))) continue;
-			slots.push({ startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString(), localDate, time });
+			// People already in this very group time do not block it until every seat is taken.
+			const sameTime = seats > 1 ? existing.filter((row) => ofThisType(row) && row.startsAt.getTime() === slot.startsAt.getTime() && row.endsAt.getTime() === slot.endsAt.getTime()) : [];
+			const taken = sameTime.filter((row) => row.userId === event.hostIds[0]).length;
+			if (seats > 1 && taken >= seats) continue;
+			const blocking = sameTime.length ? existing.filter((row) => !sameTime.includes(row)) : existing;
+			if (blocking.some((calendarEvent) => repeatsDuring(calendarEvent, new Date(slot.startsAt.getTime() - before), new Date(slot.endsAt.getTime() + after), overridesById.get(calendarEvent.id)))) continue;
+			slots.push({ startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString(), localDate, time, ...(seats > 1 ? { seatsLeft: seats - taken } : {}) });
 		}
 	}
 	return slots;

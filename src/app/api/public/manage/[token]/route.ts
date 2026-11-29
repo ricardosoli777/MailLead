@@ -21,6 +21,7 @@ async function load(token: string) {
 	if (!booking) return null;
 	// A type removed or switched off can still be canceled, only not moved.
 	const found = await loadPublicBookingEvent(booking.eventId);
+	if (found) found.event = { ...found.event, durationMinutes: Math.round((booking.endsAt.getTime() - booking.startsAt.getTime()) / 60_000), location: booking.location };
 	const rules = await getBookingRules(db, booking.eventId);
 	// The host removing the meeting from the calendar cancels it for the guest too.
 	const gone = booking.status === "confirmed" && booking.startsAt.getTime() > Date.now() && !(await stillInCalendar(db, booking));

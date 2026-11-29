@@ -21,6 +21,7 @@ import { bookingFormWithName, matchBookingHost, nextBookingTimeRange, WEEKDAYS }
 import { BookingHostAvatar } from "./booking-host-avatar";
 import { BookingRulesCard, TimeOffCard } from "./booking-rules";
 import { BookingNotifyCard } from "./booking-notify";
+import { BookingOptionsCard } from "./booking-options";
 import { SavedScheduleCard, SpecificDatesCard } from "./booking-hours";
 import { FormBuilder } from "@/components/forms/form-builder";
 
@@ -116,6 +117,7 @@ export function BookingEditor({ form, open, editingId, username, hosts, canManag
 								<label className={labelClass} htmlFor="booking-location">{t("booking.editor.location")}</label>
 								<Input id="booking-location" value={form.location} onChange={(event) => onChange({ ...form, location: event.target.value })} placeholder={t("booking.editor.locationPlaceholder")} maxLength={240} />
 							</div>
+							<BookingOptionsCard options={form.options} durationMinutes={form.durationMinutes} onChange={(options) => onChange({ ...form, options })} />
 							<div className={cardClass}>
 								<p className={labelClass}>{t("booking.editor.host")}</p>
 								<div className="space-y-2">{form.hostIds.map((id) => { const host = hosts.find((item) => item.id === id); const isCurrentUser = id === currentUserId; return <div key={id} className="flex items-center gap-3 rounded-xl bg-neutral-50 px-3 py-2">{host ? <BookingHostAvatar host={host} currentUserId={currentUserId} /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-neutral-500"><UserRound className="h-4 w-4" /></span>}<span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-neutral-900">{host?.name || t("booking.editor.unavailableUser")}{isCurrentUser ? t("booking.editor.you") : ""}</span><span className="block truncate text-xs text-neutral-500">{host?.email}</span></span>{!isCurrentUser && <button type="button" onClick={() => onChange({ ...form, hostIds: form.hostIds.filter((hostId) => hostId !== id) })} className="text-xs font-medium text-neutral-500 hover:text-red-600">{t("resend.remove")}</button>}</div>; })}</div>

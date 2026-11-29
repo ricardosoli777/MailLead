@@ -6,6 +6,8 @@ import { sendBookingConfirmation } from "@/lib/booking/confirmation";
 import { recordBooking } from "@/lib/booking/bookings";
 import { manageUrl, sendBookingChange } from "@/lib/booking/notices";
 import { checkCode, getBlocks, consumeCode } from "@/lib/booking/guards";
+import { getOptions } from "@/lib/booking/options";
+import { durationChoices, locationChoices } from "@/lib/booking/options-utils";
 import { isBlocked } from "@/lib/booking/guards-utils";
 import { allowBookingAttempt } from "@/lib/auth/rate-limit";
 import { turnstileSiteKey, verifyTurnstileToken } from "@/lib/auth/turnstile";
@@ -55,9 +57,13 @@ export async function GET(request: Request, { params }: PublicBookingRouteContex
 	if ((await getBookingRules(getDb(getEnv()), found.event.id)).inviteOnly && !(await inviteUsable(getDb(getEnv()), found.event.id, new URL(request.url).searchParams.get("convite")))) {
 		return NextResponse.json({ error: calendarText(pageLocale(request)).eventNotFound }, { status: 404 });
 	}
-	const slots = await availableBookingSlots(getEnv(), found.event);
+	const choices = await getOptions(getDb(getEnv()), found.event.id);
+	const durations = durationChoices(found.event.durationMinutes, choices);
+	const asked = Number(new URL(request.url).searchParams.get("duracao"));
+	const durationMinutes = durations.includes(asked) ? asked : found.event.durationMinutes;
+	const slots = await availableBookingSlots(getEnv(), { ...found.event, durationMinutes });
 	const rules = await getBookingRules(getDb(getEnv()), found.event.id);
-	return NextResponse.json({ options: { verifyEmail: !!rules.verifyEmail, waitlist: !!rules.waitlist, approval: !!rules.requireApproval }, event: found.event, intake: await publicIntake(found), hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null });
+	return NextResponse.json({ options: { verifyEmail: !!rules.verifyEmail, waitlist: !!rules.waitlist, approval: !!rules.requireApproval, durations, durationMinutes, locations: locationChoices(found.event.location, choices), guests: choices.guests }, event: found.event, intake: await publicIntake(found), hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null });
 }
 
 export async function POST(request: Request, { params }: PublicBookingRouteContext) {
@@ -76,7 +82,15 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	const name = typeof body?.name === "string" ? body.name.trim() : "";
 	const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
 	if (!name || name.length > 120 || !/^\S+@\S+\.\S+$/.test(email) || email.length > 254 || typeof body?.startsAt !== "string") return NextResponse.json({ error: text.missingDetails }, { status: 400 });
-	const guestEmails = parseBookingGuestEmails(body?.guestEmails, email);
+	const choices = await getOptions(db, found.event.id);
+	const chosen = body as { durationMinutes?: unknown; location?: unknown } | null;
+	const duration = chosen?.durationMinutes === undefined ? found.event.durationMinutes : Number(chosen.durationMinutes);
+	const places = locationChoices(found.event.location, choices);
+	const place = typeof chosen?.location === "string" && chosen.location ? chosen.location : found.event.location;
+	if (!durationChoices(found.event.durationMinutes, choices).includes(duration) || (place !== found.event.location && !places.includes(place))) return NextResponse.json({ error: text.invalidDetails }, { status: 400 });
+	// From here on the type is the one the guest picked.
+	found.event = { ...found.event, durationMinutes: duration, location: place };
+	const guestEmails = choices.guests ? parseBookingGuestEmails(body?.guestEmails, email) : [];
 	const notes = typeof body?.notes === "string" ? body.notes.trim() : "";
 	if (!guestEmails || notes.length > 2000 || (body?.notes !== undefined && typeof body.notes !== "string")) return NextResponse.json({ error: text.invalidDetails }, { status: 400 });
 	const intake = await publicIntake(found);

@@ -76,6 +76,7 @@ Guias: [funis](docs/marketing/funis.md) · [modelos](docs/marketing/modelos.md) 
 - Página pública própria; no seu site, embutida, como botão ou botão flutuante.
 - QR code, link para a assinatura de e-mail e tipos fechados com link de uso único.
 - Tela Reservas (busca, cancelamento, ausência e exportação CSV) e link para o próprio cliente remarcar ou cancelar, com prazo por tipo.
+- Reunião em grupo com vagas, várias durações e locais para a pessoa escolher, e convidados opcionais.
 - Agendar no lugar do cliente e links de uso único com validade.
 - Aprovação manual, código por e-mail para confirmar o endereço, lista de espera e bloqueio de e-mails, domínios e telefones.
 - Lembretes por e-mail antes da reunião (padrão 1 dia e 1 hora) e e-mail opcional depois dela, com o envio e as falhas visíveis em Reservas.
@@ -286,7 +287,7 @@ Nunca faça commit de `.dev.vars`, chaves, senhas ou exportações com dados de 
 ## Ainda não tem
 
 - Sincronização de mão dupla com o Google Calendar. O CalDAV hoje só faz a descoberta da conta.
-- No agendamento: link automático de videochamada, lembrete por WhatsApp ou SMS, reunião em grupo e pagamento. O plano está em [docs/specs/calendario](docs/specs/calendario/tarefas.md).
+- No agendamento: link automático de videochamada, lembrete por WhatsApp ou SMS e pagamento. O plano está em [docs/specs/calendario](docs/specs/calendario/tarefas.md).
 - Resposta "SAIR" automática no WhatsApp (hoje é o botão **Parar WhatsApp** no contato) e mensagem de texto no funil.
 - Adaptadores para plataformas de venda, espera até uma data, testes A/B e pontuação de leads.
 

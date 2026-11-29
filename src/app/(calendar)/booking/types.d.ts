@@ -1,6 +1,7 @@
 import type { BookingIntake } from "@/lib/booking/intake-types";
 import type { BookingRules } from "@/lib/booking/rules-types";
 import type { BookingNotify } from "@/lib/booking/notify-types";
+import type { BookingOptions } from "@/lib/booking/options-types";
 import type { SpecificDate } from "@/lib/booking/hours-types";
 import type { BookingTimeRange } from "@/lib/booking/types";
 
@@ -31,6 +32,7 @@ export type BookingEvent = {
 	rules?: BookingRules;
 	intake?: BookingIntake;
 	notify?: BookingNotify;
+	options?: BookingOptions;
 	dates?: SpecificDate[];
 	scheduleId?: string;
 	isTemplate?: true;
@@ -60,6 +62,7 @@ export type BookingForm = {
 	rules: BookingRules;
 	intake: BookingIntake;
 	notify: BookingNotify;
+	options: BookingOptions;
 	dates: SpecificDate[];
 	/** The saved schedule these hours came from; empty for hours of its own. */
 	scheduleId: string;
