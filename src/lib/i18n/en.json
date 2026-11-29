@@ -1807,6 +1807,8 @@
 	"calendar.saveFailed": "Could not save the event. Please try again.",
 	"calendar.inviteFailed": "The event was saved, but some invitations could not be sent.",
 	"calendar.deleteFuture": "Delete future occurrences from now?",
+	"calendar.deleteSeries": "Delete entire series",
+	"calendar.deleteSeriesConfirm": "Delete this entire series, including past and future occurrences? This action cannot be undone.",
 	"calendar.deleteEvent": "Delete this event?",
 	"calendar.deleteFailed": "Could not delete the event. Please try again.",
 	"calendar.updateTimeFailed": "Could not update the event time. Please try again.",

@@ -15,7 +15,7 @@ import { authFetch } from "@/lib/auth/client";
 import { formatUserDate, getUserTimeZone, parseUserDateTimeLocal } from "@/lib/time/utils";
 import { normalizeCalendarColor } from "@/lib/calendar/colors";
 import { REMINDER_MINUTE_OPTIONS } from "@/lib/calendar/reminder-utils";
-import { DEFAULT_REPEAT_DAYS, parseCalendarRepeatDays } from "@/lib/calendar/recurrence";
+import { DEFAULT_REPEAT_DAYS, parseCalendarOccurrenceId, parseCalendarRepeatDays } from "@/lib/calendar/recurrence";
 import { DEFAULT_FOLDER_COLOR, FOLDER_COLOR_OPTIONS } from "@/lib/folders/colors";
 import type { TranslationKey } from "@/lib/i18n/types";
 import type { CalendarRepeat } from "@/lib/calendar/types";
@@ -369,15 +369,16 @@ export default function CalendarPage() {
     }
   }
 
-  async function deleteEvent(id: string) {
+  async function deleteEvent(id: string, entireSeries = false) {
     const recurring = editing && editing.repeat !== "none";
-    if (!await confirmDestructive(recurring ? t("calendar.deleteFuture") : t("calendar.deleteEvent"))) return;
+    if (!await confirmDestructive(entireSeries ? t("calendar.deleteSeriesConfirm") : recurring ? t("calendar.deleteFuture") : t("calendar.deleteEvent"))) return;
     setPendingAction(id);
     try {
-      const effectiveFrom = recurring ? new Date().toISOString() : undefined;
+      const effectiveFrom = recurring && !entireSeries ? new Date().toISOString() : undefined;
+      const targetId = entireSeries ? parseCalendarOccurrenceId(id)?.seriesId ?? id : id;
       const from = selectedMailbox?.senderAddresses?.[0] ??
         (selectedMailbox ? `${selectedMailbox.localPart}@${selectedMailbox.hostname}` : "");
-      const response = await authFetch(`/api/calendar/events/${id}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ effectiveFrom, from }) });
+      const response = await authFetch(`/api/calendar/events/${targetId}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ effectiveFrom, from }) });
       if (response.ok) {
         setEventsVersion((version) => version + 1);
         setClosingEventEditor(true);
@@ -722,6 +723,10 @@ export default function CalendarPage() {
               setEditing(null);
               setClosingEventEditor(false);
             }}>
+            {editing && <div className="sticky -top-5 z-10 -mx-5 -mt-5 mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 bg-white px-5 py-3 sm:-top-6 sm:-mx-6 sm:-mt-6 sm:px-6">
+              <span className="text-sm font-semibold text-neutral-700">{t("calendar.editEvent")}</span>
+              <Button variant="ghost" disabled={pendingAction !== null} onClick={() => void deleteEvent(editing.id, editing.repeat !== "none")} className="px-2 text-red-600 hover:bg-red-50"><Trash2 className="h-4 w-4" />{t(editing.repeat !== "none" ? "calendar.deleteSeries" : "common.delete")}</Button>
+            </div>}
             <div className="flex items-start gap-3">
               <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t("calendar.addTitle")} aria-label={t("calendar.eventName")}
                 className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 py-1 text-2xl font-medium text-neutral-900 outline-none placeholder:text-neutral-500 hover:bg-white/60 focus:border-blue-600 focus:bg-white" />

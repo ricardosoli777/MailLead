@@ -1787,6 +1787,8 @@
 	"calendar.saveFailed": "Não foi possível salvar o evento. Tente novamente.",
 	"calendar.inviteFailed": "O evento foi salvo, mas alguns convites não puderam ser enviados.",
 	"calendar.deleteFuture": "Excluir as ocorrências futuras a partir de agora?",
+	"calendar.deleteSeries": "Excluir série inteira",
+	"calendar.deleteSeriesConfirm": "Excluir toda esta série, incluindo as ocorrências passadas e futuras? Esta ação não pode ser desfeita.",
 	"calendar.deleteEvent": "Excluir este evento?",
 	"calendar.deleteFailed": "Não foi possível excluir o evento. Tente novamente.",
 	"calendar.updateTimeFailed": "Não foi possível atualizar o horário do evento. Tente novamente.",
