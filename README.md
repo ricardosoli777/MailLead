@@ -1,4 +1,4 @@
-<img src="docs/marketing/brand/banner.png" alt="MailLead: e-mail, funis e WhatsApp para quem se cadastrou" width="100%" />
+<img src="docs/marketing/brand/banner.png" alt="MailLead: e-mail, marketing e agendamento na sua própria conta Cloudflare" width="100%" />
 
 # MailLead
 
