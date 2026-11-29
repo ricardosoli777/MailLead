@@ -85,7 +85,7 @@ export function SendingPanel() {
 
 			<section className="space-y-3">
 				<h2 className="text-base font-semibold">Remetente</h2>
-				<Field label="Nome do remetente" value={sender.fromName} placeholder="Ex.: KLEAD" onChange={(fromName) => setSender({ ...sender, fromName })} />
+				<Field label="Nome do remetente" value={sender.fromName} placeholder="Ex.: Minha Empresa" onChange={(fromName) => setSender({ ...sender, fromName })} />
 				<Field label="E-mail de envio (subdomínio só de marketing)" value={sender.fromEmail} placeholder="contato@news.seudominio.com.br" onChange={(fromEmail) => setSender({ ...sender, fromEmail })} />
 				<Field label="Responder para (opcional)" value={sender.replyTo} onChange={(replyTo) => setSender({ ...sender, replyTo })} />
 				<Field label="Endereço público (usado no link de descadastro)" value={sender.origin} onChange={(origin) => setSender({ ...sender, origin })} />

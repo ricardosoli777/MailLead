@@ -45,8 +45,8 @@ function database() {
 const NOW = Date.parse("2026-11-26T12:00:00Z");
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
-const design = { accent: "#0b57d0", preheader: "", blocks: [{ type: "text", text: "Olá {{nome|cliente}}" }], footer: { company: "KLEAD", contact: "contato@klead.com.br", disclaimer: "Você se cadastrou." } };
-const settings = { fromName: "KLEAD", fromEmail: "contato@news.klead.com.br", replyTo: "", origin: "https://mail.klead.com.br", weeklyLimit: 1, hourlyByProvider: { gmail: 1000, outlook: 1000, yahoo: 1000, other: 1000 } };
+const design = { accent: "#0b57d0", preheader: "", blocks: [{ type: "text", text: "Olá {{nome|cliente}}" }], footer: { company: "ACME", contact: "contato@exemplo.com.br", disclaimer: "Você se cadastrou." } };
+const settings = { fromName: "ACME", fromEmail: "contato@news.exemplo.com.br", replyTo: "", origin: "https://mail.exemplo.com.br", weeklyLimit: 1, hourlyByProvider: { gmail: 1000, outlook: 1000, yahoo: 1000, other: 1000 } };
 
 const email = (id) => ({ id, type: "email", templateId: "tpl", subject: "" });
 const wait = (id, amount = 1) => ({ id, type: "wait", amount, unit: "days" });
@@ -449,7 +449,7 @@ test("the footer filled in once reaches the templates and what is still going ou
 	await tick(NOW + 2 * DAY + HOUR);
 	// The funnel was already active, and its e-mail leaves signed with the new data.
 	assert.match(sent[0].text, /Rica Cursos/);
-	assert.doesNotMatch(sent[0].text, /KLEAD\n/);
+	assert.doesNotMatch(sent[0].text, /ACME\n/);
 });
 
 test("a person can sign, with address and rights line; empty fields stay out", async () => {

@@ -40,7 +40,7 @@ export function PoweredBy({ className = "px-1" }: { className?: string }) {
       <p className={`${className} text-[11px] text-neutral-500`}>
         {t("navigation.poweredBy")}{" "}
         <a
-          href="https://mail.ricardosoares.ia.br"
+          href="https://github.com/ricardosoli777/MailLead"
           target="_blank"
           className="hover:underline text-neutral-500"
           rel="noreferrer"

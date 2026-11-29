@@ -94,8 +94,8 @@ Se o Wrangler perguntar se deve alterar o arquivo de configuração, responder q
 
 Em `d1_databases`:
 
-- no binding `DB`, **acrescentar** `"database_id"` com o ID do banco `mailflare`;
-- no binding `MARKETING_DB`, **trocar** o `"database_id"` que já está no arquivo (é de outra conta) pelo ID do banco `maillead-marketing` da pessoa.
+- no binding `DB`, acrescentar `"database_id"` com o ID do banco `mailflare`;
+- no binding `MARKETING_DB`, acrescentar `"database_id"` com o ID do banco `maillead-marketing`.
 
 Conferir os IDs com `npx wrangler d1 list`.
 
@@ -184,7 +184,7 @@ Depois, em **Administração → Visão geral**, aplicar as atualizações do ba
 
 | Sintoma | O que conferir |
 | --- | --- |
-| `database_id` inválido ou sem acesso | O ID do `MARKETING_DB` ainda é o que veio no arquivo (passo 4) |
+| `database_id` inválido ou sem acesso | Os IDs do passo 4 são os da conta em que você fez o login |
 | Publicação reclama de fila ou bucket | Os recursos do passo 3 existem, com os mesmos nomes |
 | `/setup` diz que faltam credenciais | `CF_TOKEN` cadastrado, sem a palavra `Bearer` |
 | Domínio não conecta | O token alcança esse domínio e o domínio está na mesma conta |

@@ -47,9 +47,9 @@ function database() {
 	};
 }
 
-const design = { accent: "#0b57d0", preheader: "", blocks: [{ type: "text", text: "Olá {{nome|cliente}}" }], footer: { company: "KLEAD", contact: "contato@klead.com.br", disclaimer: "Você se cadastrou." } };
+const design = { accent: "#0b57d0", preheader: "", blocks: [{ type: "text", text: "Olá {{nome|cliente}}" }], footer: { company: "ACME", contact: "contato@exemplo.com.br", disclaimer: "Você se cadastrou." } };
 const NOW = Date.parse("2026-11-26T12:00:00Z");
-const settings = { fromName: "KLEAD", fromEmail: "contato@news.klead.com.br", replyTo: "", origin: "https://mail.klead.com.br", hourlyByProvider: { gmail: 1000, outlook: 1000, yahoo: 1000, other: 1000 } };
+const settings = { fromName: "ACME", fromEmail: "contato@news.exemplo.com.br", replyTo: "", origin: "https://mail.exemplo.com.br", hourlyByProvider: { gmail: 1000, outlook: 1000, yahoo: 1000, other: 1000 } };
 const quota = { max24Hour: 50000, maxPerSecond: 14, sentLast24Hours: 0, sendingEnabled: true };
 
 async function setup(count = 3, { domain = "gmail.com", warmupDaysAgo = 0 } = {}) {
@@ -90,11 +90,11 @@ test("every message carries unsubscribe link and headers", async () => {
 	const { db, sent, deps } = await setup(1);
 	await engine.runEngine(db, deps);
 	const [message] = sent;
-	assert.match(message.headers["List-Unsubscribe"], /^<https:\/\/mail\.klead\.com\.br\/api\/marketing\/u\/[^>]+>$/);
+	assert.match(message.headers["List-Unsubscribe"], /^<https:\/\/mail\.exemplo\.com\.br\/api\/marketing\/u\/[^>]+>$/);
 	assert.equal(message.headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
 	assert.match(message.html, /Descadastre-se aqui/);
 	assert.equal(message.subject, "Oi cliente");
-	assert.equal(message.from, '"KLEAD" <contato@news.klead.com.br>');
+	assert.equal(message.from, '"ACME" <contato@news.exemplo.com.br>');
 });
 
 test("U3: unsubscribing while queued stops the message", async () => {
@@ -277,22 +277,22 @@ test("segment by tag, weekly limit and inactive people", async () => {
 test("K3: opens, clicks and unsubscribes are counted; only signed links redirect", async () => {
 	const { db, list, sent, deps } = await setup(0);
 	await store.importContacts(db, [{ line: 2, email: "a@gmail.com", name: "", fields: {} }], { listId: list.id, consent: { source: "x", text: "y", consentedAt: NOW }, origin: "teste" });
-	const withLink = { ...design, blocks: [{ type: "button", label: "Ver", url: "https://klead.com.br/oferta?a=1&b=2" }] };
+	const withLink = { ...design, blocks: [{ type: "button", label: "Ver", url: "https://exemplo.com.br/oferta?a=1&b=2" }] };
 	const { id } = await campaigns.createCampaign(db, { name: "Links", listId: list.id, subject: "Oi", design: withLink }, NOW);
 	await engine.runEngine(db, deps);
 	const [{ html, headers }] = sent;
-	const click = new URL(/href="(https:\/\/mail\.klead\.com\.br\/api\/marketing\/c\/[^"]+)"/.exec(html)[1].replace(/&amp;/g, "&"));
+	const click = new URL(/href="(https:\/\/mail\.exemplo\.com\.br\/api\/marketing\/c\/[^"]+)"/.exec(html)[1].replace(/&amp;/g, "&"));
 	const token = click.pathname.split("/").pop();
 	const destination = click.searchParams.get("u");
-	assert.equal(destination, "https://klead.com.br/oferta?a=1&b=2");
+	assert.equal(destination, "https://exemplo.com.br/oferta?a=1&b=2");
 	const secret = db.sqlite.prepare("SELECT value FROM marketing_settings WHERE key = 'unsubscribe_secret'").get().value;
 	const sendId = await tracking.readClickToken(secret, token, destination);
 	assert.ok(sendId);
 	assert.equal(await tracking.readClickToken(secret, token, "https://golpe.example"), null);
 	// The unsubscribe link is never rewritten, and carries the campaign for the report.
 	assert.match(headers["List-Unsubscribe"], new RegExp(`/api/marketing/u/[^?]+\\?c=${id}>$`));
-	assert.match(html, /href="https:\/\/mail\.klead\.com\.br\/api\/marketing\/u\//);
-	const open = /<img src="https:\/\/mail\.klead\.com\.br\/api\/marketing\/o\/([^"]+)"/.exec(html)[1];
+	assert.match(html, /href="https:\/\/mail\.exemplo\.com\.br\/api\/marketing\/u\//);
+	const open = /<img src="https:\/\/mail\.exemplo\.com\.br\/api\/marketing\/o\/([^"]+)"/.exec(html)[1];
 	assert.equal(await tracking.readOpenToken(secret, open), sendId);
 	assert.equal(await tracking.readOpenToken(secret, `${sendId}.x`), null);
 	await tracking.recordClick(db, sendId, NOW);

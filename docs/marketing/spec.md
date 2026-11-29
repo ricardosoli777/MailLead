@@ -9,15 +9,15 @@ Nenhuma ferramenta garante caixa de entrada. A meta é cumprir as exigências do
 
 ## Decisões do dono (2026-11-26)
 - **Público:** somente quem se cadastrou, comprou ou pediu newsletter ou informação. Sem lista fria.
-- **Subdomínio de envio:** `news.klead.com.br`, a ser criado pelo dono na Cloudflare.
+- **Subdomínio de envio:** `news.exemplo.com.br`, a ser criado pelo dono na Cloudflare.
 - **Logo:** opção C, o funil com dobra de envelope (`brand/c-funil.svg`).
-- **Marca:** nome **MailLead**, com logo, selo e favicon próprios no design system atual do mail.klead.com.br. O repositório no GitHub continua como fork do original.
+- **Marca:** nome **MailLead**, com logo, selo e favicon próprios no design system atual do mail.exemplo.com.br. O repositório no GitHub continua como fork do original.
 
 ## Marca (M)
 | ID | Requisito | Critério de aceite |
 |----|-----------|--------------------|
 | M1 | Nome próprio na interface, nos e-mails e nos registros do projeto | Nenhuma tela mostra o nome original, salvo créditos e licença |
-| M2 | Logo, selo e favicon alinhados ao design do mail.klead.com.br | Aparecem no login, no menu, na aba e no app instalado |
+| M2 | Logo, selo e favicon alinhados ao design do mail.exemplo.com.br | Aparecem no login, no menu, na aba e no app instalado |
 | M3 | Manter avisos de autoria, licença AGPL e referência ao fork | Conferido no repositório |
 
 ## Fora do escopo por enquanto

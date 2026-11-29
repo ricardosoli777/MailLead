@@ -225,7 +225,7 @@ npx wrangler queues create mailflare-outbound
 npx wrangler queues create mailflare-agent
 ```
 
-1. Em `wrangler.jsonc`, acrescente o `database_id` do banco `mailflare` e **troque** o do `MARKETING_DB` (o que está no arquivo é de outra conta) pelo seu. Mantenha o nome do Worker.
+1. Em `wrangler.jsonc`, acrescente o `database_id` de cada banco que você criou (`DB` e `MARKETING_DB`). Mantenha o nome do Worker.
 2. Publique e prepare o marketing:
 
 ```bash
