@@ -11,6 +11,7 @@ import type { BookingListItem } from "@/lib/booking/bookings-types";
 import { bookingsCsv } from "@/lib/booking/export-utils";
 import { formatUserDate } from "@/lib/time/utils";
 import { WaitlistAndBlocks } from "./waitlist-blocks";
+import { BookForClient } from "./book-for-client";
 
 const VIEWS = ["pending", "upcoming", "past", "canceled"] as const;
 type View = (typeof VIEWS)[number];
@@ -31,6 +32,7 @@ export default function BookingsPage() {
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState("");
 	const [now] = useState(() => Date.now());
+	const [booking, setBooking] = useState(false);
 
 	const [version, setVersion] = useState(0);
 
@@ -89,7 +91,9 @@ export default function BookingsPage() {
 					</div>
 					<Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("bookings.search")} aria-label={t("bookings.search")} className="min-w-40 flex-1" />
 					<Button type="button" variant="outline" disabled={!matching.length} onClick={download}>{t("bookings.export")}</Button>
+					<Button type="button" onClick={() => setBooking(true)} className="bg-blue-600 text-white hover:bg-blue-500">{t("bookings.forClient")}</Button>
 				</div>
+				{booking && <BookForClient onClose={() => setBooking(false)} onBooked={() => { setBooking(false); setView("upcoming"); setVersion((value) => value + 1); }} />}
 				{message && <p role="alert" className="text-sm text-red-600">{message}</p>}
 				{items && !shown.length && <p className="rounded-2xl border border-neutral-200 p-6 text-sm text-neutral-600">{t(items.length ? "bookings.none" : "bookings.empty")}</p>}
 				{view === "pending" && <WaitlistAndBlocks version={version} onChanged={() => setVersion((value) => value + 1)} />}

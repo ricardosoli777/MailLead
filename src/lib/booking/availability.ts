@@ -100,7 +100,7 @@ function repeatsDuring(event: ExistingCalendarEvent, start: Date, end: Date, ove
 }
 
 /** Offers the times of the type's rules; `days` may shorten how far ahead they go. */
-export async function availableBookingSlots(env: CloudflareEnv, event: BookingEventRecord, days?: number, ignoreIds: string[] = []) {
+export async function availableBookingSlots(env: CloudflareEnv, event: BookingEventRecord, days?: number, ignoreIds: string[] = [], forOwner = false) {
 	const now = new Date();
 	const rules = await getBookingRules(getDb(env), event.id);
 	const timeOff = await getTimeOff(getDb(env), event.hostIds);
@@ -153,7 +153,7 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 		for (const range of hours) for (let minute = timeToMinutes(range.startTime); minute + event.durationMinutes <= timeToMinutes(range.endTime); minute += rules.stepMinutes) {
 			const time = `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 			const slot = slotFromLocalDate(onThisDay, localDate, time);
-			if (!slot || slot.startsAt.getTime() < earliest || hiddenToLookBusy(`${event.id}:${slot.startsAt.toISOString()}`, rules.lookBusy)) continue;
+			if (!slot || slot.startsAt.getTime() < earliest || (!forOwner && hiddenToLookBusy(`${event.id}:${slot.startsAt.toISOString()}`, rules.lookBusy))) continue;
 			if (existing.some((calendarEvent) => repeatsDuring(calendarEvent, new Date(slot.startsAt.getTime() - before), new Date(slot.endsAt.getTime() + after), overridesById.get(calendarEvent.id)))) continue;
 			slots.push({ startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString(), localDate, time });
 		}

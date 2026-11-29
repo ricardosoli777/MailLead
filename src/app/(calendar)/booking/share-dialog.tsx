@@ -8,8 +8,10 @@ import { X } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { authFetch } from "@/lib/auth/client";
 import { signatureLink } from "@/lib/booking/embed-utils";
+import { INVITE_DAYS } from "@/lib/booking/invite-days";
 import type { ShareDialogProps } from "./share-dialog-types";
 
 export function ShareDialog({ username, event, onClose }: ShareDialogProps) {
@@ -19,6 +21,7 @@ export function ShareDialog({ username, event, onClose }: ShareDialogProps) {
 	const [qr, setQr] = useState("");
 	const [message, setMessage] = useState("");
 	const [busy, setBusy] = useState(false);
+	const [days, setDays] = useState(7);
 
 	useEffect(() => {
 		let active = true;
@@ -30,7 +33,7 @@ export function ShareDialog({ username, event, onClose }: ShareDialogProps) {
 		setBusy(true);
 		setMessage("");
 		try {
-			const response = await authFetch(`/api/booking/${event.id}/invite`, { method: "POST" });
+			const response = await authFetch(`/api/booking/${event.id}/invite`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ days }) });
 			if (!response.ok) throw new Error();
 			const { token } = (await response.json()) as { token: string };
 			setLink(`${window.location.origin}/c/${username}/${event.slug}?convite=${token}`);
@@ -60,7 +63,12 @@ export function ShareDialog({ username, event, onClose }: ShareDialogProps) {
 					<button type="button" aria-label={t("public.close")} onClick={onClose} className="rounded-lg p-1 text-neutral-500 hover:bg-neutral-100"><X className="h-5 w-5" /></button>
 				</div>
 				{closed && <p className="mt-2 text-sm text-neutral-600">{t("booking.share.onceHint")}</p>}
-				{closed && <Button type="button" variant="outline" disabled={busy} onClick={() => void newInvite()} className="mt-3">{t("booking.share.newLink")}</Button>}
+				{closed && <div className="mt-3 flex flex-wrap items-center gap-2">
+						<Select aria-label={t("booking.share.expires")} value={String(days)} onChange={(change) => setDays(Number(change.target.value))} className="w-auto">
+							{INVITE_DAYS.map((value) => <option key={value} value={value}>{value ? t("booking.share.expiresIn", { count: value }) : t("booking.share.noExpiry")}</option>)}
+						</Select>
+						<Button type="button" variant="outline" disabled={busy} onClick={() => void newInvite()}>{t("booking.share.newLink")}</Button>
+					</div>}
 				{link && <>
 					<Input readOnly value={link} aria-label={t("booking.copyLink")} onFocus={(focus) => focus.target.select()} className="mt-4" />
 					<div className="mt-3 flex flex-wrap gap-2">

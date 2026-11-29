@@ -41,6 +41,14 @@ test("a single-use link books once, for its own type, and is not stored readable
 	assert.equal(await share.inviteUsable(db, "book_1", token), false);
 	assert.equal(await share.releaseInvite(db, "book_1", token), true);
 	assert.equal(await share.inviteUsable(db, "book_1", token), true);
+	// An expired link opens nothing and cannot be claimed.
+	const lasting = await share.createInvite(db, "book_1", "host", 1);
+	assert.equal(await share.inviteUsable(db, "book_1", lasting), true);
+	database.db.exec("UPDATE booking_rules SET value = json_set(value, '$.expires', 1000) WHERE value LIKE '%expires%'");
+	assert.equal(await share.inviteUsable(db, "book_1", lasting), false);
+	assert.equal(await share.claimInvite(db, "book_1", lasting), false);
+	// A link stored before expiry existed keeps working.
+	assert.equal(await share.inviteUsable(db, "book_1", token), true);
 });
 
 test("site buttons open the embed page and escape the label", () => {

@@ -1,4 +1,12 @@
 import { NextResponse } from "next/server";
+import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
+import { availableBookingSlots } from "@/lib/booking/availability";
+import { recordBooking } from "@/lib/booking/bookings";
+import { sendBookingConfirmation } from "@/lib/booking/confirmation";
+import { createBookedCalendarEvents } from "@/lib/booking/create";
+import { manageUrl } from "@/lib/booking/notices";
+import { resolveLocale } from "@/lib/i18n/utils";
+import { loadPublicBookingEvent } from "../../public/booking/[eventId]/utils";
 import { getDb } from "@/db";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { listBookings, messagesOf } from "@/lib/booking/bookings";
@@ -21,4 +29,33 @@ export async function GET(request: Request) {
 		return { id: row.id, eventName: row.eventName, guestName: row.guestName, guestEmail: row.guestEmail, guestEmails, phone: row.phone, details: row.details, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), status: row.status, cancelReason: row.cancelReason, createdAt: row.createdAt.toISOString(), messages: messages.get(row.id) ?? [] };
 	});
 	return NextResponse.json({ bookings: items });
+}
+
+/**
+ * The owner books a free time for a client, who gets the usual confirmation and link. Nobody is added to a
+ * marketing list here: only people who booked themselves are.
+ */
+export async function POST(request: Request) {
+	const env = getEnv();
+	const user = await getCurrentUser(env, request);
+	if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+	const denied = calendarAccessError(user);
+	if (denied) return denied;
+	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
+	const body = await request.json().catch(() => null) as { eventId?: unknown; startsAt?: unknown; name?: unknown; email?: unknown; notes?: unknown; locale?: unknown } | null;
+	const name = typeof body?.name === "string" ? body.name.trim() : "";
+	const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+	const notes = typeof body?.notes === "string" ? body.notes.trim().slice(0, 2000) : "";
+	if (typeof body?.eventId !== "string" || !name || name.length > 120 || !/^\S+@\S+\.\S+$/.test(email) || email.length > 254) return NextResponse.json({ error: "Enter the client's name and e-mail." }, { status: 400 });
+	const found = await loadPublicBookingEvent(body.eventId);
+	if (!found || found.event.userId !== user.id) return NextResponse.json({ error: "Booking event not found" }, { status: 404 });
+	const slot = (await availableBookingSlots(env, found.event, undefined, [], true)).find((item) => item.startsAt === body.startsAt);
+	if (!slot) return NextResponse.json({ error: "That time is no longer available." }, { status: 409 });
+	const calendarIds: string[] = [];
+	if (!(await createBookedCalendarEvents(env, found.event, name, email, slot.startsAt, slot.endsAt, [], notes, calendarIds))) return NextResponse.json({ error: "That time is no longer available." }, { status: 409 });
+	const locale = resolveLocale(typeof body.locale === "string" ? body.locale : undefined);
+	const record = await recordBooking(env, { event: found.event, guestName: name, guestEmail: email, guestEmails: [], phone: "", details: notes, startsAt: slot.startsAt, endsAt: slot.endsAt, calendarIds, locale });
+	const origin = new URL(request.url).origin;
+	await sendBookingConfirmation(env, { event: found.event, hostName: found.hostName, guestName: name, guestEmail: email, notes: "", startsAt: slot.startsAt, endsAt: slot.endsAt, locale, publicOrigin: origin, uid: record?.id, manageLink: record ? manageUrl(env, origin, record.token) : undefined });
+	return NextResponse.json({ booked: true });
 }

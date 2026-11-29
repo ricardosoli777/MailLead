@@ -57,7 +57,7 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 - [x] 4.2 Cancelar e remarcar pelo cliente (link secreto na confirmação, prazo por tipo, até 5 remarcações)
 - [x] 4.3 Lembretes e mensagens de pós-reunião (por e-mail; WhatsApp e SMS ficam para depois)
 - [x] 4.4 Aprovação, lista de espera, verificação de e-mail, bloqueios
-- [ ] 4.5 Agendar pelo cliente
+- [x] 4.5 Agendar pelo cliente (marcar direto em Reservas, ou link de uso único com validade num tipo fechado)
 - [x] 4.6 Exportar e marcar ausência
 
 ### Onda 5: Marketing e calendários externos (R9, R10, R11)
