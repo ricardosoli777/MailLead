@@ -5,6 +5,7 @@ import { chunkIds } from "@/lib/calendar/chunks";
 import { dateFromZonedFields, zonedDateFields } from "@/lib/time/utils";
 import { parseCalendarRepeatDays, parseExcludedOccurrences } from "@/lib/calendar/recurrence";
 import { BOOKED_PREFIX } from "./home-utils";
+import { getExternalBusy } from "./external";
 import { getDates } from "./hours";
 import { getOptions } from "./options";
 import { hoursForDate } from "./hours-utils";
@@ -107,6 +108,9 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 	const { seats } = await getOptions(getDb(env), event.id);
 	const timeOff = await getTimeOff(getDb(env), event.hostIds);
 	const dates = await getDates(getDb(env), event.id);
+	// What the hosts' external calendars have as busy.
+	const external = await getExternalBusy(env, event.hostIds);
+	if (external.closed) return [];
 	const horizon = Math.min(days ?? rules.windowDays, rules.windowDays);
 	const earliest = now.getTime() + rules.noticeMinutes * 60_000;
 	const before = rules.bufferBefore * 60_000;
@@ -157,6 +161,7 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 			const time = `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 			const slot = slotFromLocalDate(onThisDay, localDate, time);
 			if (!slot || slot.startsAt.getTime() < earliest || (!forOwner && hiddenToLookBusy(`${event.id}:${slot.startsAt.toISOString()}`, rules.lookBusy))) continue;
+			if (external.busy.some(([from, to]) => from * 1000 < slot.endsAt.getTime() + after && to * 1000 > slot.startsAt.getTime() - before)) continue;
 			// People already in this very group time do not block it until every seat is taken.
 			const sameTime = seats > 1 ? existing.filter((row) => ofThisType(row) && row.startsAt.getTime() === slot.startsAt.getTime() && row.endsAt.getTime() === slot.endsAt.getTime()) : [];
 			const taken = sameTime.filter((row) => row.userId === event.hostIds[0]).length;

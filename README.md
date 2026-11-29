@@ -82,7 +82,8 @@ Guias: [funis](docs/marketing/funis.md) · [modelos](docs/marketing/modelos.md) 
 - Aprovação manual, código por e-mail para confirmar o endereço, lista de espera e bloqueio de e-mails, domínios e telefones.
 - Lembretes por e-mail antes da reunião (padrão 1 dia e 1 hora) e e-mail opcional depois dela, com o envio e as falhas visíveis em Reservas.
 - **MailLead → Google Calendar:** assinatura somente leitura. Crie o link em Calendário e adicione no Google em *Adicionar agenda por URL*. O Google atualiza no ritmo dele, às vezes em horas. O link contém uma chave: trate como senha.
-- **Google Calendar → MailLead:** somente importando um arquivo `.ics`. Não há sincronização automática, então compromissos feitos no Google não bloqueiam horários do agendamento.
+- **Google, Outlook ou Apple → MailLead:** em *Calendário > Agendas externas*, cole o link ICS da agenda. O que está ocupado lá deixa de ser oferecido no agendamento. A leitura se repete a cada 15 minutos (a plataforma de origem pode demorar mais), o link fica cifrado e nada é escrito na agenda externa. Os compromissos de fora não aparecem desenhados no calendário do MailLead.
+- Importação única de um arquivo `.ics` para o calendário também continua disponível.
 
 ### Suporte dentro do app
 Um botão nas telas responde "onde fica" e "como faço", com o caminho pelos menus e um atalho para a tela. A busca roda no navegador. O administrador principal pode também perguntar à IA que configurou: vão apenas a pergunta e o texto de ajuda.
