@@ -73,7 +73,8 @@ Guias: [funis](docs/marketing/funis.md) · [modelos](docs/marketing/modelos.md) 
 - Datas específicas (horário extra ou fechado) e agendas salvas, usadas por vários tipos.
 - Construtor de formulários (também na captura do Marketing): texto, telefone com DDI, e-mail, CPF, CNPJ, CEP, endereço, escolhas e outros.
 - Quem agenda pode entrar em uma lista do Marketing, com aceite, e você recebe o aviso do novo lead.
-- Página pública própria e código para colocar o agendamento no seu site.
+- Página pública própria; no seu site, embutida, como botão ou botão flutuante.
+- QR code, link para a assinatura de e-mail e tipos fechados com link de uso único.
 - **MailLead → Google Calendar:** assinatura somente leitura. Crie o link em Calendário e adicione no Google em *Adicionar agenda por URL*. O Google atualiza no ritmo dele, às vezes em horas. O link contém uma chave: trate como senha.
 - **Google Calendar → MailLead:** somente importando um arquivo `.ics`. Não há sincronização automática, então compromissos feitos no Google não bloqueiam horários do agendamento.
 

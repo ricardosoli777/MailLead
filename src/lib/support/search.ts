@@ -2,7 +2,7 @@
 import { SUPPORT_ARTICLES } from "./articles";
 import type { SupportArticle, SupportViewer } from "./types";
 
-const STOP = new Set("a o os as um uma de do da dos das em no na nos nas para pra por com e ou que como onde fica ficam eu meu minha meus minhas se ser ter faco fazer quero preciso consigo posso vejo ver acho achar ai la aqui isso esse essa nao sim mais".split(" "));
+const STOP = new Set("a o os as um uma de do da dos das em no na nos nas para pra por com e ou que como onde fica ficam eu meu minha meus minhas se ser ter faco fazer quero preciso consigo posso vejo ver acho achar ai la aqui isso esse essa nao sim mais coloco colocar coloca".split(" "));
 
 export const normalize = (text: string) => text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 

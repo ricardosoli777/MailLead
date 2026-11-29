@@ -36,7 +36,10 @@ export default function PublicBookingEventPage() {
 	const username = typeof params.username === "string" ? params.username : undefined;
 	const slug = typeof params.slug === "string" ? params.slug : undefined;
 	const identifier = slug ?? eventId ?? "";
-	const endpoint = `/api/public/booking/${encodeURIComponent(identifier)}${username ? `?username=${encodeURIComponent(username)}` : ""}`;
+	// A single-use link carries its code in the address.
+	const [invite] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("convite")));
+	const query = new URLSearchParams({ ...(username ? { username } : {}), ...(invite ? { convite: invite } : {}) }).toString();
+	const endpoint = `/api/public/booking/${encodeURIComponent(identifier)}${query ? `?${query}` : ""}`;
 	const [event, setEvent] = useState<PublicBookingEvent | null>(null);
 	const [hostName, setHostName] = useState("");
 	const [notice, setNotice] = useState<string | null>(null);

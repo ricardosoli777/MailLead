@@ -25,6 +25,7 @@ const FIELDS: { key: keyof BookingRules; label: TranslationKey; options: number[
 	{ key: "monthlyLimit", label: "booking.rules.monthly", options: [0, 1, 2, 4, 5, 10, 20, 30, 50, 100] },
 	{ key: "clientLimit", label: "booking.rules.client", options: [0, 1, 2, 3, 5, 10] },
 	{ key: "lookBusy", label: "booking.rules.busy", options: [0, 10, 25, 40, 50, 60, 75] },
+	{ key: "inviteOnly", label: "booking.rules.access", options: [0, 1] },
 ];
 
 export function BookingRulesCard({ rules, onChange }: BookingRulesCardProps) {
@@ -32,6 +33,7 @@ export function BookingRulesCard({ rules, onChange }: BookingRulesCardProps) {
 
 	function label(key: keyof BookingRules, value: number) {
 		if (key === "dailyLimit" || key === "weeklyLimit" || key === "monthlyLimit" || key === "clientLimit") return value ? String(value) : t("booking.rules.noLimit");
+		if (key === "inviteOnly") return t(value ? "booking.rules.accessLink" : "booking.rules.accessOpen");
 		if (key === "lookBusy") return value ? t("booking.rules.busyShare", { count: value }) : t("booking.rules.none");
 		if (key === "windowDays") return t("booking.rules.days", { count: value });
 		if (key === "noticeMinutes" && value >= 1440 && value % 1440 === 0) return t("booking.rules.days", { count: value / 1440 });

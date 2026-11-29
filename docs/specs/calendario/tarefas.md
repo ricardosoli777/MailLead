@@ -50,7 +50,7 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 - [x] 3.2 Antecedência, janela, intervalo, folgas, limites, "parecer ocupado"
 - [ ] 3.3 Grupo, convidados, vários locais e durações
 - [x] 3.4 Perguntas próprias (construtor de formulários, também na captura do Marketing; exportar respostas fica para a tela de reservas)
-- [ ] 3.5 Compartilhar: uso único, botão e janela flutuante, assinatura, QR code
+- [x] 3.5 Compartilhar: uso único, botão e janela flutuante, assinatura, QR code (limite de domínios do iframe ainda não)
 
 ### Onda 4: ciclo da reserva e mensagens (R7, R8 por e-mail e WhatsApp)
 - [ ] 4.1 Reserva como entidade, com estados; tela de reservas e clientes

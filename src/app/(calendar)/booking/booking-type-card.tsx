@@ -35,7 +35,7 @@ export function BookingTypeCard({ event, username, busy, menuOpen, onMenu, onEdi
 				</label>
 				{linkable && <>
 					<button type="button" onClick={onCopy} aria-label={t("booking.copyLink")} title={t("booking.copyLink")} className={actionClass}><Link2 className="h-4 w-4" /></button>
-					<a href={`/c/${username}/${event.slug}`} target="_blank" rel="noopener noreferrer" aria-label={t("booking.openPage", { name: event.name })} title={t("booking.openPage", { name: event.name })} className={actionClass}><ExternalLink className="h-4 w-4" /></a>
+					{!event.rules?.inviteOnly && <a href={`/c/${username}/${event.slug}`} target="_blank" rel="noopener noreferrer" aria-label={t("booking.openPage", { name: event.name })} title={t("booking.openPage", { name: event.name })} className={actionClass}><ExternalLink className="h-4 w-4" /></a>}
 					<button type="button" onClick={onShare} aria-label={t("booking.types.share")} title={t("booking.types.share")} className={actionClass}><Share2 className="h-4 w-4" /></button>
 					<button type="button" onClick={onEmbed} aria-label={t("booking.embed.title")} title={t("booking.embed.title")} className={actionClass}><FileCode className="h-4 w-4" /></button>
 				</>}

@@ -20,6 +20,7 @@ import type { BookingTypeFilter } from "./booking-type-card-types";
 import { visibleBookingEvents } from "./default-events";
 import type { BookingEvent, BookingForm, BookingHost } from "./types";
 import { emptyBookingForm, formFromEvent } from "./utils";
+import { ShareDialog } from "./share-dialog";
 
 const FILTERS: BookingTypeFilter[] = ["all", "active", "inactive"];
 // The header slot is a node in the layout; it never changes once mounted, so there is nothing to subscribe to.
@@ -42,6 +43,7 @@ export default function BookingsPage() {
 	const [loading, setLoading] = useState(true);
 	const [editingId, setEditingId] = useState<string | null>(null);
 	const [form, setForm] = useState<BookingForm | null>(null);
+	const [sharing, setSharing] = useState<BookingEvent | null>(null);
 	const [panelOpen, setPanelOpen] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [menuId, setMenuId] = useState<string | null>(null);
@@ -140,14 +142,10 @@ export default function BookingsPage() {
 
 	async function copyLink(event: BookingEvent) {
 		if (!username) { toast.error(t("booking.usernameUnavailable")); return; }
+		// A type closed to the public has no link of its own to copy.
+		if (event.rules?.inviteOnly) { setSharing(event); return; }
 		try { await navigator.clipboard.writeText(`${window.location.origin}/c/${username}/${event.slug}`); toast.success(t("booking.linkCopied")); }
 		catch { toast.error(t("booking.copyFailed")); }
-	}
-
-	async function share(event: BookingEvent) {
-		if (!navigator.share) return copyLink(event);
-		// Closing the share sheet rejects too, which is not an error.
-		await navigator.share({ title: event.name, url: `${window.location.origin}/c/${username}/${event.slug}` }).catch(() => undefined);
 	}
 
 	return <div className="flex h-full min-h-0 min-w-0">
@@ -171,10 +169,11 @@ export default function BookingsPage() {
 					{loading ? <BookingListSkeleton /> : shownEvents.length === 0 ? <div className="rounded-2xl border border-dashed border-neutral-300 px-6 py-12 text-center"><CalendarDays className="mx-auto mb-3 h-8 w-8 text-neutral-400" /><h2 className="font-medium text-neutral-900">{listEvents.length ? t("booking.types.noMatch") : t("booking.none")}</h2>{!listEvents.length && <p className="mt-1 text-sm text-neutral-500">{t("booking.noneHint")}</p>}</div>
 						: shownEvents.map((event) => <BookingTypeCard key={event.id} event={event} username={username} busy={savingId !== null} menuOpen={menuId === event.id}
 							onMenu={(open) => setMenuId(open ? event.id : null)} onEdit={() => startEdit(event)} onEnabled={(enabled) => void setEnabled(event, enabled)}
-							onCopy={() => void copyLink(event)} onShare={() => void share(event)} onEmbed={() => setEmbed({ slug: event.slug, title: event.name })} onDuplicate={() => void duplicate(event)} onDelete={() => void remove(event)} />)}
+							onCopy={() => void copyLink(event)} onShare={() => setSharing(event)} onEmbed={() => setEmbed({ slug: event.slug, title: event.name })} onDuplicate={() => void duplicate(event)} onDelete={() => void remove(event)} />)}
 				</section>
 			</div>
 		</div>
+				{sharing && <ShareDialog username={username} event={sharing} onClose={() => setSharing(null)} />}
 				{embed && <EmbedDialog username={username} slug={embed.slug} title={embed.title} onClose={() => setEmbed(null)} />}
 				{form && <BookingEditor form={form} open={panelOpen} editingId={editingId} username={username} hosts={hosts} canManageHosts={canManageHosts} currentUserId={currentUserId} marketingLists={marketingLists} saving={saving} onChange={setForm} onClose={closeEditor} onSave={() => void save()} onDelete={() => { const event = events.find((item) => item.id === editingId); if (event) void remove(event); }} onToggleEnabled={() => { const event = events.find((item) => item.id === editingId); if (event) void setEnabled(event, !event.enabled); }} onClosed={() => { if (!panelOpen) { setForm(null); setEditingId(null); } }} />}
 	</div>;

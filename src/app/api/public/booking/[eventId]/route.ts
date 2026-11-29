@@ -11,6 +11,8 @@ import { checkMailDomain } from "@/lib/marketing/domain-check";
 import { alertNewLead } from "@/lib/lead-alert-send";
 import { getDb } from "@/db";
 import { getIntake } from "@/lib/booking/intake";
+import { claimInvite, inviteUsable, releaseInvite } from "@/lib/booking/invites";
+import { getBookingRules } from "@/lib/booking/rules";
 import { readDialPhone } from "@/lib/forms/countries";
 import { answerLines, fieldType, fullNameField, isFullName, readAnswers } from "@/lib/forms/fields";
 import { sendConfirmationMail } from "@/lib/marketing/run";
@@ -43,6 +45,10 @@ export async function GET(request: Request, { params }: PublicBookingRouteContex
 	const { eventId } = await params;
 	const found = await loadPublicBookingEvent(eventId, new URL(request.url).searchParams.get("username"));
 	if (!found) return NextResponse.json({ error: calendarText(pageLocale(request)).eventNotFound }, { status: 404 });
+	// A type closed to the public answers nothing without a link that is still good.
+	if ((await getBookingRules(getDb(getEnv()), found.event.id)).inviteOnly && !(await inviteUsable(getDb(getEnv()), found.event.id, new URL(request.url).searchParams.get("convite")))) {
+		return NextResponse.json({ error: calendarText(pageLocale(request)).eventNotFound }, { status: 404 });
+	}
 	const slots = await availableBookingSlots(getEnv(), found.event);
 	return NextResponse.json({ event: found.event, intake: await publicIntake(found), hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null });
 }
@@ -54,6 +60,10 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	const { eventId } = await params;
 	const found = await loadPublicBookingEvent(eventId, new URL(request.url).searchParams.get("username"));
 	if (!found) return NextResponse.json({ error: text.eventNotFound }, { status: 404 });
+	const db = getDb(getEnv());
+	const invite = new URL(request.url).searchParams.get("convite");
+	const inviteOnly = !!(await getBookingRules(db, found.event.id)).inviteOnly;
+	if (inviteOnly && !(await inviteUsable(db, found.event.id, invite))) return NextResponse.json({ error: text.eventNotFound }, { status: 404 });
 	const body = await request.json().catch(() => null) as PublicBookingSubmission | null;
 	const name = typeof body?.name === "string" ? body.name.trim() : "";
 	const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -76,7 +86,15 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	const slots = await availableBookingSlots(getEnv(), found.event);
 	const slot = slots.find((item) => item.startsAt === body.startsAt);
 	if (!slot) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
-	if (!(await createBookedCalendarEvents(getEnv(), found.event, name, email, slot.startsAt, slot.endsAt, guestEmails, [answered, notes].filter(Boolean).join("\n\n")))) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
+	// Claimed before booking, so the same link cannot book twice at once; given back if nothing was booked.
+	if (inviteOnly && !(await claimInvite(db, found.event.id, invite!))) return NextResponse.json({ error: text.eventNotFound }, { status: 404 });
+	let booked = false;
+	try {
+		booked = await createBookedCalendarEvents(getEnv(), found.event, name, email, slot.startsAt, slot.endsAt, guestEmails, [answered, notes].filter(Boolean).join("\n\n"));
+	} finally {
+		if (!booked && inviteOnly) await releaseInvite(db, found.event.id, invite!);
+	}
+	if (!booked) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
 	await sendBookingConfirmation(getEnv(), { event: found.event, hostName: found.hostName, guestName: name, guestEmail: email, notes, startsAt: slot.startsAt, endsAt: slot.endsAt, locale, publicOrigin: new URL(request.url).origin });
 	let confirmMarketing = false;
 	try {
