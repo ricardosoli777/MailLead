@@ -4,14 +4,18 @@ import { getEnv } from "@/lib/cloudflare";
 import { clientAtLimit, createBookedCalendarEvents } from "@/lib/booking/create";
 import { sendBookingConfirmation } from "@/lib/booking/confirmation";
 import { recordBooking } from "@/lib/booking/bookings";
-import { manageUrl } from "@/lib/booking/notices";
+import { manageUrl, sendBookingChange } from "@/lib/booking/notices";
+import { checkCode, getBlocks, consumeCode } from "@/lib/booking/guards";
+import { isBlocked } from "@/lib/booking/guards-utils";
 import { allowBookingAttempt } from "@/lib/auth/rate-limit";
 import { turnstileSiteKey, verifyTurnstileToken } from "@/lib/auth/turnstile";
 import { readBookingMarketing, recordBookingContact } from "@/lib/booking/marketing";
 import { calendarText } from "@/lib/calendar/mail-text-utils";
 import { checkMailDomain } from "@/lib/marketing/domain-check";
 import { alertNewLead } from "@/lib/lead-alert-send";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
+import { bookings } from "@/db/schema";
 import { getIntake } from "@/lib/booking/intake";
 import { claimInvite, inviteUsable, releaseInvite } from "@/lib/booking/invites";
 import { getBookingRules } from "@/lib/booking/rules";
@@ -52,7 +56,8 @@ export async function GET(request: Request, { params }: PublicBookingRouteContex
 		return NextResponse.json({ error: calendarText(pageLocale(request)).eventNotFound }, { status: 404 });
 	}
 	const slots = await availableBookingSlots(getEnv(), found.event);
-	return NextResponse.json({ event: found.event, intake: await publicIntake(found), hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null });
+	const rules = await getBookingRules(getDb(getEnv()), found.event.id);
+	return NextResponse.json({ options: { verifyEmail: !!rules.verifyEmail, waitlist: !!rules.waitlist, approval: !!rules.requireApproval }, event: found.event, intake: await publicIntake(found), hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null });
 }
 
 export async function POST(request: Request, { params }: PublicBookingRouteContext) {
@@ -64,7 +69,8 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	if (!found) return NextResponse.json({ error: text.eventNotFound }, { status: 404 });
 	const db = getDb(getEnv());
 	const invite = new URL(request.url).searchParams.get("convite");
-	const inviteOnly = !!(await getBookingRules(db, found.event.id)).inviteOnly;
+	const rules = await getBookingRules(db, found.event.id);
+	const inviteOnly = !!rules.inviteOnly;
 	if (inviteOnly && !(await inviteUsable(db, found.event.id, invite))) return NextResponse.json({ error: text.eventNotFound }, { status: 404 });
 	const body = await request.json().catch(() => null) as PublicBookingSubmission | null;
 	const name = typeof body?.name === "string" ? body.name.trim() : "";
@@ -83,7 +89,10 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	if ((typedWhatsApp || allowsWhatsApp) && !whatsapp) return NextResponse.json({ error: text.whatsappInvalid }, { status: 400 });
 	const answered = [...answerLines(intake.fields, answers.values), ...(whatsapp ? [`WhatsApp: +${whatsapp}${allowsWhatsApp ? " (autorizou mensagens)" : ""}`] : [])].join("\n").slice(0, 7000);
 	const phone = whatsapp ? `+${whatsapp}` : answers.values[intake.fields.find((field) => fieldType(field) === "phone")?.key ?? ""];
+	// The same answer as a taken time would tell a blocked person too much; this one sends them to the owner.
+	if (isBlocked(await getBlocks(db, found.event.userId), email, phone ?? "")) return NextResponse.json({ error: text.blocked }, { status: 403 });
 	if (botCheckKey() && !(await verifyTurnstileToken(getEnv(), request, body.turnstileToken, "booking"))) return NextResponse.json({ error: text.robotCheck }, { status: 403 });
+	if (rules.verifyEmail && !(await checkCode(db, found.event.id, email, (body as { emailCode?: unknown }).emailCode))) return NextResponse.json({ error: text.codeInvalid, needsCode: true }, { status: 400 });
 	if (await clientAtLimit(getEnv(), found.event, email)) return NextResponse.json({ error: text.clientLimit }, { status: 409 });
 	const slots = await availableBookingSlots(getEnv(), found.event);
 	const slot = slots.find((item) => item.startsAt === body.startsAt);
@@ -98,9 +107,14 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 		if (!booked && inviteOnly) await releaseInvite(db, found.event.id, invite!);
 	}
 	if (!booked) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
-	const record = await recordBooking(getEnv(), { event: found.event, guestName: name, guestEmail: email, guestEmails, phone: phone ?? "", details: [answered, notes].filter(Boolean).join("\n\n"), startsAt: slot.startsAt, endsAt: slot.endsAt, calendarIds, locale });
+	if (rules.verifyEmail) await consumeCode(db, found.event.id, email);
+	const pending = !!rules.requireApproval;
+	const record = await recordBooking(getEnv(), { event: found.event, guestName: name, guestEmail: email, guestEmails, phone: phone ?? "", details: [answered, notes].filter(Boolean).join("\n\n"), startsAt: slot.startsAt, endsAt: slot.endsAt, calendarIds, locale, pending });
 	const manageLink = record ? manageUrl(getEnv(), new URL(request.url).origin, record.token) : undefined;
-	await sendBookingConfirmation(getEnv(), { uid: record?.id, manageLink, event: found.event, hostName: found.hostName, guestName: name, guestEmail: email, notes, startsAt: slot.startsAt, endsAt: slot.endsAt, locale, publicOrigin: new URL(request.url).origin });
+	// A request waiting for approval gets its confirmation, and its link, only once approved.
+	const [stored] = pending && record ? await db.select().from(bookings).where(eq(bookings.id, record.id)).limit(1) : [];
+	if (stored) await sendBookingChange(getEnv(), stored, { kind: "pending", by: "guest", publicOrigin: new URL(request.url).origin });
+	else await sendBookingConfirmation(getEnv(), { uid: record?.id, manageLink, event: found.event, hostName: found.hostName, guestName: name, guestEmail: email, notes, startsAt: slot.startsAt, endsAt: slot.endsAt, locale, publicOrigin: new URL(request.url).origin });
 	let confirmMarketing = false;
 	try {
 		const notice = await marketingNotice(found, locale);
@@ -129,5 +143,5 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 		// Sent after the answer, so the visitor never waits for the owner's phone.
 		after(() => alertNewLead(env, marketingDb, { origin: `Agendamento: ${found.event.name}`, name, email, phone, when }));
 	}
-	return NextResponse.json({ booked: true, confirmMarketing, startsAt: slot.startsAt, endsAt: slot.endsAt });
+	return NextResponse.json({ booked: true, pending, confirmMarketing, startsAt: slot.startsAt, endsAt: slot.endsAt });
 }

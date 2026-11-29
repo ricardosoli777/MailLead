@@ -1,7 +1,7 @@
 import { formatBookingWhen } from "./confirmation-utils";
 
 export type NoticeContent = {
-	kind: "canceled" | "rescheduled";
+	kind: "canceled" | "rescheduled" | "declined" | "pending";
 	/** Who made the change. */
 	by: "guest" | "host";
 	/** Who reads this copy. */
@@ -20,6 +20,23 @@ export type NoticeContent = {
 
 const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 
+function buildDecision(content: NoticeContent, portuguese: boolean, when: string): { subject: string; text: string } {
+	const pending = content.kind === "pending";
+	if (content.to === "host") {
+		return {
+			subject: oneLine(portuguese ? `Aguardando aprovação: ${content.eventName} - ${content.guestName}` : `Awaiting approval: ${content.eventName} - ${content.guestName}`),
+			text: [portuguese ? `${oneLine(content.guestName)} (${content.guestEmail}) pediu ${content.eventName}.` : `${oneLine(content.guestName)} (${content.guestEmail}) asked for ${content.eventName}.`, `${portuguese ? "Quando" : "When"}: ${when}`, "", portuguese ? "Aprove ou recuse em Calendário > Reservas > Aguardando." : "Approve or decline in Calendar > Bookings > Awaiting."].join("\n"),
+		};
+	}
+	const subject = oneLine(portuguese
+		? `${pending ? "Pedido recebido" : "Não confirmado"}: ${content.eventName} com ${content.hostName}`
+		: `${pending ? "Request received" : "Not confirmed"}: ${content.eventName} with ${content.hostName}`);
+	const lines = portuguese
+		? ["Olá!", "", pending ? `Recebemos seu pedido de ${content.eventName} com ${content.hostName}. Você recebe outro e-mail quando for confirmado.` : `Não foi possível confirmar ${content.eventName} com ${content.hostName}.`, `${pending ? "Horário pedido" : "Era em"}: ${when}`, !pending && content.reason ? `Motivo: ${oneLine(content.reason)}` : ""]
+		: ["Hello,", "", pending ? `We received your request for ${content.eventName} with ${content.hostName}. You will get another e-mail once it is confirmed.` : `${content.eventName} with ${content.hostName} could not be confirmed.`, `${pending ? "Requested time" : "It was on"}: ${when}`, !pending && content.reason ? `Reason: ${oneLine(content.reason)}` : ""];
+	return { subject, text: lines.filter((line, index) => line || index === 1).join("\n") };
+}
+
 /** The line added to a confirmation: where the guest moves or cancels the meeting. */
 export function manageLine(link: string, locale: string): string {
 	return locale.toLowerCase().startsWith("pt") ? `Remarcar ou cancelar: ${link}` : `Reschedule or cancel: ${link}`;
@@ -32,6 +49,7 @@ export function manageLine(link: string, locale: string): string {
 export function buildNotice(content: NoticeContent): { subject: string; text: string } {
 	const portuguese = content.locale.toLowerCase().startsWith("pt");
 	const when = formatBookingWhen(content.startsAt, content.endsAt, content.timeZone, content.locale);
+	if (content.kind === "pending" || content.kind === "declined") return buildDecision(content, portuguese, when);
 	const canceled = content.kind === "canceled";
 	const subject = oneLine(portuguese
 		? `${canceled ? "Cancelado" : "Remarcado"}: ${content.eventName} com ${content.hostName}`

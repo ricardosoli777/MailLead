@@ -6,6 +6,7 @@ import { allowBookingAttempt } from "@/lib/auth/rate-limit";
 import { availableBookingSlots } from "@/lib/booking/availability";
 import { calendarIdsOf, cancelBooking, findByToken, guestCanChange, MAX_GUEST_CHANGES, rescheduleBooking, stillInCalendar } from "@/lib/booking/bookings";
 import { manageUrl, sendBookingChange } from "@/lib/booking/notices";
+import { notifyWaitlist } from "@/lib/booking/guards";
 import { getBookingRules } from "@/lib/booking/rules";
 import { normalizeCalendarColor } from "@/lib/calendar/colors";
 import { getEnv } from "@/lib/cloudflare";
@@ -53,6 +54,7 @@ export async function POST(request: Request, { params }: ManageRouteContext) {
 		const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
 		if (!(await cancelBooking(db, booking, reason))) return NextResponse.json({ error: "This booking can no longer be changed" }, { status: 409 });
 		await sendBookingChange(env, booking, { kind: "canceled", by: "guest", publicOrigin: origin, reason });
+		await notifyWaitlist(env, booking, origin);
 		return NextResponse.json({ done: true });
 	}
 	if (body?.action === "reschedule") {

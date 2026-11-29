@@ -8,7 +8,9 @@ import { getDb } from "@/db";
 import { bookingMessages, bookings, users } from "@/db/schema";
 import { isMissingTableError } from "@/lib/database-errors";
 import { sendEmail } from "@/lib/email/send";
-import { stillInCalendar } from "./bookings";
+import { declineBookings, stillInCalendar } from "./bookings";
+import { pruneCodes } from "./guards";
+import { sendBookingChange } from "./notices";
 import { findHostMailbox } from "./confirmation";
 import { getNotifyMap } from "./notify";
 import { buildFollowUp, buildReminder, dueReminder, followUpDue, followUpKey, reminderKey } from "./notify-utils";
@@ -27,6 +29,11 @@ export async function runBookingReminders(env: CloudflareEnv, now = new Date()):
 	const seconds = Math.floor(now.getTime() / 1000);
 	let candidates: Booking[];
 	try {
+		// A request still waiting when its time comes is turned down, so the guest is not left without an answer.
+		for (const lapsed of await declineBookings(db, lte(bookings.startsAt, new Date(now.getTime())), "Sem aprovação a tempo")) {
+			await sendBookingChange(env, lapsed, { kind: "declined", by: "host", publicOrigin: env.APP_URL?.trim() ?? "" });
+		}
+		await pruneCodes(db, now);
 		candidates = await db.select().from(bookings).where(and(eq(bookings.status, "confirmed"), or(
 			and(gt(bookings.startsAt, new Date(now.getTime())), lte(bookings.startsAt, new Date((seconds + WEEK_SECONDS + 3600) * 1000))),
 			and(lte(bookings.endsAt, new Date(now.getTime())), gt(bookings.endsAt, new Date((seconds - 4 * 86_400) * 1000))),

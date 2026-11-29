@@ -16,7 +16,7 @@ export function manageUrl(env: CloudflareEnv, requestOrigin: string, token: stri
  * Tells the guest, and the host when the guest made the change, from the host's own mailbox. Never throws:
  * the change already stands.
  */
-export async function sendBookingChange(env: CloudflareEnv, booking: Booking, change: { kind: "canceled" | "rescheduled"; by: "guest" | "host"; publicOrigin: string; manageLink?: string; reason?: string }): Promise<void> {
+export async function sendBookingChange(env: CloudflareEnv, booking: Booking, change: { kind: "canceled" | "rescheduled" | "declined" | "pending"; by: "guest" | "host"; publicOrigin: string; manageLink?: string; reason?: string }): Promise<void> {
 	try {
 		const mailbox = await findHostMailbox(env, booking.userId);
 		if (!mailbox) {
@@ -46,7 +46,8 @@ export async function sendBookingChange(env: CloudflareEnv, booking: Booking, ch
 			await sendEmail(env, { userId: booking.userId, mailboxId: mailbox.id, from: mailbox.address, to: to === "guest" ? booking.guestEmail : mailbox.address, subject, text, attachments, scheduledAt: new Date(Date.now() + 5_000), publicOrigin: change.publicOrigin });
 		};
 		await send("guest").catch((error) => console.error("Booking notice to the guest failed", { bookingId: booking.id, error }));
-		if (change.by === "guest") await send("host");
+		// The owner hears of what the guest did, and of a request waiting for them.
+		if (change.by === "guest" || change.kind === "pending") await send("host");
 	} catch (error) {
 		console.error("Booking notice failed", { bookingId: booking.id, error });
 	}

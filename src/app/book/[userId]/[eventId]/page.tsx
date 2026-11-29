@@ -66,6 +66,16 @@ export default function PublicBookingEventPage() {
 	const [done, setDone] = useState(false);
 	const [error, setError] = useState("");
 	const [listView, setListView] = useState(false);
+	const [options, setOptions] = useState({ verifyEmail: false, waitlist: false, approval: false });
+	const [code, setCode] = useState("");
+	const [codeSent, setCodeSent] = useState(false);
+	const [codeBusy, setCodeBusy] = useState(false);
+	const [pending, setPending] = useState(false);
+	const [waiting, setWaiting] = useState<"" | "open" | "done">("");
+	const [waitName, setWaitName] = useState("");
+	const [waitEmail, setWaitEmail] = useState("");
+	const [waitError, setWaitError] = useState("");
+	const sideEndpoint = (path: string) => endpoint.replace(/(\?|$)/, `/${path}$1`);
 	const accent = normalizeCalendarColor(event?.color);
 	const slotsByDate = useMemo(() => {
 		const grouped = new Map<string, BookingSlot[]>();
@@ -108,7 +118,7 @@ export default function PublicBookingEventPage() {
 		let active = true;
 		void fetch(endpoint).then(async (response) => {
 			if (!response.ok) throw new Error();
-			return response.json() as Promise<{ event: PublicBookingEvent; hostName: string; slots: BookingSlot[]; notice: string | null; turnstileSiteKey: string | null; intake?: BookingIntake }>;
+			return response.json() as Promise<{ event: PublicBookingEvent; hostName: string; slots: BookingSlot[]; notice: string | null; turnstileSiteKey: string | null; intake?: BookingIntake; options?: { verifyEmail: boolean; waitlist: boolean; approval: boolean } }>;
 		}).then((data) => {
 			if (!active) return;
 			if (userId && data.event.userId !== userId) throw new Error();
@@ -118,6 +128,7 @@ export default function PublicBookingEventPage() {
 			setIntake(data.intake ?? null);
 			setNotice(data.notice);
 			setSiteKey(data.turnstileSiteKey);
+			if (data.options) setOptions(data.options);
 		}).catch(() => { if (active) setError(t("public.unavailable")); }).finally(() => { if (active) setLoading(false); });
 		return () => { active = false; };
 	}, [endpoint, userId, t]);
@@ -127,14 +138,40 @@ export default function PublicBookingEventPage() {
 		setSubmitting(true);
 		setError("");
 		try {
-			const result = await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken, { answers, whatsapp, whatsappConsent: whatsappOk });
+			const result = await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken, { answers, whatsapp, whatsappConsent: whatsappOk, emailCode: code });
 			setAskedToConfirm(!!result.confirmMarketing);
+			setPending(!!result.pending);
 			setDone(true);
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : t("public.bookFailed"));
 			// A token works once.
 			setAttempt((value) => value + 1);
 		} finally { setSubmitting(false); }
+	}
+
+	async function sendCode() {
+		setCodeBusy(true);
+		setError("");
+		try {
+			const response = await fetch(sideEndpoint("code"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+			const data = await response.json().catch(() => ({})) as { error?: string };
+			if (!response.ok) throw new Error(data.error ?? t("public.bookFailed"));
+			setCodeSent(true);
+		} catch (cause) {
+			setError(cause instanceof Error ? cause.message : t("public.bookFailed"));
+		} finally { setCodeBusy(false); }
+	}
+
+	async function joinWaitlist() {
+		setWaitError("");
+		try {
+			const response = await fetch(sideEndpoint("waitlist"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: waitName, email: waitEmail }) });
+			const data = await response.json().catch(() => ({})) as { error?: string };
+			if (!response.ok) throw new Error(data.error ?? t("public.bookFailed"));
+			setWaiting("done");
+		} catch (cause) {
+			setWaitError(cause instanceof Error ? cause.message : t("public.bookFailed"));
+		}
 	}
 
 	const closeConfirmation = () => {
@@ -236,6 +273,15 @@ export default function PublicBookingEventPage() {
 								</section>
 							</div>
 						)}
+						{options.waitlist && (waiting === "done" ? <p role="status" className="rounded-2xl border border-neutral-200 p-4 text-sm text-neutral-700">{t("public.waitlistDone")}</p>
+							: waiting === "open" ? <form onSubmit={(formEvent) => { formEvent.preventDefault(); void joinWaitlist(); }} className="space-y-3 rounded-2xl border border-neutral-200 p-4">
+								<p className="text-sm text-neutral-700">{t("public.waitlistHint")}</p>
+								<label className="block text-sm font-medium text-neutral-700">{t("public.name")}<Input required value={waitName} onChange={(input) => setWaitName(input.target.value)} maxLength={120} autoComplete="name" className="mt-1" /></label>
+								<label className="block text-sm font-medium text-neutral-700">{t("public.email")}<Input required type="email" value={waitEmail} onChange={(input) => setWaitEmail(input.target.value)} maxLength={254} autoComplete="email" className="mt-1" /></label>
+								{waitError && <p role="alert" className="text-sm text-red-600">{waitError}</p>}
+								<Button type="submit" disabled={!waitName.trim() || !waitEmail.trim()} className="rounded-lg text-white" style={{ backgroundColor: accent }}>{t("public.waitlistJoin")}</Button>
+							</form>
+							: <button type="button" onClick={() => setWaiting("open")} className="text-sm font-medium text-blue-700 hover:underline">{t("public.waitlistOpen")}</button>)}
 					</div>
 				</div>}
 			<footer className="mt-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-3 pt-6 text-sm text-neutral-600">
@@ -261,11 +307,17 @@ export default function PublicBookingEventPage() {
 					</div>
 					{done ? <div className="mt-5 flex flex-col items-center text-center">
 						<div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-green-700"><Check className="h-6 w-6" /></div>
-						<p className="text-sm text-neutral-600">{t("public.scheduledFor", { when: formatUserDate(selectedSlot.startsAt, { dateStyle: "full", timeStyle: "short", timeZone }) })}</p>
+						{pending && <p className="mb-2 text-sm font-medium text-neutral-800">{t("public.pendingApproval")}</p>}
+						<p className="text-sm text-neutral-600">{t(pending ? "public.requestedFor" : "public.scheduledFor", { when: formatUserDate(selectedSlot.startsAt, { dateStyle: "full", timeStyle: "short", timeZone }) })}</p>
 						{askedToConfirm && <p className="mt-3 text-sm text-neutral-600">{t("public.confirmNews")}</p>}
 					</div> : <form onSubmit={(formEvent) => { formEvent.preventDefault(); void book(String(new FormData(formEvent.currentTarget).get("turnstileToken") ?? "")); }} className="mt-4 space-y-4 border-t border-neutral-200 pt-4">
 						<label className="block text-sm font-medium text-neutral-700">{fullName?.label ?? t("public.name")} <span aria-hidden="true">*</span><Input required value={name} onChange={(input) => setName(input.target.value)} maxLength={120} autoComplete="name" className="mt-2" /></label>
 						<label className="block text-sm font-medium text-neutral-700">{t("public.email")} <span aria-hidden="true">*</span><Input required type="email" value={email} onChange={(input) => setEmail(input.target.value)} maxLength={254} autoComplete="email" className="mt-2" /></label>
+						{options.verifyEmail && <div className="space-y-2">
+							<Button type="button" variant="outline" disabled={codeBusy || !/^\S+@\S+\.\S+$/.test(email.trim())} onClick={() => void sendCode()} className="rounded-lg">{codeSent ? t("public.resendCode") : t("public.sendCode")}</Button>
+							{codeSent && <p className="text-xs text-neutral-500">{t("public.codeSent")}</p>}
+							<label className="block text-sm font-medium text-neutral-700">{t("public.code")} <span aria-hidden="true">*</span><Input required inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} value={code} onChange={(input) => setCode(input.target.value.replace(/\D/g, ""))} className="mt-2 w-40 tracking-widest" /></label>
+						</div>}
 						{intake && <FormFields fields={intake.fields} values={answers} onChange={setAnswers} />}
 						{intake?.whatsapp.enabled && <div>
 							<p className="text-sm font-medium text-neutral-700">{t("formBuilder.whatsappLabel")}</p>
@@ -277,7 +329,7 @@ export default function PublicBookingEventPage() {
 						<TurnstileField siteKey={siteKey ?? undefined} action="booking" resetSignal={attempt} />
 						{error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 						{notice && <p className="text-xs leading-5 text-neutral-500">{notice}</p>}
-						<Button type="submit" disabled={submitting || !name.trim() || !email.trim()} className="h-11 w-full rounded-lg text-sm font-semibold text-white hover:brightness-110" style={{ backgroundColor: accent }}>{submitting ? t("public.booking") : t("public.schedule")}</Button>
+						<Button type="submit" disabled={submitting || !name.trim() || !email.trim() || (options.verifyEmail && code.length !== 6)} className="h-11 w-full rounded-lg text-sm font-semibold text-white hover:brightness-110" style={{ backgroundColor: accent }}>{submitting ? t("public.booking") : t("public.schedule")}</Button>
 					</form>}
 				</DialogFrame>
 			</div>

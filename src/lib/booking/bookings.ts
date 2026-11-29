@@ -40,7 +40,7 @@ export function calendarIdsOf(booking: Booking): string[] {
 export async function recordBooking(env: CloudflareEnv, input: NewBooking): Promise<{ id: string; token: string } | null> {
 	try {
 		const id = newId("bkg");
-		const token = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replaceAll("+", "-").replaceAll("/", "_");
+		const token = newToken();
 		await getDb(env).insert(bookings).values({
 			id,
 			userId: input.event.userId,
@@ -58,6 +58,7 @@ export async function recordBooking(env: CloudflareEnv, input: NewBooking): Prom
 			calendarIds: JSON.stringify(input.calendarIds),
 			tokenHash: await hashToken(token),
 			locale: input.locale,
+			status: input.pending ? "pending" : "confirmed",
 		});
 		return { id, token };
 	} catch (error) {
@@ -114,6 +115,26 @@ export async function stillInCalendar(db: Db, booking: Booking): Promise<boolean
 
 export const guestCanChange = (booking: Booking, noticeMinutes: number, now = Date.now()) =>
 	booking.status === "confirmed" && now < booking.startsAt.getTime() - noticeMinutes * 60_000;
+
+const newToken = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replaceAll("+", "-").replaceAll("/", "_");
+
+/** Confirms a booking waiting for approval and gives it a fresh secret link, returned once for the confirmation. */
+export async function approveBooking(db: Db, userId: string, id: string): Promise<{ booking: Booking; token: string } | null> {
+	const token = newToken();
+	const rows = await db.update(bookings).set({ status: "confirmed", tokenHash: await hashToken(token), updatedAt: new Date() })
+		.where(and(eq(bookings.id, id), eq(bookings.userId, userId), eq(bookings.status, "pending"), sql`${bookings.startsAt} > ${Math.floor(Date.now() / 1000)}`))
+		.returning();
+	return rows[0] ? { booking: rows[0], token } : null;
+}
+
+/** Turns a waiting booking down, or several whose time came without an answer; their times are freed. */
+export async function declineBookings(db: Db, where: ReturnType<typeof and>, reason: string): Promise<Booking[]> {
+	const rows = await db.update(bookings).set({ status: "canceled", cancelReason: reason.trim().slice(0, 500), updatedAt: new Date() })
+		.where(and(eq(bookings.status, "pending"), where)).returning();
+	const ids = rows.flatMap(calendarIdsOf);
+	for (const chunk of chunkIds(ids)) await db.delete(calendarEvents).where(inArray(calendarEvents.id, chunk));
+	return rows;
+}
 
 /** Cancels once: only a confirmed booking turns canceled, and only then are its times freed. */
 export async function cancelBooking(db: Db, booking: Booking, reason: string): Promise<boolean> {

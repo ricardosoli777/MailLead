@@ -10,12 +10,14 @@ import { authFetch } from "@/lib/auth/client";
 import type { BookingListItem } from "@/lib/booking/bookings-types";
 import { bookingsCsv } from "@/lib/booking/export-utils";
 import { formatUserDate } from "@/lib/time/utils";
+import { WaitlistAndBlocks } from "./waitlist-blocks";
 
-const VIEWS = ["upcoming", "past", "canceled"] as const;
+const VIEWS = ["pending", "upcoming", "past", "canceled"] as const;
 type View = (typeof VIEWS)[number];
 
 function viewOf(item: BookingListItem, now: number): View {
 	if (item.status === "canceled") return "canceled";
+	if (item.status === "pending") return "pending";
 	return new Date(item.endsAt).getTime() >= now ? "upcoming" : "past";
 }
 
@@ -44,7 +46,7 @@ export default function BookingsPage() {
 		return () => { active = false; };
 	}, [version, t]);
 
-	async function act(id: string, action: "cancel" | "no_show" | "attended") {
+	async function act(id: string, action: "cancel" | "no_show" | "attended" | "approve" | "decline" | "block") {
 		setBusy(true);
 		setMessage("");
 		try {
@@ -60,14 +62,14 @@ export default function BookingsPage() {
 		}
 	}
 
-	const status = (value: BookingListItem["status"]) => t(value === "canceled" ? "bookings.status.canceled" : value === "no_show" ? "bookings.status.noShow" : "bookings.status.confirmed");
+	const status = (value: BookingListItem["status"]) => value === "pending" ? t("bookings.status.pending") : t(value === "canceled" ? "bookings.status.canceled" : value === "no_show" ? "bookings.status.noShow" : "bookings.status.confirmed");
 	const when = (iso: string) => formatUserDate(iso, { dateStyle: "medium", timeStyle: "short" });
 
 	const needle = search.trim().toLowerCase();
 	const matching = (items ?? []).filter((item) => !needle || [item.guestName, item.guestEmail, item.phone, item.eventName].some((value) => value.toLowerCase().includes(needle)));
 	const shown = matching.filter((item) => viewOf(item, now) === view);
 	// Coming meetings read soonest first; the rest newest first, as received.
-	if (view === "upcoming") shown.reverse();
+	if (view === "upcoming" || view === "pending") shown.reverse();
 
 	function download() {
 		const headers = ["bookings.csv.when", "bookings.csv.type", "bookings.csv.name", "bookings.csv.email", "bookings.csv.phone", "bookings.csv.guests", "bookings.csv.status", "bookings.csv.reason", "bookings.csv.details", "bookings.csv.created"] as const;
@@ -90,6 +92,7 @@ export default function BookingsPage() {
 				</div>
 				{message && <p role="alert" className="text-sm text-red-600">{message}</p>}
 				{items && !shown.length && <p className="rounded-2xl border border-neutral-200 p-6 text-sm text-neutral-600">{t(items.length ? "bookings.none" : "bookings.empty")}</p>}
+				{view === "pending" && <WaitlistAndBlocks version={version} onChanged={() => setVersion((value) => value + 1)} />}
 				{shown.map((item) => (
 					<article key={item.id} className="space-y-2 rounded-2xl border border-neutral-200 p-4 text-sm">
 						<div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -116,6 +119,17 @@ export default function BookingsPage() {
 								<Button type="button" variant="outline" onClick={() => { setCanceling(""); setReason(""); }}>{t("bookings.keep")}</Button>
 							</div>
 						</div> : <Button type="button" variant="outline" onClick={() => { setCanceling(item.id); setReason(""); }}>{t("bookings.cancel")}</Button>)}
+						{item.status === "pending" && (canceling === item.id ? <div className="space-y-2">
+							<Input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} placeholder={t("bookings.reasonHint")} aria-label={t("bookings.csv.reason")} />
+							<div className="flex flex-wrap gap-2">
+								<Button type="button" disabled={busy} onClick={() => void act(item.id, "decline")} className="bg-red-600 text-white hover:bg-red-500">{t("bookings.confirmDecline")}</Button>
+								<Button type="button" variant="outline" onClick={() => { setCanceling(""); setReason(""); }}>{t("bookings.keep")}</Button>
+							</div>
+						</div> : <div className="flex flex-wrap gap-2">
+							<Button type="button" disabled={busy} onClick={() => void act(item.id, "approve")} className="bg-blue-600 text-white hover:bg-blue-500">{t("bookings.approve")}</Button>
+							<Button type="button" variant="outline" onClick={() => { setCanceling(item.id); setReason(""); }}>{t("bookings.decline")}</Button>
+						</div>)}
+						<button type="button" disabled={busy} onClick={() => void act(item.id, "block")} className="text-xs text-neutral-500 hover:text-red-600 hover:underline">{t("bookings.block")}</button>
 						{view === "past" && item.status !== "canceled" && <Button type="button" variant="outline" disabled={busy} onClick={() => void act(item.id, item.status === "no_show" ? "attended" : "no_show")}>{t(item.status === "no_show" ? "bookings.attended" : "bookings.noShow")}</Button>}
 					</article>
 				))}

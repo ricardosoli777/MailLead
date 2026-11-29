@@ -1181,7 +1181,7 @@ export const bookings = sqliteTable(
 		startsAt: timestamp("starts_at").notNull(),
 		endsAt: timestamp("ends_at").notNull(),
 		timeZone: text("time_zone").notNull(),
-		status: text("status", { enum: ["confirmed", "canceled", "no_show"] }).notNull().default("confirmed"),
+		status: text("status", { enum: ["pending", "confirmed", "canceled", "no_show"] }).notNull().default("confirmed"),
 		calendarIds: text("calendar_ids").notNull().default("[]"),
 		tokenHash: text("token_hash").notNull(),
 		locale: text("locale").notNull().default("en"),

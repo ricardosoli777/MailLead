@@ -11,6 +11,7 @@ export type NewBooking = {
 	endsAt: string;
 	calendarIds: string[];
 	locale: string;
+	pending?: boolean;
 };
 
 /** What the bookings screen receives: no token hash, no calendar ids. */

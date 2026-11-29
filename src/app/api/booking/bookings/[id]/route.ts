@@ -4,8 +4,12 @@ import { getDb } from "@/db";
 import { bookings } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { cancelBooking, markNoShow } from "@/lib/booking/bookings";
-import { sendBookingChange } from "@/lib/booking/notices";
+import { approveBooking, cancelBooking, declineBookings, markNoShow } from "@/lib/booking/bookings";
+import { sendBookingConfirmation } from "@/lib/booking/confirmation";
+import { getBlocks, notifyWaitlist, saveBlocks } from "@/lib/booking/guards";
+import { manageUrl, sendBookingChange } from "@/lib/booking/notices";
+import type { BookingEventRecord } from "@/lib/booking/types";
+import { users } from "@/db/schema";
 import { calendarAccessError } from "@/lib/calendar/api-auth";
 import { getEnv } from "@/lib/cloudflare";
 import type { BookingRouteContext } from "./types";
@@ -27,6 +31,30 @@ export async function POST(request: Request, { params }: BookingRouteContext) {
 		const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
 		if (!(await cancelBooking(db, booking, reason))) return NextResponse.json({ error: "This booking is already closed" }, { status: 409 });
 		await sendBookingChange(env, booking, { kind: "canceled", by: "host", publicOrigin: new URL(request.url).origin, reason });
+		await notifyWaitlist(env, booking, new URL(request.url).origin);
+		return NextResponse.json({ done: true });
+	}
+	const origin = new URL(request.url).origin;
+	if (body?.action === "approve") {
+		const approved = await approveBooking(db, user.id, id);
+		if (!approved) return NextResponse.json({ error: "This booking is no longer waiting" }, { status: 409 });
+		const { booking: row, token } = approved;
+		const [host] = await db.select({ name: users.name }).from(users).where(eq(users.id, user.id)).limit(1);
+		// Built from the booking itself, so a type switched off since can still be confirmed.
+		const event = { id: row.eventId, userId: row.userId, name: row.eventName, location: row.location, timeZone: row.timeZone, description: "" } as BookingEventRecord;
+		await sendBookingConfirmation(env, { event, hostName: host?.name ?? "", guestName: row.guestName, guestEmail: row.guestEmail, notes: "", startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), locale: row.locale, publicOrigin: origin, uid: row.id, manageLink: manageUrl(env, origin, token) });
+		return NextResponse.json({ done: true });
+	}
+	if (body?.action === "decline") {
+		const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
+		const [declined] = await declineBookings(db, and(eq(bookings.id, id), eq(bookings.userId, user.id)), reason);
+		if (!declined) return NextResponse.json({ error: "This booking is no longer waiting" }, { status: 409 });
+		await sendBookingChange(env, declined, { kind: "declined", by: "host", publicOrigin: origin, reason });
+		await notifyWaitlist(env, declined, origin);
+		return NextResponse.json({ done: true });
+	}
+	if (body?.action === "block") {
+		await saveBlocks(db, user.id, [...(await getBlocks(db, user.id)), booking.guestEmail]);
 		return NextResponse.json({ done: true });
 	}
 	if (body?.action === "no_show" || body?.action === "attended") {

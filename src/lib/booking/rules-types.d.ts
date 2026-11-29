@@ -17,6 +17,12 @@ export type BookingRules = {
 	lookBusy: number;
 	/** How long before the meeting the person who booked can still move or cancel it by their link. */
 	changeNoticeMinutes: number;
+	/** 1: a booking waits for the owner to approve it. */
+	requireApproval: number;
+	/** 1: the person proves the e-mail with a code before booking. */
+	verifyEmail: number;
+	/** 1: the page offers a waitlist, told when a place opens. */
+	waitlist: number;
 	/** 1: only someone with a single-use link can see and book the type. */
 	inviteOnly: number;
 };

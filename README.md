@@ -76,6 +76,7 @@ Guias: [funis](docs/marketing/funis.md) · [modelos](docs/marketing/modelos.md) 
 - Página pública própria; no seu site, embutida, como botão ou botão flutuante.
 - QR code, link para a assinatura de e-mail e tipos fechados com link de uso único.
 - Tela Reservas (busca, cancelamento, ausência e exportação CSV) e link para o próprio cliente remarcar ou cancelar, com prazo por tipo.
+- Aprovação manual, código por e-mail para confirmar o endereço, lista de espera e bloqueio de e-mails, domínios e telefones.
 - Lembretes por e-mail antes da reunião (padrão 1 dia e 1 hora) e e-mail opcional depois dela, com o envio e as falhas visíveis em Reservas.
 - **MailLead → Google Calendar:** assinatura somente leitura. Crie o link em Calendário e adicione no Google em *Adicionar agenda por URL*. O Google atualiza no ritmo dele, às vezes em horas. O link contém uma chave: trate como senha.
 - **Google Calendar → MailLead:** somente importando um arquivo `.ics`. Não há sincronização automática, então compromissos feitos no Google não bloqueiam horários do agendamento.
