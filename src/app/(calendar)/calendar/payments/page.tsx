@@ -37,7 +37,6 @@ export default function PaymentsPage() {
 		} catch { setResult("failed"); } finally { setBusy(false); }
 	}
 	return <div className="h-full overflow-y-auto p-5 max-md:p-3"><div className="mx-auto max-w-2xl space-y-4">
-		<h1 className="text-xl font-semibold text-neutral-900">{t("payments.title")}</h1>
 		{forbidden ? <p className="text-sm text-neutral-700">{t("payments.adminOnly")}</p> : <>
 			<p className="text-sm text-neutral-600">{t("payments.intro")}</p>
 			{result && <p role="status" className={`rounded-xl p-3 text-sm ${result === "ok" ? "bg-green-50 text-green-800" : "bg-red-50 text-red-700"}`}>{t(result === "ok" ? "payments.ok" : "payments.failed")}</p>}
