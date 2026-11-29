@@ -55,7 +55,7 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 ### Onda 4: ciclo da reserva e mensagens (R7, R8 por e-mail e WhatsApp)
 - [x] 4.1 Reserva como entidade, com estados; tela de reservas (confirmada, cancelada, ausente; os estados de aprovação e pagamento entram com 4.4 e a onda 6; reservas antigas não são registradas)
 - [x] 4.2 Cancelar e remarcar pelo cliente (link secreto na confirmação, prazo por tipo, até 5 remarcações)
-- [ ] 4.3 Lembretes e mensagens de pós-reunião
+- [x] 4.3 Lembretes e mensagens de pós-reunião (por e-mail; WhatsApp e SMS ficam para depois)
 - [ ] 4.4 Aprovação, lista de espera, verificação de e-mail, bloqueios
 - [ ] 4.5 Agendar pelo cliente
 - [x] 4.6 Exportar e marcar ausência

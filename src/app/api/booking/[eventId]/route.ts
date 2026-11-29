@@ -18,6 +18,8 @@ import { removeEntry } from "@/lib/marketing/confirmation";
 import { removeBookingRules, saveBookingRules, withBookingRules } from "@/lib/booking/rules";
 import { readRules } from "@/lib/booking/rules-utils";
 import { saveIntake, withIntake } from "@/lib/booking/intake";
+import { saveNotify, withNotify } from "@/lib/booking/notify";
+import { readNotify } from "@/lib/booking/notify-utils";
 import { saveHours, withHours } from "@/lib/booking/hours";
 import { readDates } from "@/lib/booking/hours-utils";
 import { readIntake } from "@/lib/booking/intake-utils";
@@ -51,8 +53,10 @@ export async function PATCH(request: Request, { params }: BookingEventRouteConte
 		if (rules !== undefined) await saveBookingRules(db, event.id, user.id, readRules(rules));
 		const intake = (body as { intake?: unknown } | null)?.intake;
 		if (intake !== undefined) await saveIntake(db, event.id, user.id, readIntake(intake));
+		const notify = (body as { notify?: unknown } | null)?.notify;
+		if (notify !== undefined) await saveNotify(db, event.id, user.id, readNotify(notify));
 		await saveHours(db, event.id, user.id, (body ?? {}) as { dates?: unknown; scheduleId?: unknown });
-		let [saved] = await withHours(db, await withIntake(db, await withBookingRules(db, await withConfirmationTemplates(db, [event]))));
+		let [saved] = await withNotify(db, await withHours(db, await withIntake(db, await withBookingRules(db, await withConfirmationTemplates(db, [event])))));
 		const marketing = user.isPrimaryAdmin ? env.MARKETING_DB : undefined;
 		if (marketing) {
 			const settings = parseBookingMarketingInput(body);

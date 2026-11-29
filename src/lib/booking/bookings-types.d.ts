@@ -27,7 +27,10 @@ export type BookingListItem = {
 	status: Booking["status"];
 	cancelReason: string;
 	createdAt: string;
+	messages: BookingMessageItem[];
 };
+
+export type BookingMessageItem = { kind: "reminder" | "followUp"; minutes: number; status: "claimed" | "sent" | "failed"; error: string; at: string };
 
 /** What the person holding the secret link sees. */
 export type ManagedBooking = {

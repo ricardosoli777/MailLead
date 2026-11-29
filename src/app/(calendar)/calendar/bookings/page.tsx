@@ -103,6 +103,11 @@ export default function BookingsPage() {
 							{item.guestEmails.length > 0 && <p className="mt-1 break-words text-neutral-700">{item.guestEmails.join(", ")}</p>}
 							<p className="mt-1 whitespace-pre-wrap break-words text-neutral-700">{item.details}</p>
 						</details>}
+						{item.messages.length > 0 && <ul className="space-y-0.5 text-xs text-neutral-500">
+							{item.messages.map((sent) => <li key={`${sent.kind}-${sent.minutes}-${sent.at}`} className={clsx(sent.status === "failed" && "text-red-600")}>
+								{t(sent.kind === "followUp" ? "bookings.sent.followUp" : "bookings.sent.reminder")} · {when(sent.at)} · {t(sent.status === "failed" ? "bookings.sent.failed" : sent.status === "sent" ? "bookings.sent.ok" : "bookings.sent.pending")}{sent.status === "failed" && sent.error ? `: ${sent.error}` : ""}
+							</li>)}
+						</ul>}
 						{item.cancelReason && <p className="break-words text-neutral-500">{t("bookings.csv.reason")}: {item.cancelReason}</p>}
 						{item.status === "confirmed" && view === "upcoming" && (canceling === item.id ? <div className="space-y-2">
 							<Input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} placeholder={t("bookings.reasonHint")} aria-label={t("bookings.csv.reason")} />

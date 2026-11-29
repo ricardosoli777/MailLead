@@ -20,6 +20,7 @@ import type { BookingEditorSection } from "./types";
 import { bookingFormWithName, matchBookingHost, nextBookingTimeRange, WEEKDAYS } from "./utils";
 import { BookingHostAvatar } from "./booking-host-avatar";
 import { BookingRulesCard, TimeOffCard } from "./booking-rules";
+import { BookingNotifyCard } from "./booking-notify";
 import { SavedScheduleCard, SpecificDatesCard } from "./booking-hours";
 import { FormBuilder } from "@/components/forms/form-builder";
 
@@ -166,6 +167,7 @@ export function BookingEditor({ form, open, editingId, username, hosts, canManag
 						{(!form.confirmationSubject || !form.confirmationBody) && <Button type="button" variant="outline" onClick={() => onChange({ ...form, confirmationSubject: form.confirmationSubject || builtIn.subject, confirmationBody: form.confirmationBody || builtIn.body })} className="h-8 rounded-full px-3 text-xs">{t("booking.editor.confirmationUseDefault")}</Button>}
 						<div><p className="text-xs font-medium text-neutral-700">{t("booking.editor.confirmationPlaceholders")}</p><div className="mt-2 flex flex-wrap gap-1.5">{BOOKING_TEMPLATE_PLACEHOLDERS.map((name) => <button key={name} type="button" onClick={() => insertPlaceholder(name)} className="rounded-full bg-neutral-100 px-2.5 py-1 font-mono text-xs text-neutral-700 hover:bg-neutral-200">{`{${name}}`}</button>)}</div></div>
 						</div>}
+						{tab === "emails" && <BookingNotifyCard notify={form.notify} onChange={(notify) => onChange({ ...form, notify })} />}
 					</div>
 				</div>
 			</DialogFrame>

@@ -4,7 +4,8 @@
  */
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { bookings, calendarEvents } from "@/db/schema";
+import { bookingMessages, bookings, calendarEvents } from "@/db/schema";
+import { chunkIds } from "@/lib/calendar/chunks";
 import { isMissingTableError } from "@/lib/database-errors";
 import { newId } from "@/lib/ids";
 import { dateFromZonedFields, zonedDateFields } from "@/lib/time/utils";
@@ -12,7 +13,7 @@ import { BOOKED_PREFIX } from "./home-utils";
 import { getBookingRules } from "./rules";
 import { periodBounds } from "./rules-utils";
 import { escapeLike, LIKE_ESCAPE } from "@/db/sql";
-import type { Booking, NewBooking } from "./bookings-types";
+import type { Booking, BookingMessageItem, NewBooking } from "./bookings-types";
 import type { BookingEventRecord } from "./types";
 
 type Db = ReturnType<typeof getDb>;
@@ -83,6 +84,24 @@ export async function listBookings(db: Db, userId: string): Promise<Booking[]> {
 		if (isMissingTableError(error)) return [];
 		throw error;
 	}
+}
+
+/** The reminders and follow-ups already taken for these bookings, by booking id. */
+export async function messagesOf(db: Db, ids: string[]): Promise<Map<string, BookingMessageItem[]>> {
+	const map = new Map<string, BookingMessageItem[]>();
+	try {
+		for (const chunk of chunkIds(ids)) {
+			for (const row of await db.select().from(bookingMessages).where(inArray(bookingMessages.bookingId, chunk))) {
+				const [, kind, minutes] = row.key.split("|");
+				const list = map.get(row.bookingId) ?? [];
+				list.push({ kind: kind === "f" ? "followUp" : "reminder", minutes: Number(minutes) || 0, status: row.status, error: row.error, at: row.createdAt.toISOString() });
+				map.set(row.bookingId, list);
+			}
+		}
+	} catch (error) {
+		if (!isMissingTableError(error)) throw error;
+	}
+	return map;
 }
 
 /** False when the host removed the meeting from the calendar by hand. */

@@ -8,6 +8,7 @@ import { runJmapChangeRetention } from "@/lib/jmap/changes";
 import { runDavChangeRetention } from "@/lib/dav/changes";
 import { runFollowUpReminders } from "@/lib/follow-ups/service";
 import { runCalendarReminders } from "@/lib/calendar/reminders";
+import { runBookingReminders } from "@/lib/booking/reminders";
 import { runPromotionsBackfill } from "@/lib/promotions/backfill";
 import { sweepImportJobs } from "@/lib/import/jobs";
 import { sweepOrphanedRawMail } from "@/lib/email/raw-sweeper";
@@ -29,6 +30,7 @@ export function startScheduler(env: CloudflareEnv) {
 		const now = new Date();
 		runFollowUpReminders(env, now).catch((error) => console.error("Follow-up reminders failed", error));
 		runCalendarReminders(env, now).catch((error) => console.error("Calendar reminders failed", error));
+		runBookingReminders(env, now).catch((error) => console.error("Booking reminders failed", error));
 		if (now.getTime() - lastBackfillAt >= BACKFILL_INTERVAL_MS) {
 			lastBackfillAt = now.getTime();
 			runPromotionsBackfill(env, now).catch((error) => console.error("Promotions backfill failed", error));
