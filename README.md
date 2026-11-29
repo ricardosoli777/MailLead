@@ -6,6 +6,8 @@ E-mail no seu domínio, automação de relacionamento, calendário, agendamento 
 
 > **Regra do produto:** só fala com quem se cadastrou ou já é seu cliente e aceitou. Sem listas frias e sem disparo em massa de e-mail ou de WhatsApp.
 
+**Quer instalar?** [Instale com o Claude de assistente](#instalar-com-o-claude-de-assistente), passo a passo.
+
 ## Telas
 
 <table>
@@ -66,9 +68,16 @@ Guias: [funis](docs/marketing/funis.md) · [modelos](docs/marketing/modelos.md) 
 
 ### Calendário e agendamento
 - Visões de dia, semana e mês, eventos repetidos, lembretes por push e convites recebidos por e-mail.
-- Página pública de agendamento: duração, dias e faixas de horário, vários anfitriões, horários a cada 15 minutos, antecedência mínima de 1 hora, janela de 14 dias e e-mail de confirmação com arquivo de agenda.
+- Tipos de reunião sem limite: duração, dias e várias faixas de horário, vários anfitriões e e-mail de confirmação editável, com arquivo de agenda.
+- Regras por tipo: antecedência mínima, janela de datas, intervalo entre inícios, descanso antes e depois, limite por dia e folgas.
+- Construtor de formulários (também na captura do Marketing): texto, telefone com DDI, e-mail, CPF, CNPJ, CEP, endereço, escolhas e outros.
+- Quem agenda pode entrar em uma lista do Marketing, com aceite, e você recebe o aviso do novo lead.
+- Página pública própria e código para colocar o agendamento no seu site.
 - **MailLead → Google Calendar:** assinatura somente leitura. Crie o link em Calendário e adicione no Google em *Adicionar agenda por URL*. O Google atualiza no ritmo dele, às vezes em horas. O link contém uma chave: trate como senha.
 - **Google Calendar → MailLead:** somente importando um arquivo `.ics`. Não há sincronização automática, então compromissos feitos no Google não bloqueiam horários do agendamento.
+
+### Suporte dentro do app
+Um botão nas telas responde "onde fica" e "como faço", com o caminho pelos menus e um atalho para a tela. A busca roda no navegador. O administrador principal pode também perguntar à IA que configurou: vão apenas a pergunta e o texto de ajuda.
 
 ### Drive
 Arquivos e anexos com pastas, compartilhamento e lixeira.
@@ -173,7 +182,33 @@ Acompanhe também o painel de reputação do SES e o Google Postmaster Tools.
 - **Envio:** compositor → fila → provedor do domínio.
 - **Marketing:** formulário, API ou importação → contato com registro de aceite → funil ou campanha → lote a cada minuto → SES → eventos voltam e atualizam o contato.
 
-## Instalar na Cloudflare
+## Instalar com o Claude de assistente
+
+O [Claude Code](https://code.claude.com/docs/en/setup) roda no seu computador e faz a instalação com você: cria os recursos na Cloudflare, publica o app, confere cada etapa e explica o que falta. As senhas e chaves são digitadas só por você.
+
+1. Tenha à mão: conta Cloudflare com o seu domínio, [Node.js](https://nodejs.org/) 22.18+, [Git](https://git-scm.com/downloads) e o [Claude Code](https://code.claude.com/docs/en/setup) instalado.
+2. No terminal:
+
+```bash
+git clone https://github.com/ricardosoli777/MailLead.git
+cd MailLead
+claude
+```
+
+3. Cole este pedido:
+
+```text
+Leia docs/instalacao-com-claude.md e instale o MailLead comigo, na minha conta Cloudflare.
+Siga o guia na ordem, um passo por vez: explique em linguagem simples o que vai fazer,
+execute, confira o resultado e só então passe para o próximo.
+Nunca me peça senha, token ou chave no chat: quando precisar de um, diga o comando que
+eu mesmo vou rodar em outro terminal.
+Pergunte antes de qualquer ação que apague algo ou mude o DNS ou o e-mail do meu domínio.
+```
+
+Guia completo, com o roteiro que o Claude segue e os problemas comuns: [instalacao-com-claude.md](docs/instalacao-com-claude.md).
+
+## Instalar na Cloudflare à mão
 
 Precisa de conta Cloudflare com o domínio, Node.js e, para o marketing, conta Amazon SES.
 
@@ -190,7 +225,7 @@ npx wrangler queues create mailflare-outbound
 npx wrangler queues create mailflare-agent
 ```
 
-1. Em `wrangler.jsonc`, coloque os `database_id` dos bancos que você criou. Mantenha o nome do Worker.
+1. Em `wrangler.jsonc`, acrescente o `database_id` do banco `mailflare` e **troque** o do `MARKETING_DB` (o que está no arquivo é de outra conta) pelo seu. Mantenha o nome do Worker.
 2. Publique e prepare o marketing:
 
 ```bash
@@ -209,7 +244,7 @@ npx wrangler d1 migrations apply MARKETING_DB --remote
 | `TURNSTILE_SECRET_KEY` | Proteção contra robôs (opcional; use junto com `TURNSTILE_SITE_KEY`) |
 | `TURNSTILE_SITE_KEY` | Chave pública do Turnstile, lida em tempo de execução |
 
-4. Abra `/setup`, crie o administrador, ative o 2FA ou uma chave de acesso e conecte o domínio.
+4. Abra `/setup` logo após publicar (quem abrir primeiro vira o administrador), crie o administrador, ative o 2FA ou uma chave de acesso e conecte o domínio.
 5. Em **Marketing → Envio**, configure o remetente no subdomínio de marketing.
 
 ## Estrutura do código
@@ -245,13 +280,13 @@ Nunca faça commit de `.dev.vars`, chaves, senhas ou exportações com dados de 
 ## Ainda não tem
 
 - Sincronização de mão dupla com o Google Calendar. O CalDAV hoje só faz a descoberta da conta.
-- No agendamento: link para o convidado cancelar ou reagendar, perguntas personalizadas, intervalo entre reuniões, limite por dia, link automático de videochamada, lembrete ao convidado, widget para sites e pagamento.
+- No agendamento: link para o convidado cancelar ou reagendar, link automático de videochamada, lembrete ao convidado, reunião em grupo e pagamento. O plano está em [docs/specs/calendario](docs/specs/calendario/tarefas.md).
 - Resposta "SAIR" automática no WhatsApp (hoje é o botão **Parar WhatsApp** no contato) e mensagem de texto no funil.
 - Adaptadores para plataformas de venda, espera até uma data, testes A/B e pontuação de leads.
 
 ## Documentação
 
-[Publicação](docs/deployment.md) · [Segurança](docs/security.md) · [Entregabilidade](docs/deliverability.md) · [Provedores](docs/providers.md) · [Bancos de dados](docs/databases.md) · [API](docs/api.md) · [Assistente e MCP](docs/email-assistant-and-mcp.md) · [Importação](docs/import.md) · [Solução de problemas](docs/troubleshooting.md)
+[Instalação com o Claude](docs/instalacao-com-claude.md) · [Publicação](docs/deployment.md) · [Segurança](docs/security.md) · [Entregabilidade](docs/deliverability.md) · [Provedores](docs/providers.md) · [Bancos de dados](docs/databases.md) · [API](docs/api.md) · [Assistente e MCP](docs/email-assistant-and-mcp.md) · [Importação](docs/import.md) · [Solução de problemas](docs/troubleshooting.md)
 
 ## Créditos e licença
 

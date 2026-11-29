@@ -1,5 +1,7 @@
 # Deployment and configuration
 
+> **Installing MailLead?** Follow [instalacao-com-claude.md](instalacao-com-claude.md) (Portuguese). The Deploy to Cloudflare button, the repository URL and the self-update steps below come from the upstream project, MailFlare: they install it **without** MailLead's Marketing. This page remains the reference for tokens, storage and backups.
+
 This guide covers Cloudflare deployment, runtime configuration, database backups, and application updates.
 
 ## Overview
