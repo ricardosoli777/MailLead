@@ -83,6 +83,7 @@ Guias: [funis](docs/marketing/funis.md) · [modelos](docs/marketing/modelos.md) 
 - Lembretes por e-mail antes da reunião (padrão 1 dia e 1 hora) e e-mail opcional depois dela, com o envio e as falhas visíveis em Reservas.
 - **MailLead → Google Calendar:** assinatura somente leitura. Crie o link em Calendário e adicione no Google em *Adicionar agenda por URL*. O Google atualiza no ritmo dele, às vezes em horas. O link contém uma chave: trate como senha.
 - **Google, Outlook ou Apple → MailLead:** em *Calendário > Agendas externas*, cole o link ICS da agenda. O que está ocupado lá deixa de ser oferecido no agendamento. A leitura se repete a cada 15 minutos (a plataforma de origem pode demorar mais), o link fica cifrado e nada é escrito na agenda externa. Os compromissos de fora não aparecem desenhados no calendário do MailLead.
+- **Google Agenda e Meet:** na mesma tela, o administrador principal salva uma vez o Client ID e o Client secret de um app criado no Google Cloud (o passo a passo está no quadro) e cada pessoa conecta a própria conta. O que está ocupado na agenda principal bloqueia reservas; as reservas são escritas lá, mudam ao remarcar, somem ao cancelar e podem ganhar link do Google Meet (não em horários em grupo). A pessoa convidada não é adicionada ao evento do Google: ela recebe o convite do MailLead e pede para entrar no Meet.
 - Importação única de um arquivo `.ics` para o calendário também continua disponível.
 
 ### Suporte dentro do app

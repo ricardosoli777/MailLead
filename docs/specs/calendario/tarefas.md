@@ -63,7 +63,7 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 ### Onda 5: Marketing e calendários externos (R9, R10, R11)
 - [x] 5.1 Eventos de reserva iniciam fluxos do Marketing, por etiquetas (criada, remarcada, cancelada, ausente, concluída; "paga" entra com a onda 6)
 - [ ] 5.2 Tela de chaves e conexões cifradas (R16); URL ICS e CalDAV bloqueando horários. Feito: tela Agendas externas, URL ICS cifrada bloqueando horários, política de falha e aviso (R10.2). Falta: CalDAV; as chaves de provedores entram com 5.3
-- [ ] 5.3 Google Calendar e Meet
+- [ ] 5.3 Google Calendar e Meet. Construído e testado com respostas simuladas do Google; falta conferir com uma conta real
 - [ ] 5.4 Microsoft Outlook e Teams
 - [ ] 5.5 Zoom
 

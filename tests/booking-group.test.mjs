@@ -90,7 +90,7 @@ test("moving into a group time needs a free seat there", async (t) => {
 });
 
 test("choices are cleaned", () => {
-	assert.deepEqual(lib.readOptions({ durations: [30, 7, 30, 90], locations: [" Zoom ", "", "Zoom"], seats: 7, guests: false }), { durations: [30, 90], locations: ["Zoom"], seats: 1, guests: false });
+	assert.deepEqual(lib.readOptions({ durations: [30, 7, 30, 90], locations: [" Zoom ", "", "Zoom"], seats: 7, guests: false }), { durations: [30, 90], locations: ["Zoom"], seats: 1, guests: false, meet: false });
 	assert.deepEqual(lib.readOptions(undefined), lib.DEFAULT_OPTIONS);
 	assert.deepEqual(lib.durationChoices(45, lib.readOptions({ durations: [30] })), [30, 45]);
 	assert.deepEqual(lib.locationChoices("", lib.readOptions({ locations: ["Online"] })), ["Online"]);

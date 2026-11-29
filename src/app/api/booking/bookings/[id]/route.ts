@@ -7,6 +7,7 @@ import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { approveBooking, cancelBooking, declineBookings, markNoShow } from "@/lib/booking/bookings";
 import { sendBookingConfirmation } from "@/lib/booking/confirmation";
 import { markBookingEvent } from "@/lib/booking/events";
+import { syncBookingToGoogle } from "@/lib/booking/google-sync";
 import { getBlocks, notifyWaitlist, saveBlocks } from "@/lib/booking/guards";
 import { manageUrl, sendBookingChange } from "@/lib/booking/notices";
 import type { BookingEventRecord } from "@/lib/booking/types";
@@ -32,6 +33,7 @@ export async function POST(request: Request, { params }: BookingRouteContext) {
 		const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
 		if (!(await cancelBooking(db, booking, reason))) return NextResponse.json({ error: "This booking is already closed" }, { status: 409 });
 		await markBookingEvent(env, booking, "canceled");
+		await syncBookingToGoogle(env, booking, "remove");
 		await sendBookingChange(env, booking, { kind: "canceled", by: "host", publicOrigin: new URL(request.url).origin, reason });
 		await notifyWaitlist(env, booking, new URL(request.url).origin);
 		return NextResponse.json({ done: true });
@@ -41,6 +43,7 @@ export async function POST(request: Request, { params }: BookingRouteContext) {
 		const approved = await approveBooking(db, user.id, id);
 		if (!approved) return NextResponse.json({ error: "This booking is no longer waiting" }, { status: 409 });
 		const { booking: row, token } = approved;
+		row.location = (await syncBookingToGoogle(env, row, "create")) ?? row.location;
 		const [host] = await db.select({ name: users.name }).from(users).where(eq(users.id, user.id)).limit(1);
 		// Built from the booking itself, so a type switched off since can still be confirmed.
 		const event = { id: row.eventId, userId: row.userId, name: row.eventName, location: row.location, timeZone: row.timeZone, description: "" } as BookingEventRecord;

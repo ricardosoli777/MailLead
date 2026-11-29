@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { availableBookingSlots } from "@/lib/booking/availability";
 import { recordBooking } from "@/lib/booking/bookings";
+import { syncNewBooking } from "@/lib/booking/google-sync";
 import { markBookingEvent } from "@/lib/booking/events";
 import { sendBookingConfirmation } from "@/lib/booking/confirmation";
 import { createBookedCalendarEvents } from "@/lib/booking/create";
@@ -56,9 +57,10 @@ export async function POST(request: Request) {
 	if (!(await createBookedCalendarEvents(env, found.event, name, email, slot.startsAt, slot.endsAt, [], notes, calendarIds))) return NextResponse.json({ error: "That time is no longer available." }, { status: 409 });
 	const locale = resolveLocale(typeof body.locale === "string" ? body.locale : undefined);
 	const record = await recordBooking(env, { event: found.event, guestName: name, guestEmail: email, guestEmails: [], phone: "", details: notes, startsAt: slot.startsAt, endsAt: slot.endsAt, calendarIds, locale });
+	const meet = record ? await syncNewBooking(env, record.id) : null;
 	// Booking for a client adds nobody to marketing; someone already there is marked as booked.
 	await markBookingEvent(env, { userId: found.event.userId, guestEmail: email }, "created");
 	const origin = new URL(request.url).origin;
-	await sendBookingConfirmation(env, { event: found.event, hostName: found.hostName, guestName: name, guestEmail: email, notes: "", startsAt: slot.startsAt, endsAt: slot.endsAt, locale, publicOrigin: origin, uid: record?.id, manageLink: record ? manageUrl(env, origin, record.token) : undefined });
+	await sendBookingConfirmation(env, { event: meet ? { ...found.event, location: meet } : found.event, hostName: found.hostName, guestName: name, guestEmail: email, notes: "", startsAt: slot.startsAt, endsAt: slot.endsAt, locale, publicOrigin: origin, uid: record?.id, manageLink: record ? manageUrl(env, origin, record.token) : undefined });
 	return NextResponse.json({ booked: true });
 }

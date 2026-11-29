@@ -2,6 +2,8 @@ import type { BusyInterval } from "./external-utils";
 
 export type ExternalCalendar = {
 	id: string;
+	/** Absent for a link; "google" keeps a sealed refresh token in `url`. */
+	kind?: "google";
 	name: string;
 	host: string;
 	/** Sealed. */
@@ -22,5 +24,6 @@ export type ExternalCalendarView = Omit<ExternalCalendar, "url" | "busy"> & { ti
 /** Replaced in tests. */
 export type ExternalNet = {
 	fetch?: (url: string, init: RequestInit) => Promise<Response>;
+	/** Used for OAuth providers too. */
 	resolve?: (hostname: string) => Promise<void>;
 };

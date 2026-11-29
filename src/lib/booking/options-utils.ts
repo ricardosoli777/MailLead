@@ -5,7 +5,7 @@ export const SEAT_OPTIONS = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50];
 export const MAX_LOCATIONS = 5;
 export const LOCATION_MAX = 240;
 
-export const DEFAULT_OPTIONS: BookingOptions = { durations: [], locations: [], seats: 1, guests: true };
+export const DEFAULT_OPTIONS: BookingOptions = { durations: [], locations: [], seats: 1, guests: true, meet: false };
 
 export function readOptions(input: unknown): BookingOptions {
 	const value = (input ?? {}) as Record<string, unknown>;
@@ -18,6 +18,7 @@ export function readOptions(input: unknown): BookingOptions {
 		locations,
 		seats: SEAT_OPTIONS.includes(value.seats as number) ? (value.seats as number) : 1,
 		guests: value.guests !== false,
+		meet: value.meet === true,
 	};
 }
 

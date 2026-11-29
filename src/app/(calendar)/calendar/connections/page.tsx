@@ -9,6 +9,7 @@ import { useLanguage } from "@/components/language-provider";
 import { authFetch } from "@/lib/auth/client";
 import type { ExternalCalendarView } from "@/lib/booking/external-types";
 import { formatUserDate } from "@/lib/time/utils";
+import { GoogleCard } from "./google-card";
 
 const HELP = [
 	{ id: "google", name: "Google Agenda", href: "https://support.google.com/calendar/answer/37648" },
@@ -16,7 +17,7 @@ const HELP = [
 	{ id: "apple", name: "Apple (iCloud)", href: "https://support.apple.com/guide/icloud/mm6b1a9479/icloud" },
 ] as const;
 
-const ERRORS = ["bad_url", "unreachable", "not_calendar", "too_big", "unreadable_key", "limit"] as const;
+const ERRORS = ["bad_url", "unreachable", "not_calendar", "too_big", "unreadable_key", "limit", "google_app", "reconnect"] as const;
 
 export default function ConnectionsPage() {
 	const { t } = useLanguage();
@@ -82,6 +83,8 @@ export default function ConnectionsPage() {
 			<div className="mx-auto max-w-2xl space-y-5">
 				<p className="text-sm text-neutral-600">{t("calendar.external.intro")}</p>
 				{message && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{message}</p>}
+
+				<GoogleCard connected={items?.some((item) => item.kind === "google") ?? false} />
 
 				{items?.map((item) => (
 					<section key={item.id} className="space-y-2 rounded-2xl border border-neutral-200 p-4">

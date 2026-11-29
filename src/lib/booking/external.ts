@@ -2,18 +2,19 @@
  * External calendars by their ICS link (R10): their busy times block booking. One row per connection in
  * booking_rules. The link is a secret, so it is sealed at rest and never sent back to the browser.
  */
-import { and, eq, inArray, like } from "drizzle-orm";
+import { and, eq, gt, inArray, like } from "drizzle-orm";
 import { getDb } from "@/db";
-import { bookingRules, users } from "@/db/schema";
+import { bookingRules, bookings, users } from "@/db/schema";
 import { open, seal } from "@/lib/aws/secret-box";
 import { isMissingTableError } from "@/lib/database-errors";
 import { sendSystemEmail } from "@/lib/email/system-mail";
 import { newId } from "@/lib/ids";
 import { sendPushContent } from "@/lib/push/server";
 import { assertResolvesPublic, isPublicHttpsUrl } from "@/lib/security/public-url";
-import { getServerSecret } from "@/lib/security/server-secret";
 import { normalizeTimeZone } from "@/lib/time/utils";
-import { busyFromIcs, ExternalCalendarError, type BusyInterval } from "./external-utils";
+import { busyFromIcs, ExternalCalendarError, subtractIntervals, type BusyInterval } from "./external-utils";
+import { readGoogleBusy, revokeGoogle } from "./google";
+import { integrationKey as keyFor } from "./secret-key";
 import type { ExternalCalendar, ExternalCalendarView, ExternalNet } from "./external-types";
 
 export const MAX_EXTERNAL_CALENDARS = 5;
@@ -27,7 +28,6 @@ export const FAILS_BEFORE_ALERT = 3;
 const AHEAD_MS = 185 * 86_400_000;
 
 const prefix = (userId: string) => `ics:${userId}:`;
-const keyFor = async (env: CloudflareEnv) => env.CONFIG_ENCRYPTION_KEY?.trim() || getServerSecret(env);
 
 /** webcal:// is how calendar apps write an https link. */
 export function readCalendarUrl(text: unknown): string | null {
@@ -110,7 +110,7 @@ async function rows(env: CloudflareEnv, userIds?: string[]): Promise<Row[]> {
 	}
 }
 
-const view = ({ id, name, host, zone, onError, checkedAt, okAt, error, fails, events, unusual, busy }: ExternalCalendar): ExternalCalendarView => ({ id, name, host, zone, onError, checkedAt, okAt, error, fails, events, unusual, times: busy.length });
+const view = ({ id, kind, name, host, zone, onError, checkedAt, okAt, error, fails, events, unusual, busy }: ExternalCalendar): ExternalCalendarView => ({ id, kind, name, host, zone, onError, checkedAt, okAt, error, fails, events, unusual, times: busy.length });
 
 export async function listExternalCalendars(env: CloudflareEnv, userId: string): Promise<ExternalCalendarView[]> {
 	return (await rows(env, [userId])).flatMap((row) => { const item = parse(row); return item ? [view(item)] : []; }).sort((a, b) => a.name.localeCompare(b.name));
@@ -120,7 +120,7 @@ export async function listExternalCalendars(env: CloudflareEnv, userId: string):
 export async function addExternalCalendar(env: CloudflareEnv, userId: string, input: { url: unknown; name: unknown; zone: unknown; onError: unknown }, net: ExternalNet = {}, now = Date.now()): Promise<ExternalCalendarView> {
 	const url = readCalendarUrl(input.url);
 	if (!url) throw new ExternalCalendarError("bad_url");
-	if ((await rows(env, [userId])).length >= MAX_EXTERNAL_CALENDARS) throw new ExternalCalendarError("limit");
+	if ((await rows(env, [userId])).filter((row) => !row.key.endsWith(":google")).length >= MAX_EXTERNAL_CALENDARS) throw new ExternalCalendarError("limit");
 	const zone = normalizeTimeZone(typeof input.zone === "string" ? input.zone : "UTC");
 	const read = await readBusy(url, zone, now, net);
 	const id = newId("ics");
@@ -141,6 +141,35 @@ export async function addExternalCalendar(env: CloudflareEnv, userId: string, in
 const store = (env: CloudflareEnv, key: string, item: ExternalCalendar, now: number) =>
 	getDb(env).update(bookingRules).set({ value: JSON.stringify(item), updatedAt: new Date(now) }).where(eq(bookingRules.key, key));
 
+/** Keeps the Google connection beside the links, after reading it once. */
+export async function saveGoogleCalendar(env: CloudflareEnv, userId: string, refreshToken: string, zone: string, net: ExternalNet = {}, now = Date.now()): Promise<void> {
+	const busy = await readGoogleBusy(env, refreshToken, now - 2 * 86_400_000, now + AHEAD_MS, net);
+	const item: ExternalCalendar = {
+		id: "google", kind: "google", name: "Google Agenda", host: "google.com", zone: normalizeTimeZone(zone),
+		url: await seal(refreshToken, await keyFor(env)),
+		onError: "keep", checkedAt: now, okAt: now, error: "", fails: 0, events: busy.length, unusual: 0, busy,
+	};
+	const values = { value: JSON.stringify(item), updatedAt: new Date(now) };
+	await getDb(env).insert(bookingRules).values({ key: `${prefix(userId)}google`, userId, ...values }).onConflictDoUpdate({ target: bookingRules.key, set: values });
+}
+
+async function googleRow(env: CloudflareEnv, userId: string) {
+	const row = (await rows(env, [userId])).find((candidate) => candidate.key === `${prefix(userId)}google`);
+	const item = row && parse(row);
+	return row && item ? { row, item } : null;
+}
+
+/** Null when the person has no Google account connected, or its token can no longer be opened. */
+export async function googleRefreshToken(env: CloudflareEnv, userId: string): Promise<string | null> {
+	const found = await googleRow(env, userId);
+	return found ? open(found.item.url, await keyFor(env)) : null;
+}
+
+export async function refreshGoogleCalendar(env: CloudflareEnv, userId: string, net: ExternalNet = {}, now = Date.now()): Promise<void> {
+	const found = await googleRow(env, userId);
+	if (found) await refreshRow(env, found.row, found.item, net, now);
+}
+
 async function alertOwner(env: CloudflareEnv, userId: string, item: ExternalCalendar) {
 	const title = "Agenda externa sem leitura";
 	const effect = item.onError === "pause" ? "Os horários ficam fechados até a leitura voltar." : "Continuam valendo os horários ocupados da última leitura.";
@@ -160,7 +189,9 @@ async function refreshRow(env: CloudflareEnv, row: Row, item: ExternalCalendar, 
 	try {
 		const url = await open(item.url, await keyFor(env));
 		if (!url) throw new ExternalCalendarError("unreadable_key");
-		const read = await readBusy(url, item.zone, now, net);
+		const read = item.kind === "google"
+			? await readGoogleBusy(env, url, now - 2 * 86_400_000, now + AHEAD_MS, net).then((busy) => ({ busy, events: busy.length, unusual: 0 }))
+			: await readBusy(url, item.zone, now, net);
 		next = { ...item, checkedAt: now, okAt: now, error: "", fails: 0, events: read.events, unusual: read.unusual, busy: read.busy };
 	} catch (error) {
 		const code = error instanceof ExternalCalendarError ? error.code : "unreachable";
@@ -184,7 +215,10 @@ export async function updateExternalCalendar(env: CloudflareEnv, userId: string,
 	return view(item);
 }
 
-export async function removeExternalCalendar(env: CloudflareEnv, userId: string, id: string): Promise<boolean> {
+export async function removeExternalCalendar(env: CloudflareEnv, userId: string, id: string, net: ExternalNet = {}): Promise<boolean> {
+	// Google is also told to forget the permission.
+	const token = id === "google" ? await googleRefreshToken(env, userId) : null;
+	if (token) await revokeGoogle(token, net);
 	const removed = await getDb(env).delete(bookingRules).where(and(eq(bookingRules.key, `${prefix(userId)}${id}`), eq(bookingRules.userId, userId))).returning({ key: bookingRules.key });
 	return removed.length === 1;
 }
@@ -197,15 +231,32 @@ export async function runExternalCalendars(env: CloudflareEnv, net: ExternalNet 
 	return due.length;
 }
 
+/**
+ * The host's own bookings still to come, which may be copied into their external calendar. The app already holds
+ * those times itself, and counting the copy would close the other seats of a group time.
+ */
+async function ownTimes(env: CloudflareEnv, userId: string): Promise<BusyInterval[]> {
+	try {
+		const own = await getDb(env).select({ startsAt: bookings.startsAt, endsAt: bookings.endsAt }).from(bookings)
+			.where(and(eq(bookings.userId, userId), eq(bookings.status, "confirmed"), gt(bookings.endsAt, new Date())));
+		return own.map((row) => [Math.floor(row.startsAt.getTime() / 1000), Math.ceil(row.endsAt.getTime() / 1000)]);
+	} catch (error) {
+		if (isMissingTableError(error)) return [];
+		throw error;
+	}
+}
+
 /** What blocks these hosts. `closed` when a link set to pause cannot be read: then no time is offered. */
 export async function getExternalBusy(env: CloudflareEnv, userIds: string[]): Promise<{ closed: boolean; busy: BusyInterval[] }> {
 	let closed = false;
-	const busy: BusyInterval[] = [];
+	const byUser = new Map<string, BusyInterval[]>();
 	for (const row of await rows(env, userIds)) {
 		const item = parse(row);
 		if (!item) continue;
 		if (item.onError === "pause" && item.fails >= FAILS_BEFORE_ALERT) closed = true;
-		busy.push(...item.busy);
+		byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), ...item.busy]);
 	}
+	const busy: BusyInterval[] = [];
+	for (const [userId, times] of byUser) busy.push(...subtractIntervals(times, await ownTimes(env, userId)));
 	return { closed, busy };
 }

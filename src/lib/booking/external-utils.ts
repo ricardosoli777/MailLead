@@ -10,7 +10,7 @@ export type BusyInterval = [start: number, end: number];
 export type BusyResult = { busy: BusyInterval[]; events: number; unusual: number };
 
 export class ExternalCalendarError extends Error {
-	constructor(readonly code: "bad_url" | "unreachable" | "not_calendar" | "too_big" | "unreadable_key" | "limit") {
+	constructor(readonly code: "bad_url" | "unreachable" | "not_calendar" | "too_big" | "unreadable_key" | "limit" | "google_app" | "reconnect" | "permission" | "expired") {
 		super(code);
 	}
 }
@@ -191,6 +191,21 @@ function occurrences(rule: Rule, start: Date, zone: string, from: number, to: nu
 		if (out.length > MAX_DATES * 5) throw new ExternalCalendarError("too_big");
 	}
 	return out;
+}
+
+/** `busy` with the `own` times taken out. */
+export function subtractIntervals(busy: BusyInterval[], own: BusyInterval[]): BusyInterval[] {
+	let rest = busy;
+	for (const [from, to] of own) {
+		rest = rest.flatMap(([start, end]): BusyInterval[] => {
+			if (end <= from || start >= to) return [[start, end]];
+			const pieces: BusyInterval[] = [];
+			if (start < from) pieces.push([start, from]);
+			if (end > to) pieces.push([to, end]);
+			return pieces;
+		});
+	}
+	return rest;
 }
 
 /** Overlapping and touching times become one. */

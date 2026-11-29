@@ -8,4 +8,6 @@ export type BookingOptions = {
 	seats: number;
 	/** Whether the guest may add other e-mails. */
 	guests: boolean;
+	/** A Google Meet link for each booking, when the owner has Google connected. */
+	meet: boolean;
 };

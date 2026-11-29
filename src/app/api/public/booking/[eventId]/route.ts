@@ -4,6 +4,7 @@ import { getEnv } from "@/lib/cloudflare";
 import { clientAtLimit, createBookedCalendarEvents } from "@/lib/booking/create";
 import { sendBookingConfirmation } from "@/lib/booking/confirmation";
 import { recordBooking } from "@/lib/booking/bookings";
+import { syncNewBooking } from "@/lib/booking/google-sync";
 import { markBookingEvent } from "@/lib/booking/events";
 import { manageUrl, sendBookingChange } from "@/lib/booking/notices";
 import { checkCode, getBlocks, consumeCode } from "@/lib/booking/guards";
@@ -125,6 +126,9 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	if (rules.verifyEmail) await consumeCode(db, found.event.id, email);
 	const pending = !!rules.requireApproval;
 	const record = await recordBooking(getEnv(), { event: found.event, guestName: name, guestEmail: email, guestEmails, phone: phone ?? "", details: [answered, notes].filter(Boolean).join("\n\n"), startsAt: slot.startsAt, endsAt: slot.endsAt, calendarIds, locale, pending });
+	// Before the confirmation, so it carries the Meet link.
+	const meet = record && !pending ? await syncNewBooking(getEnv(), record.id) : null;
+	if (meet) found.event = { ...found.event, location: meet };
 	const manageLink = record ? manageUrl(getEnv(), new URL(request.url).origin, record.token) : undefined;
 	// A request waiting for approval gets its confirmation, and its link, only once approved.
 	const [stored] = pending && record ? await db.select().from(bookings).where(eq(bookings.id, record.id)).limit(1) : [];
