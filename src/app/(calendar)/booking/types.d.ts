@@ -1,3 +1,4 @@
+import type { BookingRules } from "@/lib/booking/rules-types";
 import type { BookingTimeRange } from "@/lib/booking/types";
 
 export type BookingEvent = {
@@ -24,6 +25,7 @@ export type BookingEvent = {
 	marketingTags?: string;
 	marketingConsent?: string;
 	marketingDoubleOptIn?: boolean;
+	rules?: BookingRules;
 	isTemplate?: true;
 };
 
@@ -48,6 +50,7 @@ export type BookingForm = {
 	marketingTags: string;
 	marketingConsent: string;
 	marketingDoubleOptIn: boolean;
+	rules: BookingRules;
 };
 
 export type BookingHost = { id: string; name: string; email: string; hasAvatar?: boolean };

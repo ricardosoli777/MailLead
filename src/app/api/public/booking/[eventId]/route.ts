@@ -32,7 +32,7 @@ export async function GET(request: Request, { params }: PublicBookingRouteContex
 	const { eventId } = await params;
 	const found = await loadPublicBookingEvent(eventId, new URL(request.url).searchParams.get("username"));
 	if (!found) return NextResponse.json({ error: calendarText(pageLocale(request)).eventNotFound }, { status: 404 });
-	const slots = await availableBookingSlots(getEnv(), found.event, 60);
+	const slots = await availableBookingSlots(getEnv(), found.event);
 	return NextResponse.json({ event: found.event, hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null });
 }
 
@@ -51,7 +51,7 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	const notes = typeof body?.notes === "string" ? body.notes.trim() : "";
 	if (!guestEmails || notes.length > 2000 || (body?.notes !== undefined && typeof body.notes !== "string")) return NextResponse.json({ error: text.invalidDetails }, { status: 400 });
 	if (botCheckKey() && !(await verifyTurnstileToken(getEnv(), request, body.turnstileToken, "booking"))) return NextResponse.json({ error: text.robotCheck }, { status: 403 });
-	const slots = await availableBookingSlots(getEnv(), found.event, 60);
+	const slots = await availableBookingSlots(getEnv(), found.event);
 	const slot = slots.find((item) => item.startsAt === body.startsAt);
 	if (!slot) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
 	if (!(await createBookedCalendarEvents(getEnv(), found.event, name, email, slot.startsAt, slot.endsAt, guestEmails, notes))) return NextResponse.json({ error: text.slotTaken }, { status: 409 });

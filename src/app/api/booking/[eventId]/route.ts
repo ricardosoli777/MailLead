@@ -15,6 +15,8 @@ import { parseConfirmationTemplateInput } from "@/lib/booking/confirmation-utils
 import { parseBookingMarketingInput, saveBookingMarketing, withBookingMarketing } from "@/lib/booking/marketing";
 import { listMailingLists } from "@/lib/marketing/contacts";
 import { removeEntry } from "@/lib/marketing/confirmation";
+import { removeBookingRules, saveBookingRules, withBookingRules } from "@/lib/booking/rules";
+import { readRules } from "@/lib/booking/rules-utils";
 
 export async function PATCH(request: Request, { params }: BookingEventRouteContext) {
 	const env = getEnv();
@@ -39,7 +41,9 @@ export async function PATCH(request: Request, { params }: BookingEventRouteConte
 		const [event] = await db.update(bookingEvents).set({ ...input, hostIds: JSON.stringify(hostIds), weekdays: JSON.stringify(input.weekdays), timeRanges: JSON.stringify(input.timeRanges), updatedAt: new Date() }).where(and(eq(bookingEvents.id, eventId), eq(bookingEvents.userId, user.id))).returning();
 		if (!event) return NextResponse.json({ error: "Booking event not found" }, { status: 404 });
 		if (confirmation) await saveConfirmationTemplate(db, event.id, confirmation);
-		let [saved] = await withConfirmationTemplates(db, [event]);
+		const rules = (body as { rules?: unknown } | null)?.rules;
+		if (rules !== undefined) await saveBookingRules(db, event.id, user.id, readRules(rules));
+		let [saved] = await withBookingRules(db, await withConfirmationTemplates(db, [event]));
 		const marketing = user.isPrimaryAdmin ? env.MARKETING_DB : undefined;
 		if (marketing) {
 			const settings = parseBookingMarketingInput(body);
@@ -64,5 +68,6 @@ export async function DELETE(request: Request, { params }: BookingEventRouteCont
 	const { eventId } = await params;
 	const [event] = await getDb(env).delete(bookingEvents).where(and(eq(bookingEvents.id, eventId), eq(bookingEvents.userId, user.id))).returning();
 	if (event && user.isPrimaryAdmin && env.MARKETING_DB) await removeEntry(env.MARKETING_DB, "booking", event.id);
+	if (event) await removeBookingRules(getDb(env), event.id);
 	return event ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Booking event not found" }, { status: 404 });
 }

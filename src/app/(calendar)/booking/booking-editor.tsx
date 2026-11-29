@@ -19,6 +19,7 @@ import type { BookingEditorProps } from "./editor-types";
 import type { BookingEditorSection } from "./types";
 import { bookingFormWithName, matchBookingHost, nextBookingTimeRange, WEEKDAYS } from "./utils";
 import { BookingHostAvatar } from "./booking-host-avatar";
+import { BookingRulesCard, TimeOffCard } from "./booking-rules";
 
 const TABS = [
 	{ id: "details", icon: Pencil },
@@ -143,6 +144,8 @@ export function BookingEditor({ form, open, editingId, username, hosts, canManag
 					</div>
 								<p className="text-xs text-neutral-500">{t("booking.editor.timesUse", { zone: form.timeZone })}</p>
 							</div>
+							<BookingRulesCard rules={form.rules} onChange={(rules) => onChange({ ...form, rules })} />
+							<TimeOffCard />
 						</>}
 						{tab === "emails" && <div className={clsx(cardClass, "space-y-4")}>
 							<p className={labelClass}>{t("booking.editor.confirmation")}</p>

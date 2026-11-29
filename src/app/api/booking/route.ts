@@ -15,6 +15,8 @@ import { ConfirmationTemplatesUnavailableError, saveConfirmationTemplate, withCo
 import { parseConfirmationTemplateInput } from "@/lib/booking/confirmation-utils";
 import { parseBookingMarketingInput, saveBookingMarketing, withBookingMarketing } from "@/lib/booking/marketing";
 import { listMailingLists } from "@/lib/marketing/contacts";
+import { saveBookingRules, withBookingRules } from "@/lib/booking/rules";
+import { readRules } from "@/lib/booking/rules-utils";
 
 export async function GET(request: Request) {
 	const env = getEnv();
@@ -27,6 +29,7 @@ export async function GET(request: Request) {
 	const marketing = user.isPrimaryAdmin ? env.MARKETING_DB : undefined;
 	let events = await withConfirmationTemplates(db, await db.select().from(bookingEvents).where(eq(bookingEvents.userId, user.id)).orderBy(bookingEvents.createdAt));
 	if (marketing) events = await withBookingMarketing(marketing, events);
+	events = await withBookingRules(db, events);
 	const [currentUser] = await db.select({ avatarKey: users.avatarKey }).from(users).where(eq(users.id, user.id)).limit(1);
 	const canManageHosts = user.role === "admin";
 	return NextResponse.json({ events, username, currentUser: { id: user.id, name: user.name, email: user.email, hasAvatar: !!currentUser?.avatarKey }, canManageHosts, hosts: canManageHosts ? await listBookingHostCandidates(db, user.id) : [], marketingLists: marketing ? await listMailingLists(marketing) : null });
@@ -62,7 +65,9 @@ export async function POST(request: Request) {
 				throw error;
 			}
 		}
-		let [saved] = await withConfirmationTemplates(db, [event]);
+		const rules = (body as { rules?: unknown } | null)?.rules;
+		if (rules !== undefined) await saveBookingRules(db, event.id, user.id, readRules(rules));
+		let [saved] = await withBookingRules(db, await withConfirmationTemplates(db, [event]));
 		const marketing = user.isPrimaryAdmin ? env.MARKETING_DB : undefined;
 		if (marketing) {
 			const settings = parseBookingMarketingInput(body);

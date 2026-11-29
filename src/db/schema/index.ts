@@ -1161,6 +1161,14 @@ export const bookingConfirmationTemplates = sqliteTable("booking_confirmation_te
 	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
 });
 
+/** Scheduling rules of one booking type (`event:<id>`) and a user's days off (`off:<userId>`), as JSON. */
+export const bookingRules = sqliteTable("booking_rules", {
+	key: text("key").primaryKey(),
+	userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+	value: text("value").notNull().default("{}"),
+	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
+});
+
 export const routingRules = sqliteTable(
 	"routing_rules",
 	{

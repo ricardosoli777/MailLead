@@ -3099,5 +3099,20 @@
 	"calendar.home.setup": "Para começar",
 	"calendar.home.stepCreate": "Criar um tipo de reunião",
 	"calendar.home.stepActivate": "Ativar um tipo de reunião",
-	"calendar.home.stepShare": "Divulgar o link e receber um agendamento"
+	"calendar.home.stepShare": "Divulgar o link e receber um agendamento",
+	"booking.rules.title": "Regras",
+	"booking.rules.notice": "Antecedência mínima",
+	"booking.rules.window": "Agenda aberta por",
+	"booking.rules.step": "Um horário a cada",
+	"booking.rules.before": "Descanso antes",
+	"booking.rules.after": "Descanso depois",
+	"booking.rules.daily": "Reuniões por dia",
+	"booking.rules.noLimit": "Sem limite",
+	"booking.rules.none": "Nenhum",
+	"booking.rules.days": "{count} dia(s)",
+	"booking.rules.hours": "{count} hora(s)",
+	"booking.timeOff.title": "Folgas e férias",
+	"booking.timeOff.hint": "Ninguém agenda nesses dias, em nenhum dos seus calendários. Salva assim que você adiciona.",
+	"booking.timeOff.remove": "Remover {date}",
+	"booking.timeOff.failed": "Não foi possível salvar ou carregar as folgas."
 }

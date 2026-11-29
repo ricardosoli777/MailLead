@@ -4,6 +4,9 @@ import { calendarEventOverrides, calendarEvents } from "@/db/schema";
 import { chunkIds } from "@/lib/calendar/chunks";
 import { dateFromZonedFields, zonedDateFields } from "@/lib/time/utils";
 import { parseCalendarRepeatDays, parseExcludedOccurrences } from "@/lib/calendar/recurrence";
+import { BOOKED_PREFIX } from "./home-utils";
+import { getBookingRules, getTimeOff } from "./rules";
+import { isDayOff } from "./rules-utils";
 import { slotFromLocalDate, timeToMinutes } from "./utils";
 import type { BookingEventRecord, ExistingCalendarEvent } from "./types";
 
@@ -94,12 +97,21 @@ function repeatsDuring(event: ExistingCalendarEvent, start: Date, end: Date, ove
 	return false;
 }
 
-export async function availableBookingSlots(env: CloudflareEnv, event: BookingEventRecord, days = 14) {
+/** Offers the times of the type's rules; `days` may shorten how far ahead they go. */
+export async function availableBookingSlots(env: CloudflareEnv, event: BookingEventRecord, days?: number) {
 	const now = new Date();
+	const rules = await getBookingRules(getDb(env), event.id);
+	const timeOff = await getTimeOff(getDb(env), event.hostIds);
+	const horizon = Math.min(days ?? rules.windowDays, rules.windowDays);
+	const earliest = now.getTime() + rules.noticeMinutes * 60_000;
+	const before = rules.bufferBefore * 60_000;
+	const after = rules.bufferAfter * 60_000;
 	const today = zonedDateFields(now, event.timeZone);
 	today.setUTCHours(0, 0, 0, 0);
-	const end = new Date(now.getTime() + (days + 2) * 86_400_000);
-	const existing = await getDb(env).select().from(calendarEvents).where(and(inArray(calendarEvents.userId, event.hostIds), lt(calendarEvents.startsAt, end), or(gt(calendarEvents.endsAt, now), ne(calendarEvents.repeat, "none")), or(isNull(calendarEvents.responseStatus), ne(calendarEvents.responseStatus, "needs-action"))));
+	const end = new Date(now.getTime() + (horizon + 2) * 86_400_000);
+	// A day back: a meeting that just ended still asks for its rest time and counts for today's limit.
+	const since = new Date(now.getTime() - 86_400_000);
+	const existing = await getDb(env).select().from(calendarEvents).where(and(inArray(calendarEvents.userId, event.hostIds), lt(calendarEvents.startsAt, end), or(gt(calendarEvents.endsAt, since), ne(calendarEvents.repeat, "none")), or(isNull(calendarEvents.responseStatus), ne(calendarEvents.responseStatus, "needs-action"))));
 	// Moved/extra occurrences block at their override time: one map for the whole host set, in D1-safe chunks.
 	const overridesById = new Map<string, BookingOverride[]>();
 	if (existing.length) {
@@ -113,17 +125,27 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 			}
 		}
 	}
+	const booked = new Map<string, number>();
+	if (rules.dailyLimit) {
+		for (const row of existing) {
+			// One row per host: counting the first host counts each booking once.
+			if (row.userId !== event.hostIds[0] || !row.description.startsWith(BOOKED_PREFIX) || !row.title.startsWith(`${event.name} com `)) continue;
+			const date = zonedDateFields(row.startsAt, event.timeZone).toISOString().slice(0, 10);
+			booked.set(date, (booked.get(date) ?? 0) + 1);
+		}
+	}
 	const slots: { startsAt: string; endsAt: string; localDate: string; time: string }[] = [];
-	for (let offset = 0; offset < days; offset++) {
+	for (let offset = 0; offset < horizon; offset++) {
 		const day = new Date(today);
 		day.setUTCDate(day.getUTCDate() + offset);
 		if (!event.weekdays.includes(day.getUTCDay())) continue;
 		const localDate = day.toISOString().slice(0, 10);
-		for (const range of event.timeRanges) for (let minute = timeToMinutes(range.startTime); minute + event.durationMinutes <= timeToMinutes(range.endTime); minute += 15) {
+		if (isDayOff(localDate, timeOff) || (rules.dailyLimit && (booked.get(localDate) ?? 0) >= rules.dailyLimit)) continue;
+		for (const range of event.timeRanges) for (let minute = timeToMinutes(range.startTime); minute + event.durationMinutes <= timeToMinutes(range.endTime); minute += rules.stepMinutes) {
 			const time = `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 			const slot = slotFromLocalDate(event, localDate, time);
-			if (!slot || slot.startsAt.getTime() < now.getTime() + 60 * 60_000) continue;
-			if (existing.some((calendarEvent) => repeatsDuring(calendarEvent, slot.startsAt, slot.endsAt, overridesById.get(calendarEvent.id)))) continue;
+			if (!slot || slot.startsAt.getTime() < earliest) continue;
+			if (existing.some((calendarEvent) => repeatsDuring(calendarEvent, new Date(slot.startsAt.getTime() - before), new Date(slot.endsAt.getTime() + after), overridesById.get(calendarEvent.id)))) continue;
 			slots.push({ startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString(), localDate, time });
 		}
 	}

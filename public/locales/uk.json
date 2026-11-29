@@ -3120,5 +3120,20 @@
 	"calendar.home.setup": "To get started",
 	"calendar.home.stepCreate": "Create a booking type",
 	"calendar.home.stepActivate": "Turn a booking type on",
-	"calendar.home.stepShare": "Share the link and receive a booking"
+	"calendar.home.stepShare": "Share the link and receive a booking",
+	"booking.rules.title": "Rules",
+	"booking.rules.notice": "Minimum notice",
+	"booking.rules.window": "How far ahead",
+	"booking.rules.step": "A new time every",
+	"booking.rules.before": "Free time before",
+	"booking.rules.after": "Free time after",
+	"booking.rules.daily": "Bookings per day",
+	"booking.rules.noLimit": "No limit",
+	"booking.rules.none": "None",
+	"booking.rules.days": "{count} days",
+	"booking.rules.hours": "{count} hours",
+	"booking.timeOff.title": "Time off and holidays",
+	"booking.timeOff.hint": "No one can book on these days, in any of your booking types. Saved as soon as you add.",
+	"booking.timeOff.remove": "Remove {date}",
+	"booking.timeOff.failed": "The days off could not be saved or loaded."
 }

@@ -8,17 +8,18 @@ import { DEFAULT_FOLDER_COLOR } from "@/lib/folders/colors";
 import { normalizeCalendarColor } from "@/lib/calendar/colors";
 import { slugifyBookingName } from "@/lib/booking/utils";
 import { parseBookingHostIds } from "@/lib/booking/hosts";
+import { DEFAULT_BOOKING_RULES } from "@/lib/booking/rules-utils";
 
 export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
 export function emptyBookingForm(timeZone: string, currentUserId: string): BookingForm {
-	return { name: "", slug: "", description: "", color: DEFAULT_FOLDER_COLOR, hostIds: [currentUserId], durationMinutes: 30, location: "", weekdays: [1, 2, 3, 4, 5], startTime: "09:00", endTime: "17:00", timeRanges: [{ startTime: "09:00", endTime: "17:00" }], timeZone, enabled: true, confirmationSubject: "", confirmationBody: "", marketingListId: "", marketingNewList: "", marketingTags: "", marketingConsent: "", marketingDoubleOptIn: true };
+	return { name: "", slug: "", description: "", color: DEFAULT_FOLDER_COLOR, hostIds: [currentUserId], durationMinutes: 30, location: "", weekdays: [1, 2, 3, 4, 5], startTime: "09:00", endTime: "17:00", timeRanges: [{ startTime: "09:00", endTime: "17:00" }], timeZone, enabled: true, confirmationSubject: "", confirmationBody: "", marketingListId: "", marketingNewList: "", marketingTags: "", marketingConsent: "", marketingDoubleOptIn: true, rules: DEFAULT_BOOKING_RULES };
 }
 
 export function formFromEvent(event: BookingEvent): BookingForm {
 	let weekdays: number[] = [];
 	try { weekdays = JSON.parse(event.weekdays) as number[]; } catch { /* An invalid saved schedule remains editable. */ }
-	return { name: event.name, slug: event.slug, description: event.description ?? "", color: normalizeCalendarColor(event.color), hostIds: parseBookingHostIds(event.hostIds, event.userId), durationMinutes: event.durationMinutes, location: event.location, weekdays, startTime: event.startTime, endTime: event.endTime, timeRanges: parseBookingTimeRanges(event.timeRanges, { startTime: event.startTime, endTime: event.endTime }), timeZone: event.timeZone, enabled: event.enabled, confirmationSubject: event.confirmationSubject ?? "", confirmationBody: event.confirmationBody ?? "", marketingListId: event.marketingListId ?? "", marketingNewList: "", marketingTags: event.marketingTags ?? "", marketingConsent: event.marketingConsent ?? "", marketingDoubleOptIn: event.marketingDoubleOptIn ?? true };
+	return { name: event.name, slug: event.slug, description: event.description ?? "", color: normalizeCalendarColor(event.color), hostIds: parseBookingHostIds(event.hostIds, event.userId), durationMinutes: event.durationMinutes, location: event.location, weekdays, startTime: event.startTime, endTime: event.endTime, timeRanges: parseBookingTimeRanges(event.timeRanges, { startTime: event.startTime, endTime: event.endTime }), timeZone: event.timeZone, enabled: event.enabled, confirmationSubject: event.confirmationSubject ?? "", confirmationBody: event.confirmationBody ?? "", marketingListId: event.marketingListId ?? "", marketingNewList: "", marketingTags: event.marketingTags ?? "", marketingConsent: event.marketingConsent ?? "", marketingDoubleOptIn: event.marketingDoubleOptIn ?? true, rules: event.rules ?? DEFAULT_BOOKING_RULES };
 }
 
 export function bookingFormWithName(form: BookingForm, name: string): BookingForm {

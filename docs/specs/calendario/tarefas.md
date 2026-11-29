@@ -37,7 +37,7 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 - [x] 2.1 Desenho das telas: o dono decidiu seguir as capturas de referência, sem rodada de desenho próprio
 - [x] 2.1b Moldura nova: menu lateral, painel com cabeçalho, sai a coluna de próximos eventos
 - [x] 2.2 Calendário: disponíveis pintados, faixa de horas, dias fechados, linha de dia todo, lista, resumo, busca, semana começando na segunda (o aviso de conectar agenda externa entra na onda 6)
-- [ ] 2.3 Vários calendários
+- [x] 2.3 Calendários de agendamento sem limite: o dono explicou que falava dos tipos de reunião, que já não têm limite. Agendas separadas (Trabalho, Pessoal) ficaram de fora a pedido dele
 - [x] 2.4 Cartões de tipos de reunião (busca, Todos/Ativos/Inativos, interruptor, link, abrir, compartilhar, duplicar)
 - [x] 2.5 Página pública com mês e horários lado a lado, visão em lista e janela de confirmação
 - [x] 2.5b Editor de tipo em painel lateral com abas (Detalhes, Disponibilidade, E-mails; Pagamentos, Perguntas, Avançado e Aparência entram com as funções delas)
