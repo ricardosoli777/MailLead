@@ -41,7 +41,7 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 - [x] 2.4 Cartões de tipos de reunião (busca, Todos/Ativos/Inativos, interruptor, link, abrir, compartilhar, duplicar)
 - [x] 2.5 Página pública com mês e horários lado a lado, visão em lista e janela de confirmação
 - [x] 2.5b Editor de tipo em painel lateral com abas (Detalhes, Disponibilidade, E-mails; Pagamentos, Perguntas, Avançado e Aparência entram com as funções delas)
-- [ ] 2.6 Painel inicial (com os números que já existem)
+- [x] 2.6 Painel inicial em Calendário > Início: reuniões em 7 dias, agendamentos em 30 dias, tipos ativos, link, próximos e passos pendentes. Visitas, conversão e receita entram quando forem medidas
 - [x] 2.7 Código iframe para páginas externas (R17): um tipo ou a lista, altura automática; só `/embed/` aceita iframe. Botão, janela flutuante e limite de domínios ficam para a onda 3
 - [x] 2.8 Formulário de agendamento vira contato do Marketing, com lista escolhida no tipo, aviso e proteção contra robôs (R9.2, R9.5, R9.6). Sem campanha própria: a campanha ou o funil usa a lista. A etiqueta de pagamento entra na onda 6
 

@@ -3056,5 +3056,18 @@
 	"booking.editor.marketingConfirmHint": "The person only joins the list after clicking the link sent to them. The meeting is booked either way.",
 	"public.confirmNews": "We also sent an e-mail to confirm whether you want our news.",
 	"booking.confirmDrafted": "The AI wrote the confirmation e-mail. Approve it in Marketing > Confirmação.",
-	"booking.confirmDraftFailed": "The confirmation e-mail was not written. The standard one is used."
+	"booking.confirmDraftFailed": "The confirmation e-mail was not written. The standard one is used.",
+	"calendar.menu.home": "Home",
+	"calendar.home.loading": "Loading…",
+	"calendar.home.failed": "The panel could not be loaded.",
+	"calendar.home.next7": "Meetings in the next 7 days",
+	"calendar.home.received30": "Bookings received in 30 days",
+	"calendar.home.activeTypes": "Active booking types",
+	"calendar.home.link": "Your booking page",
+	"calendar.home.upcoming": "Next bookings",
+	"calendar.home.none": "No upcoming bookings.",
+	"calendar.home.setup": "To get started",
+	"calendar.home.stepCreate": "Create a booking type",
+	"calendar.home.stepActivate": "Turn a booking type on",
+	"calendar.home.stepShare": "Share the link and receive a booking"
 }

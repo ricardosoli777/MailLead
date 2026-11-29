@@ -3086,5 +3086,18 @@
 	"booking.editor.marketingConfirmHint": "A pessoa só entra na lista depois de clicar no link que recebe. A reunião fica marcada de qualquer forma.",
 	"public.confirmNews": "Enviamos também um e-mail para você confirmar se quer receber nossas novidades.",
 	"booking.confirmDrafted": "A IA escreveu o e-mail de confirmação. Aprove em Marketing > Confirmação.",
-	"booking.confirmDraftFailed": "O e-mail de confirmação não foi escrito. Vale o texto padrão."
+	"booking.confirmDraftFailed": "O e-mail de confirmação não foi escrito. Vale o texto padrão.",
+	"calendar.menu.home": "Início",
+	"calendar.home.loading": "Carregando…",
+	"calendar.home.failed": "Não foi possível carregar o painel.",
+	"calendar.home.next7": "Reuniões nos próximos 7 dias",
+	"calendar.home.received30": "Agendamentos recebidos em 30 dias",
+	"calendar.home.activeTypes": "Tipos de reunião ativos",
+	"calendar.home.link": "Sua página de agendamento",
+	"calendar.home.upcoming": "Próximos agendamentos",
+	"calendar.home.none": "Nenhum agendamento por vir.",
+	"calendar.home.setup": "Para começar",
+	"calendar.home.stepCreate": "Criar um tipo de reunião",
+	"calendar.home.stepActivate": "Ativar um tipo de reunião",
+	"calendar.home.stepShare": "Divulgar o link e receber um agendamento"
 }
