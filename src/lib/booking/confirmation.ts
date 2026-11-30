@@ -1,3 +1,4 @@
+import { queueFormCampaign } from "./form-campaigns";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { domains, mailboxes, users } from "@/db/schema";
@@ -72,6 +73,9 @@ export async function sendBookingConfirmation(
 			scheduledAt: new Date(Date.now() + 5_000),
 			publicOrigin: input.publicOrigin,
 		});
+		if (input.uid) {
+			try { await queueFormCampaign(env, input.event.id, input.uid, input.event.userId); } catch (error) { console.error("Calendar campaign could not be queued", error); }
+		}
 		return true;
 	} catch (error) {
 		console.error("Booking confirmation failed", { eventId: input.event.id, error });

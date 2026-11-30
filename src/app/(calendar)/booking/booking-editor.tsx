@@ -23,6 +23,7 @@ import { BookingRulesCard, TimeOffCard } from "./booking-rules";
 import { BookingNotifyCard } from "./booking-notify";
 import { BookingOptionsCard } from "./booking-options";
 import { SavedScheduleCard, SpecificDatesCard } from "./booking-hours";
+import { CalendarFormPicker } from "./calendar-form-picker";
 import { FormBuilder } from "@/components/forms/form-builder";
 
 const TABS = [
@@ -117,7 +118,7 @@ export function BookingEditor({ form, open, editingId, username, hosts, canManag
 								<label className={labelClass} htmlFor="booking-location">{t("booking.editor.location")}</label>
 								<Input id="booking-location" value={form.location} onChange={(event) => onChange({ ...form, location: event.target.value })} placeholder={t("booking.editor.locationPlaceholder")} maxLength={240} />
 							</div>
-							<BookingOptionsCard canCharge={canCharge} options={form.options} durationMinutes={form.durationMinutes} onChange={(options) => onChange({ ...form, options })} />
+							<BookingOptionsCard canCharge={!form.calendarFormId && canCharge} options={form.options} durationMinutes={form.durationMinutes} onChange={(options) => onChange({ ...form, options })} />
 							<div className={cardClass}>
 								<p className={labelClass}>{t("booking.editor.host")}</p>
 								<div className="space-y-2">{form.hostIds.map((id) => { const host = hosts.find((item) => item.id === id); const isCurrentUser = id === currentUserId; return <div key={id} className="flex items-center gap-3 rounded-xl bg-neutral-50 px-3 py-2">{host ? <BookingHostAvatar host={host} currentUserId={currentUserId} /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-neutral-500"><UserRound className="h-4 w-4" /></span>}<span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-neutral-900">{host?.name || t("booking.editor.unavailableUser")}{isCurrentUser ? t("booking.editor.you") : ""}</span><span className="block truncate text-xs text-neutral-500">{host?.email}</span></span>{!isCurrentUser && <button type="button" onClick={() => onChange({ ...form, hostIds: form.hostIds.filter((hostId) => hostId !== id) })} className="text-xs font-medium text-neutral-500 hover:text-red-600">{t("resend.remove")}</button>}</div>; })}</div>
@@ -158,17 +159,19 @@ export function BookingEditor({ form, open, editingId, username, hosts, canManag
 						{tab === "form" && <div className={clsx(cardClass, "space-y-4")}>
 							<p className={labelClass}>{t("booking.editor.tab.form")}</p>
 							<p className="text-xs text-neutral-500">{t("formBuilder.bookingHint")}</p>
-							<FormBuilder fields={form.intake.fields} onChange={(fields) => onChange({ ...form, intake: { ...form.intake, fields } })}
-								whatsapp={marketingLists ? { value: form.intake.whatsapp, onChange: (whatsapp) => onChange({ ...form, intake: { ...form.intake, whatsapp } }) } : undefined} />
+							<CalendarFormPicker form={form} onChange={onChange} />
+							{!form.calendarFormId && <FormBuilder fields={form.intake.fields} onChange={(fields) => onChange({ ...form, intake: { ...form.intake, fields } })}
+								whatsapp={marketingLists ? { value: form.intake.whatsapp, onChange: (whatsapp) => onChange({ ...form, intake: { ...form.intake, whatsapp } }) } : undefined} />}
 						</div>}
-						{tab === "emails" && <div className={clsx(cardClass, "space-y-4")}>
+						{tab === "emails" && form.calendarFormId && <p className="text-sm text-neutral-500">A confirmação vem do formulário selecionado. Edite-a em Calendário &gt; Formulários de reserva.</p>}
+						{tab === "emails" && <fieldset disabled={!!form.calendarFormId} className={clsx(cardClass, "space-y-4")}>
 							<p className={labelClass}>{t("booking.editor.confirmation")}</p>
 							<p className="text-xs text-neutral-500">{t("booking.editor.confirmationHint")}</p>
 						<label className="block text-sm font-medium text-neutral-700">{t("booking.editor.confirmationSubject")}<Input value={form.confirmationSubject} onChange={(event) => onChange({ ...form, confirmationSubject: event.target.value })} placeholder={builtIn.subject} maxLength={CONFIRMATION_SUBJECT_MAX} className="mt-2" /></label>
 						<label className="block text-sm font-medium text-neutral-700">{t("booking.editor.confirmationBody")}<Textarea ref={confirmationBodyRef} value={form.confirmationBody} onChange={(event) => onChange({ ...form, confirmationBody: event.target.value })} placeholder={builtIn.body} maxLength={CONFIRMATION_BODY_MAX} rows={10} className="mt-2 resize-y" /></label>
 						{(!form.confirmationSubject || !form.confirmationBody) && <Button type="button" variant="outline" onClick={() => onChange({ ...form, confirmationSubject: form.confirmationSubject || builtIn.subject, confirmationBody: form.confirmationBody || builtIn.body })} className="h-8 rounded-full px-3 text-xs">{t("booking.editor.confirmationUseDefault")}</Button>}
 						<div><p className="text-xs font-medium text-neutral-700">{t("booking.editor.confirmationPlaceholders")}</p><div className="mt-2 flex flex-wrap gap-1.5">{BOOKING_TEMPLATE_PLACEHOLDERS.map((name) => <button key={name} type="button" onClick={() => insertPlaceholder(name)} className="rounded-full bg-neutral-100 px-2.5 py-1 font-mono text-xs text-neutral-700 hover:bg-neutral-200">{`{${name}}`}</button>)}</div></div>
-						</div>}
+						</fieldset>}
 						{tab === "emails" && <BookingNotifyCard notify={form.notify} onChange={(notify) => onChange({ ...form, notify })} />}
 					</div>
 				</div>

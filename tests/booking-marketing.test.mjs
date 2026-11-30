@@ -82,8 +82,9 @@ test("a request without the marketing fields changes nothing, and a new list is 
 	assert.deepEqual((await contacts(db))[0].lists, ["Mentoria"]);
 });
 
-test("by default the person joins only after confirming, and is not asked twice", async () => {
+test("when double opt-in is enabled the person joins only after confirming, and is not asked twice", async () => {
 	const db = database();
+	await booking.saveBookingMarketing(db, "book_1", booking.parseBookingMarketingInput({ marketingDoubleOptIn: true }));
 	mails.length = 0;
 	assert.deepEqual(await booking.recordBookingContact(db, person), { confirm: true });
 	assert.deepEqual(await contacts(db), []);
@@ -111,6 +112,7 @@ test("answers stay on the contact, and an unproven booking never replaces a kept
 
 test("a confirmed booking records the WhatsApp permission and the answers", async () => {
 	const db = database();
+	await booking.saveBookingMarketing(db, "book_1", booking.parseBookingMarketingInput({ marketingDoubleOptIn: true }));
 	mails.length = 0;
 	await booking.recordBookingContact(db, { ...person, fields: { empresa: "ACME" }, whatsapp: { phone: "5511999999999", text: "Aceito WhatsApp" } });
 	assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM marketing_whatsapp").get().n, 0);
@@ -118,3 +120,9 @@ test("a confirmed booking records the WhatsApp permission and the answers", asyn
 	assert.deepEqual({ ...db.sqlite.prepare("SELECT phone, text FROM marketing_whatsapp").get() }, { phone: "5511999999999", text: "Aceito WhatsApp" });
 	assert.deepEqual(JSON.parse(db.sqlite.prepare("SELECT fields FROM marketing_contacts").get().fields), { empresa: "ACME" });
 });
+
+ test("booking double opt-in is disabled unless explicitly enabled", async () => {
+ const db = database();
+ assert.deepEqual(await booking.recordBookingContact(db, person), { confirm: false });
+ assert.equal((await contacts(db)).length, 1);
+ });

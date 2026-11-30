@@ -120,7 +120,7 @@ Estados: **Implementado** = há caminho funcional no código/tarefa concluída; 
 | Agendas de disponibilidade, exceções e folgas | **Implementado, comparação pendente** | `src/lib/booking/hours.ts`, `availability.ts`, `rules.ts`; Onda 3 marcada concluída em `tarefas.md`. Comparar precedência e UX com prints 04, 11, 42 e 43. |
 | Reservas, ações do anfitrião, cancelar/remarcar/excluir | **Implementado parcialmente, aceite pendente** | `src/app/(calendar)/calendar/bookings/page.tsx`, `src/app/api/booking/bookings/[id]/route.ts`, `src/lib/booking/bookings.ts`; cancelamento e exclusão de reserva cancelada sem pagamento ativo. Reserva paga e pagamento pendente preservam o histórico. |
 | Reserva pública, perguntas, incorporação | **Implementado, aceite visual/fluxo pendente** | `src/app/book/[userId]/page.tsx`, `src/app/book/[userId]/[eventId]/page.tsx`, `src/lib/booking/intake.ts`, `embed-utils.ts`; ainda revisar perguntas e estados finais sem submeter dados reais. |
-| Construtor de formulários em Calendário | **Parcial; paridade completa pendente** | O editor de perguntas por tipo já monta campos específicos para a reserva. Rica decidiu ter a experiência própria dentro de Calendário, com recursos do construtor de Marketing e integração às mesmas listas/campanhas. Expandir esse editor sem deslocar a gestão de reservas para Marketing. |
+| Construtor de formulários em Calendário | **Implementado; biblioteca reutilizável** | `/calendar/forms` monta os mesmos campos do construtor compartilhado, com prévia local, CRUD, cobrança, confirmação, campanha por automação e URL de obrigado. Os tipos selecionam um formulário salvo; campos antigos podem ser copiados para a biblioteca. Rica decidiu ter a experiência própria dentro de Calendário, com recursos do construtor de Marketing e integração às mesmas listas/campanhas. Expandir esse editor sem deslocar a gestão de reservas para Marketing. |
 | Landing page do anfitrião/tipos | **Parcial; editor visual ausente** | Há páginas públicas e apresentação de tipos, mas não foi localizado editor por secções. `docs/specs/calendario/tarefas.md` mantém editor de site na Onda 7. Usar direção de landing page aprovada por Rica; não copiar temas do TidyCal. Prints 05, 22, 41, 55 e 56 são referência funcional. |
 | Página externa de obrigado após reserva/pagamento | **Ausente** | Editor de tipos não tem URL de redirecionamento pós-confirmação. `src/lib/booking/confirmation.ts` trata confirmação; `src/lib/booking/payments/fulfill.ts` confirma pagamento pelo webhook. Criar requisito próprio na Wave B; nunca confiar no retorno do navegador Stripe como confirmação. |
 | Email de confirmação, lembretes e alterações | **Implementado, validar visualmente** | Nova área `src/app/(calendar)/calendar/emails/` para editar confirmação, lembrete, cancelamento, remarcação, pedido/recusa e acompanhamento por tipo, com variáveis, prévia e salvamento dedicado em `/api/booking/[eventId]/emails`. Usa os mecanismos próprios de templates de reserva (`confirmation-templates` e `booking_rules`); não usa campanhas de Marketing. |
@@ -186,7 +186,7 @@ Manter as ondas atuais em `docs/specs/calendario/tarefas.md`; este mapa altera p
 - [ ] B4 Avaliar reviews e prova social: coleta, publicação moderada, respostas/solicitação sem compartilhar booking/contact data automaticamente.
 - [ ] B5 Reservas: busca, estados, ações, detalhes, filtros, exportação e empty states alinhados às tarefas de anfitrião sem receita/produtos. Excluir permanentemente reserva somente depois de cancelada; pagamentos pendentes ou pagos preservam o histórico.
 - [ ] B6 Página externa de obrigado por tipo, opcional; só encaminhar depois da confirmação verdadeira de reserva/pagamento, com retorno interno seguro e regras explícitas para remarcação e iframe.
-- [ ] B7 Criar construtor de formulários próprio em Calendário com paridade funcional com os formulários de Marketing e campos de reserva; compartilhar contatos, listas, segmentação e campanhas pelo mecanismo comum, mantendo edição e navegação no Calendário.
+- [x] B7 Criar construtor de formulários próprio em Calendário com paridade funcional com os formulários de Marketing e campos de reserva; compartilhar contatos, listas, segmentação e campanhas pelo mecanismo comum, mantendo edição e navegação no Calendário.
 - [x] B8 Criar construtor próprio de emails operacionais do Calendário para confirmação, lembretes, cancelamento, remarcação e acompanhamento, com variáveis, prévia e editor por tipo de agendamento. Mensagens transacionais continuam separadas das campanhas promocionais.
 - [x] B9 Ajustar a grade do calendário à altura útil da janela e às telas menores: semana/dia redimensionam a escala horária, mês ocupa a altura disponível e listas mantêm rolagem interna.
 
@@ -236,6 +236,30 @@ Stripe avulso permanece no escopo: decisão registrada em `docs/specs/calendario
 - https://help.tidycal.com/article/686-booking-type — local do redirect em Advanced → Notifications.
 - MailLead: `docs/specs/calendario/{requisitos,design,tarefas}.md` e `src/app/(calendar)/`, `src/app/book/`, `src/lib/booking/`.
 
-## Corre??o de escopo ? 2026-11-30
+## Correção de escopo ? 2026-11-30
 
-Rica esclareceu que pediu construtor de formul?rios, n?o de emails. A entrega anterior B8 foi uma interpreta??o equivocada. O menu do Calend?rio agora prioriza Formul?rios de reserva, com o FormBuilder compartilhado, dados pr?prios de cada tipo de agendamento, listas, tags e dupla confirma??o opcional desativada por padr?o. Templates operacionais de email existentes n?o representam a entrega solicitada.
+Rica esclareceu que pediu construtor de formulários, não de emails. A entrega anterior B8 foi uma interpretação equivocada. O editor de emails existente não representa a entrega solicitada; a biblioteca de formulários abaixo substitui a tela inicial que apenas editava perguntas por agendamento.
+
+## Formulários reutilizáveis do Calendário ? decisão de Rica, 2026-11-30
+
+Esta decisão substitui a entrega que apenas editava campos vinculados diretamente a cada agendamento. Implementação em 2026-11-30: biblioteca independente em `/calendar/forms`, com seleção por tipo de reunião.
+
+- [x] Biblioteca própria de formulários: criar, listar, visualizar, editar e excluir na mesma seção do Calendário. Formulários independentes e reutilizáveis em vários tipos de reunião.
+- [x] Tipos de reunião selecionam formulário, lista e campanha/automação opcional. Não exigir procurar o formulário em outra seção.
+- [x] Formulário oferece cobrança opcional com Stripe existente; configuração de valor/moeda e validação da integração. Nunca considerar pagamento confirmado apenas pelo retorno do navegador.
+- [x] Pós-envio: somente email de confirmação ou confirmação seguida da campanha escolhida. Cobrança aguarda confirmação do pagamento antes de iniciar o fluxo de reserva confirmada. Evitar duplicidade em reenvios/webhooks.
+- [x] Página de obrigado: URL externa configurável no formulário, compatível com confirmação e campanha; em reservas pagas só mostrar após confirmação do pagamento. Sem URL, usar confirmação padrão do app.
+- [x] Dupla confirmação desativada por padrão, ativada somente quando escolhido.
+- [x] Excluir formulário não exclui reuniões nem reservas; tratar vínculos existentes explicitamente.
+
+Loop de entrega: persistência e migração dos campos atuais; biblioteca e seleção no tipo de reunião; cobrança/retorno; confirmação/campanha; página de obrigado; conferência da jornada completa. Não marcar como concluído com apenas rótulos ou cards.
+
+### Evidências de implementação e limites
+
+- Persistência: linhas `library-form:`, `library-link:` e outbox `form-campaign:` na tabela JSON `booking_rules` existente e coberta pelo backup. Nenhuma alteração de schema ou migração de tabela necessária; Drizzle mantém suporte aos três dialetos.
+- Tipos e formulários anteriores conservam seus campos. Copiar campos de uma reunião existente cria uma nova definição; vincular é uma decisão explícita na reunião.
+- Excluir formulário vinculado retorna conflito e instrui trocar a seleção das reuniões. Nenhuma reserva é removida.
+- Confirmação usa o remetente transacional do anfitrião. Campanha significa automação ativa da lista selecionada; filas respeitam consentimento, bloqueio, descadastro e uma passagem por contato/fluxo. Uma fila aguarda elegibilidade por até 30 dias e é processada no ciclo de cinco minutos. Outras automações da lista conservam gatilhos independentes.
+- Retorno de pagamento usa session_id apenas como identificação e consulta o status validado pelo webhook no servidor; nunca transforma result=success em prova de pagamento. Valor/moeda do checkout continuam registrados na cobrança original.
+- Prévia de campos é interativa e não envia nem cobra. O link público completo é o da reunião vinculada, acessível pelo card na mesma seção.
+- 85 testes direcionados passaram: biblioteca/API, reutilização, isolamento, campanhas, confirmação, reservas e pagamentos. Lint/typecheck dos arquivos modificados sem erros; aviso preexistente de imagem na página pública.

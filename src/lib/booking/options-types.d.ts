@@ -1,6 +1,8 @@
 /** Choices a booking type offers beyond its main duration and place. */
 export type BookingOptions = {
 	/** Other lengths the guest may pick, in minutes. */
+	thankYouUrl?: string;
+	campaignId?: string;
 	durations: number[];
 	/** Other places the guest may pick. */
 	locations: string[];

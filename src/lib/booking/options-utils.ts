@@ -15,6 +15,7 @@ export function readOptions(input: unknown): BookingOptions {
 		? [...new Set(value.locations.filter((place): place is string => typeof place === "string").map((place) => place.replace(/\s+/g, " ").trim().slice(0, LOCATION_MAX)).filter(Boolean))].slice(0, MAX_LOCATIONS)
 		: [];
 	return {
+		...(typeof value.campaignId === "string" ? { campaignId: value.campaignId.slice(0, 80) } : {}),
 		durations,
 		locations,
 		seats: SEAT_OPTIONS.includes(value.seats as number) ? (value.seats as number) : 1,

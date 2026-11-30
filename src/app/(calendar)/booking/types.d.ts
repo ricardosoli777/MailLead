@@ -6,6 +6,7 @@ import type { SpecificDate } from "@/lib/booking/hours-types";
 import type { BookingTimeRange } from "@/lib/booking/types";
 
 export type BookingEvent = {
+	calendarFormId?: string;
 	id: string;
 	userId: string;
 	name: string;
@@ -39,6 +40,7 @@ export type BookingEvent = {
 };
 
 export type BookingForm = {
+	calendarFormId?: string;
 	name: string;
 	slug: string;
 	description: string;

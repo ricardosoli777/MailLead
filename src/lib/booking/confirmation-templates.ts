@@ -1,3 +1,4 @@
+import { eventCalendarForm } from "./form-library";
 import { eq, inArray } from "drizzle-orm";
 import type { getDb } from "@/db";
 import { bookingConfirmationTemplates } from "@/db/schema";
@@ -21,7 +22,9 @@ export async function getConfirmationTemplates(db: Db, eventIds: string[]): Prom
 			.select({ eventId: bookingConfirmationTemplates.eventId, subject: bookingConfirmationTemplates.subject, body: bookingConfirmationTemplates.body })
 			.from(bookingConfirmationTemplates)
 			.where(inArray(bookingConfirmationTemplates.eventId, eventIds));
-		return new Map(rows.map((row) => [row.eventId, { subject: row.subject, body: row.body }]));
+		const result = new Map(rows.map((row) => [row.eventId, { subject: row.subject, body: row.body }]));
+		for (const eventId of eventIds) { const form = await eventCalendarForm(db, eventId); if (form) result.set(eventId, { subject: form.confirmationSubject, body: form.confirmationBody }); }
+		return result;
 	} catch (error) {
 		if (isMissingTableError(error)) return new Map();
 		throw error;

@@ -55,7 +55,7 @@ test("the follow-up goes within a day of its moment, never when off", () => {
 
 test("saved settings are cleaned", () => {
 	assert.deepEqual(lib.readNotify(undefined).reminders, [1440, 60]);
-	assert.deepEqual(lib.readNotify({ reminders: [60, 7, 60, 1440, 30, 15], followUpHours: 5 }), { reminders: [1440, 60, 30], followUpHours: 0, followUpSubject: "", followUpBody: "" });
+	assert.deepEqual(lib.readNotify({ reminders: [60, 7, 60, 1440, 30, 15], followUpHours: 5 }), { ...lib.DEFAULT_NOTIFY, reminders: [1440, 60, 30], followUpHours: 0, followUpSubject: "", followUpBody: "" });
 	assert.equal(lib.readNotify({ followUpSubject: "a\nb" }).followUpSubject, "a b");
 });
 

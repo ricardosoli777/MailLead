@@ -1,3 +1,4 @@
+import { runFormCampaigns } from "./form-campaigns";
 /**
  * Reminders before a booking and the thank-you after it, from the five-minute cron. Each message is claimed by
  * inserting its row in booking_messages first, so overlapping runs never send it twice; a canceled booking, or one
@@ -42,6 +43,7 @@ async function concludeBookings(env: CloudflareEnv, db: ReturnType<typeof getDb>
 
 export async function runBookingReminders(env: CloudflareEnv, now = new Date()): Promise<number> {
 	const db = getDb(env);
+	try { await runFormCampaigns(env, now.getTime()); } catch (error) { console.error("Calendar campaigns deferred", error); }
 	const seconds = Math.floor(now.getTime() / 1000);
 	let candidates: Booking[];
 	try {

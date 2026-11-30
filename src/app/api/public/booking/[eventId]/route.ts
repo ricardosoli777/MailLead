@@ -168,6 +168,7 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 				fields: answers.values,
 				whatsapp: whatsapp && allowsWhatsApp ? { phone: whatsapp, text: intake.whatsapp.text } : undefined,
 				awaitingPayment: !!price,
+				deferredCampaignId: choices.campaignId,
 				sendConfirmation: (to, token, listId) => sendConfirmationMail(getEnv(), db, to, `agendamento ${found.event.name}`, token, [["booking", found.event.id], ["list", listId]]),
 			})).confirm;
 		}
@@ -190,5 +191,5 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 			return NextResponse.json({ awaitingPayment: true, checkoutUrl, confirmMarketing });
 		} catch { return NextResponse.json({ error: text.paymentFailed }, { status: 503 }); }
 	}
-	return NextResponse.json({ booked: true, pending, confirmMarketing, startsAt: slot.startsAt, endsAt: slot.endsAt });
+	return NextResponse.json({ booked: true, pending, confirmMarketing, thankYouUrl: pending ? "" : choices.thankYouUrl || "", startsAt: slot.startsAt, endsAt: slot.endsAt });
 }

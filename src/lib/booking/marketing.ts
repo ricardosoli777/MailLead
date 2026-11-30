@@ -64,7 +64,7 @@ export async function recordBookingContact(db: D1Database, input: BookingContact
 	const name = input.name.trim().slice(0, 120);
 	const source = `agendamento ${input.eventName}`;
 	// Kept until they confirm; for a contact already there, markBookingEvent renews it.
-	const tags = [...new Set([...(input.awaitingPayment ? ["pagamento-pendente"] : [FREE_BOOKING_TAG, BOOKING_MADE_TAG]), ...settings.tags])];
+	const tags = [...new Set([...(input.awaitingPayment ? ["pagamento-pendente"] : [FREE_BOOKING_TAG, BOOKING_MADE_TAG]), ...settings.tags, ...(input.deferredCampaignId ? [`calendar-defer:${input.deferredCampaignId.toLowerCase()}`] : [])])];
 	const fields = cleanFields(input.fields);
 	if (settings.doubleOptIn && listId) {
 		// Someone already receiving from this list has nothing to confirm.

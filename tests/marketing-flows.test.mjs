@@ -532,3 +532,16 @@ test("an empty WhatsApp step is not ready, and a button keeps its own colour wit
 	assert.match(html, /background-color:#ffee00;color:#202124/);
 	assert.match(html, /background-color:#0b57d0;color:#ffffff/);
 });
+
+
+test("calendar-selected campaigns wait for the confirmation outbox instead of list auto-enrollment", async () => {
+ const { db, id, join: enter, sent, tick } = await setup([email("mail1")]);
+ await flows.activateFlow(db, id, NOW);
+ await enter("ana@gmail.com", NOW + 1000, { tags: [`calendar-defer:${id.toLowerCase()}`] });
+ await tick(NOW + 2000);
+ assert.equal(sent.length, 0);
+ const contact = db.sqlite.prepare("SELECT id FROM marketing_contacts WHERE email = 'ana@gmail.com'").get();
+ db.sqlite.prepare("INSERT INTO marketing_flow_runs (flow_id, contact_id, step_id, status, next_check_at, created_at) VALUES (?, ?, 'mail1', 'active', ?, ?)").run(id, contact.id, NOW + 3000, NOW + 3000);
+ await tick(NOW + 4000);
+ assert.equal(sent.length, 1);
+});

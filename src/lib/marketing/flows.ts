@@ -158,8 +158,9 @@ async function enroll(db: D1Database, flow: Row, now: number): Promise<void> {
 		: "?5 = '' AND m.created_at >= ?6";
 	await db.prepare(`INSERT OR IGNORE INTO marketing_flow_runs (flow_id, contact_id, step_id, status, next_check_at, created_at)
 		SELECT ?1, c.id, ?2, 'active', ?3, ?3 FROM marketing_list_members m JOIN marketing_contacts c ON c.id = m.contact_id
-		WHERE m.list_id = ?4 AND ${ELIGIBLE} AND ${since}`)
-		.bind(flow.id, first, now, flow.list_id, flow.trigger_tag, flow.activated_at ?? now).run();
+		WHERE m.list_id = ?4 AND ${ELIGIBLE} AND ${since}
+		AND NOT EXISTS (SELECT 1 FROM marketing_contact_tags deferred WHERE deferred.contact_id = c.id AND deferred.tag = ?7)`)
+		.bind(flow.id, first, now, flow.list_id, flow.trigger_tag, flow.activated_at ?? now, `calendar-defer:${flow.id.toLowerCase()}`).run();
 }
 
 /** Reaching the goal ends the passage and drops what was still queued for that person. */

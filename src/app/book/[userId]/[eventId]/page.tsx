@@ -151,6 +151,7 @@ export default function PublicBookingEventPage() {
 				setCheckoutUrl(url.href);
 				return;
 			}
+			if (result.thankYouUrl && !result.pending) { const url = new URL(result.thankYouUrl); if (["https:", "http:"].includes(url.protocol)) { window.location.assign(url.href); return; } }
 			setAskedToConfirm(!!result.confirmMarketing);
 			setPending(!!result.pending);
 			setDone(true);

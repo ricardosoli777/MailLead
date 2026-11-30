@@ -10,6 +10,7 @@ export type BookingContact = {
 	email: string;
 	noticeText: string;
 	awaitingPayment?: boolean;
+	deferredCampaignId?: string;
 	/** Answers to the type's questions, kept on the contact. */
 	fields?: Record<string, string>;
 	/** Present only after submission with a visible WhatsApp notice (or a legacy opt-in). */

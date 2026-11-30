@@ -51,7 +51,7 @@ export async function saveBookingRules(db: Db, eventId: string, userId: string, 
 
 export async function removeBookingRules(db: Db, eventId: string) {
 	try {
-		await db.delete(bookingRules).where(inArray(bookingRules.key, [eventKey(eventId), intakeKey(eventId), datesKey(eventId), scheduleLinkKey(eventId), notifyKey(eventId), optionsKey(eventId)]));
+		await db.delete(bookingRules).where(inArray(bookingRules.key, [eventKey(eventId), intakeKey(eventId), datesKey(eventId), scheduleLinkKey(eventId), notifyKey(eventId), optionsKey(eventId), `library-link:${eventId}`]));
 	} catch (error) {
 		if (!isMissingTableError(error)) throw error;
 	}

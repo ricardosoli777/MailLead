@@ -23,7 +23,7 @@ export { POST as postStripeWebhook } from "./src/app/api/public/payments/stripe/
 export * as stripeAdmin from "./src/app/api/booking/payments/stripe/route.ts";
 export { setTestEnv } from "@/lib/cloudflare";
 export { reconcilePaidContact } from "./src/lib/booking/payments/marketing.ts";
-export { recordBookingContact } from "./src/lib/booking/marketing.ts";
+export { recordBookingContact, saveBookingMarketing } from "./src/lib/booking/marketing.ts";
 export { confirmSubscription } from "./src/lib/marketing/capture.ts";
 `, resolveDir: root, sourcefile: "booking-payments-entry.ts" }, outfile: join(directory, "entry.mjs"), bundle: true, platform: "node", format: "esm", target: "node24", tsconfig: join(root, "tsconfig.json"), packages: "external", logLevel: "silent", plugins: [{ name:"payment-runtime-fixture", setup(builder) {
 	builder.onResolve({filter:/^(@\/lib\/cloudflare|@\/lib\/auth\/cookies|next\/server)$/}, (args)=>({path:args.path,namespace:"payment-fixture"}));
@@ -225,6 +225,7 @@ test("a payment before double opt-in gets the paid tag only after consent, witho
 	const marketing=new lib.SqliteDatabase(":memory:");t.after(()=>marketing.db.close());
 	for(const file of readdirSync(join(root,"drizzle-marketing")).sort()) marketing.db.exec(readFileSync(join(root,"drizzle-marketing",file),"utf8"));
 	env.MARKETING_DB=marketing;
+	await lib.saveBookingMarketing(marketing,"event-1",{listId:"",newList:"",tags:[],consentText:"",doubleOptIn:true});
 	let consentToken="";
 	await lib.recordBookingContact(marketing,{eventId:"event-1",eventName:"Intro",name:"Ana",email:"ana@example.com",noticeText:"Aceito receber",awaitingPayment:true,sendConfirmation:async(_to,token)=>{consentToken=token;}});
 	const row=await reserve(env);

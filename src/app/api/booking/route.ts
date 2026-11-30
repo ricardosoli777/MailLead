@@ -1,3 +1,4 @@
+import { prepareCalendarForm, saveCalendarFormLink, withCalendarFormLinks, validateFormCampaign } from "@/lib/booking/form-library";
 import { and, eq } from "drizzle-orm";
 import { isUniqueConstraintError } from "@/lib/database-errors";
 import { NextResponse } from "next/server";
@@ -41,7 +42,7 @@ export async function GET(request: Request) {
 	events = await withOptions(db, await withNotify(db, await withHours(db, await withIntake(db, await withBookingRules(db, events)))));
 	const [currentUser] = await db.select({ avatarKey: users.avatarKey }).from(users).where(eq(users.id, user.id)).limit(1);
 	const canManageHosts = user.role === "admin";
-	return NextResponse.json({ events, username, currentUser: { id: user.id, name: user.name, email: user.email, hasAvatar: !!currentUser?.avatarKey }, canCharge: user.isPrimaryAdmin, canManageHosts, hosts: canManageHosts ? await listBookingHostCandidates(db, user.id) : [], marketingLists: marketing ? await listMailingLists(marketing) : null });
+	return NextResponse.json({ events: await withCalendarFormLinks(db, events), username, currentUser: { id: user.id, name: user.name, email: user.email, hasAvatar: !!currentUser?.avatarKey }, canCharge: user.isPrimaryAdmin, canManageHosts, hosts: canManageHosts ? await listBookingHostCandidates(db, user.id) : [], marketingLists: marketing ? await listMailingLists(marketing) : null });
 }
 
 export async function POST(request: Request) {
@@ -51,7 +52,11 @@ export async function POST(request: Request) {
 	const denied = calendarAccessError(user);
 	if (denied) return denied;
 	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
-	const body = await request.json().catch(() => null);
+	let body: Record<string, unknown>;
+	try { body = await prepareCalendarForm(getDb(env), user.id, await request.json()); }
+	catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid form" }, { status: 400 }); }
+	const campaignError = await validateFormCampaign(user.isPrimaryAdmin ? env.MARKETING_DB : undefined, body);
+	if (campaignError) return NextResponse.json({ error: campaignError }, { status: 400 });
 	const paymentError = await paymentOptionsError(env, user, body);
 	if (paymentError) return NextResponse.json({ error: paymentError }, { status: 400 });
 	const input = parseBookingEventInput(body);
@@ -86,6 +91,7 @@ export async function POST(request: Request) {
 		if (notify !== undefined) await saveNotify(db, event.id, user.id, readNotify(notify));
 		const options = (body as { options?: unknown } | null)?.options;
 		if (options !== undefined) await saveOptions(db, event.id, user.id, readOptions(options));
+		await saveCalendarFormLink(db, event.id, user.id, body);
 		await saveHours(db, event.id, user.id, (body ?? {}) as { dates?: unknown; scheduleId?: unknown });
 		let [saved] = await withOptions(db, await withNotify(db, await withHours(db, await withIntake(db, await withBookingRules(db, await withConfirmationTemplates(db, [event]))))));
 		const marketing = user.isPrimaryAdmin ? env.MARKETING_DB : undefined;
@@ -94,7 +100,7 @@ export async function POST(request: Request) {
 			if (settings) await saveBookingMarketing(marketing, event.id, settings);
 			[saved] = await withBookingMarketing(marketing, [saved]);
 		}
-		return NextResponse.json({ event: saved, marketingLists: marketing ? await listMailingLists(marketing) : null });
+		return NextResponse.json({ event: (await withCalendarFormLinks(db, [saved]))[0], marketingLists: marketing ? await listMailingLists(marketing) : null });
 	} catch (error) {
 		if (isUniqueConstraintError(error)) return NextResponse.json({ error: "This event link is already in use." }, { status: 409 });
 		throw error;
