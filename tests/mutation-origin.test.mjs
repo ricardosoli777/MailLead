@@ -99,6 +99,7 @@ const EXEMPT = {
 	"public/manage/[token]/route.ts": "a guest with no account moves or cancels one booking; the secret token in the URL is the whole authority and no cookie is read",
 	"public/booking/[eventId]/code/route.ts": "public booking page asks for an e-mail code; rate limited, per-address cooldown, no cookie read",
 	"public/booking/[eventId]/waitlist/route.ts": "public booking page joins a waitlist; rate limited and capped, no cookie read",
+	"public/poll/[id]/route.ts": "a visitor with no account answers a meeting poll; the unguessable id in the URL is the authority, rate limited and capped, no cookie read",
 	"auth/login/route.ts": "pre-session credential endpoint (Turnstile and password), no cookie authority to ride",
 	"auth/register/route.ts": "pre-session sign-up (Turnstile / setup token)",
 	"auth/password-reset/request/route.ts": "pre-session, Turnstile protected",

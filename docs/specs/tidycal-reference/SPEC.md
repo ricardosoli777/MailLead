@@ -208,7 +208,7 @@ Manter as ondas atuais em `docs/specs/calendario/tarefas.md`; este mapa altera p
 - [ ] D2 Analytics/pixels somente com escolha de consentimento e opção de revogar; não carregar trackers antes da escolha aplicável.
 - [ ] D3 Lembretes SMS se Rica escolher provedor e regiões; confirmar custo e consentimento antes de conectar. WhatsApp permanece no escopo já existente; implementar automação SAIR com bloqueio persistente antes de anunciar.
 - [ ] D4 Equipes e rodízio, caso Rica confirme que vários anfitriões e regra de distribuição são necessários além de vários hosts por reserva já implementados.
-- [ ] D5 Enquetes de horário e importador Calendly; para TidyCal como fonte, mapear formatos exportáveis/API, campos, relações e duplicidade antes de definir migrador. Não migrar dado real sem fonte e aprovação selecionadas.
+- [ ] D5 Enquetes de horário e importador Calendly; para TidyCal como fonte, mapear formatos exportáveis/API, campos, relações e duplicidade antes de definir migrador. Não migrar dado real sem fonte e aprovação selecionadas. **Enquete construída em 2026-11-30** (`/calendar/polls`, link público `/poll/<id>`, guardada em `booking_rules`, só nome do votante, escolher cria evento sem enviar e-mail). Falta aceite. O importador Calendly não foi feito.
 
 **Loop D:** contrato primeiro → leitura-only preview da mudança → escolha dos dados → ensaio idempotente → executar sob aprovação → reconciliar origem/destino → relatório de campos não suportados.
 

@@ -60,6 +60,7 @@ export function CalendarMenu() {
 				{heading(t("calendar.menu.scheduling"))}
 				<MenuItem href="/calendar/home" label={t("calendar.menu.home")} icon={Activity} minimal={minimal} />
 				<MenuItem href="/calendar/bookings" label={t("calendar.menu.bookings")} icon={Users} minimal={minimal} />
+				<MenuItem href="/calendar/polls" label={t("calendar.menu.polls")} icon={Users} minimal={minimal} />
 				<MenuItem href="/calendar/forms" label={t("calendar.menu.forms")} icon={FileCode} minimal={minimal} />
 				<MenuItem href="/calendar/page-editor" label={t("calendar.menu.pageEditor")} icon={Globe2} minimal={minimal} />
 				<MenuItem href="/booking" label={t("calendar.menu.bookingTypes")} icon={Link2} minimal={minimal} />
