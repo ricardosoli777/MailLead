@@ -3120,7 +3120,7 @@
 	"booking.confirmDrafted": "A IA escreveu o e-mail de confirmação. Aprove em Marketing > Confirmação.",
 	"booking.confirmDraftFailed": "O e-mail de confirmação não foi escrito. Vale o texto padrão.",
 	"calendar.menu.home": "Início",
-	"calendar.menu.forms": "Formul?rios de reserva",
+	"calendar.menu.forms": "Formulários de reserva",
   "calendar.menu.emails": "Emails de agendamento",
 	"calendar.emails.title": "Construtor de emails de agendamento",
 	"calendar.emails.description": "Edite os emails operacionais de cada tipo de agendamento. Eles ficam separados das campanhas de Marketing.",
