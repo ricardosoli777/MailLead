@@ -3582,5 +3582,14 @@
 	"poll.closedNotice": "A votação foi encerrada.",
 	"poll.notAccepting": "Esta sondagem já não aceita respostas.",
 	"poll.tooMany": "Demasiadas tentativas. Aguarde um minuto.",
-	"poll.notFound": "Esta sondagem não existe ou foi apagada."
+	"poll.notFound": "Esta sondagem não existe ou foi apagada.",
+	"tracking.title": "Analytics e píxeis",
+	"tracking.hint": "Usados nas suas páginas de marcação, apenas depois de o visitante aceitar.",
+	"tracking.saved": "Guardado.",
+	"tracking.invalid": "Confirme os identificadores: G- seguido de letras e números, e apenas dígitos no píxel.",
+	"tracking.failed": "Não resultou. Tente novamente.",
+	"tracking.question": "Esta página pode usar {tools} para medir visitas e marcações. Só carrega se aceitar.",
+	"tracking.accept": "Aceitar",
+	"tracking.refuse": "Recusar",
+	"tracking.preferences": "Cookies"
 }

@@ -3582,5 +3582,14 @@
 	"poll.closedNotice": "A votação foi encerrada.",
 	"poll.notAccepting": "Esta enquete não está mais recebendo respostas.",
 	"poll.tooMany": "Muitas tentativas. Espere um minuto.",
-	"poll.notFound": "Esta enquete não existe ou foi apagada."
+	"poll.notFound": "Esta enquete não existe ou foi apagada.",
+	"tracking.title": "Analytics e pixels",
+	"tracking.hint": "Usados nas suas páginas de agendamento, só depois que o visitante aceita.",
+	"tracking.saved": "Salvo.",
+	"tracking.invalid": "Confira os identificadores: G- seguido de letras e números, e só dígitos no pixel.",
+	"tracking.failed": "Não deu certo. Tente de novo.",
+	"tracking.question": "Esta página pode usar {tools} para medir visitas e reservas. Só carrega se você aceitar.",
+	"tracking.accept": "Aceitar",
+	"tracking.refuse": "Recusar",
+	"tracking.preferences": "Cookies"
 }

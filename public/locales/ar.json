@@ -3645,5 +3645,14 @@
 	"poll.closedNotice": "Voting is closed.",
 	"poll.notAccepting": "This poll is no longer taking answers.",
 	"poll.tooMany": "Too many attempts. Wait a minute.",
-	"poll.notFound": "This poll does not exist or was deleted."
+	"poll.notFound": "This poll does not exist or was deleted.",
+	"tracking.title": "Analytics and pixels",
+	"tracking.hint": "Used on your booking pages, only after the visitor accepts.",
+	"tracking.saved": "Saved.",
+	"tracking.invalid": "Check the identifiers: G- followed by letters and numbers, and digits only for the pixel.",
+	"tracking.failed": "That did not work. Try again.",
+	"tracking.question": "This page can use {tools} to measure visits and bookings. It only loads if you accept.",
+	"tracking.accept": "Accept",
+	"tracking.refuse": "Refuse",
+	"tracking.preferences": "Cookies"
 }

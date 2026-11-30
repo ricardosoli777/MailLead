@@ -25,6 +25,7 @@ import { stripeConfig } from "@/lib/booking/payments/stripe";
 import { getIntake } from "@/lib/booking/intake";
 import { claimInvite, inviteUsable, releaseInvite } from "@/lib/booking/invites";
 import { getBookingRules } from "@/lib/booking/rules";
+import { publicTracking } from "@/lib/booking/tracking";
 import { readDialPhone } from "@/lib/forms/countries";
 import { answerLines, fieldType, fullNameField, isFullName, readAnswers } from "@/lib/forms/fields";
 import { sendConfirmationMail } from "@/lib/marketing/run";
@@ -68,7 +69,7 @@ export async function GET(request: Request, { params }: PublicBookingRouteContex
 	await expireBookingPayments(getEnv());
 	const slots = (await availableBookingSlots(getEnv(), { ...found.event, durationMinutes })).filter((slot) => !choices.payment || Date.parse(slot.startsAt) > Date.now() + 32 * 60_000);
 	const rules = await getBookingRules(getDb(getEnv()), found.event.id);
-	return NextResponse.json({ options: { verifyEmail: !!rules.verifyEmail, waitlist: !!rules.waitlist, approval: !!rules.requireApproval, durations, durationMinutes, locations: locationChoices(found.event.location, choices), guests: choices.guests, ...(choices.payment ? { payment: choices.payment } : {}) }, event: found.event, intake: await publicIntake(found), hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null });
+	return NextResponse.json({ options: { verifyEmail: !!rules.verifyEmail, waitlist: !!rules.waitlist, approval: !!rules.requireApproval, durations, durationMinutes, locations: locationChoices(found.event.location, choices), guests: choices.guests, ...(choices.payment ? { payment: choices.payment } : {}) }, event: found.event, intake: await publicIntake(found), hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null, tracking: await publicTracking(getDb(getEnv()), found.event.userId, request) });
 }
 
 export async function POST(request: Request, { params }: PublicBookingRouteContext) {

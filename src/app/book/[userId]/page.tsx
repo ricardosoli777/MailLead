@@ -1,6 +1,8 @@
 "use client";
 
 import { BookingLandingView } from "@/components/booking/landing-page";
+import { TrackingConsent } from "@/components/booking/tracking-consent";
+import type { BookingTracking } from "@/lib/booking/tracking-types";
 import type { BookingLandingPage } from "@/lib/booking/landing-types";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -28,17 +30,19 @@ export default function PublicBookingListPage() {
 	const [events, setEvents] = useState<PublicBookingEvent[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState("");
+	const [tracking, setTracking] = useState<BookingTracking | null>(null);
 	useEffect(() => {
 		let active = true;
 		void fetch(`/api/public/booking?${query}`).then(async (response) => {
 			if (!response.ok) throw new Error();
-			return response.json() as Promise<{ name: string; events: PublicBookingEvent[]; page?: BookingLandingPage | null }>;
-		}).then((data) => { if (active) { setName(data.name); setEvents(data.events); setPage(data.page ?? null); } }).catch(() => { if (active) setError(t("public.listUnavailable")); }).finally(() => { if (active) setLoading(false); });
+			return response.json() as Promise<{ name: string; events: PublicBookingEvent[]; page?: BookingLandingPage | null; tracking?: BookingTracking | null }>;
+		}).then((data) => { if (active) { setName(data.name); setEvents(data.events); setPage(data.page ?? null); if (!embedded) setTracking(data.tracking ?? null); } }).catch(() => { if (active) setError(t("public.listUnavailable")); }).finally(() => { if (active) setLoading(false); });
 		return () => { active = false; };
-	}, [query, t]);
+	}, [embedded, query, t]);
 	if (page && !loading && !error) return <main ref={ref} style={{ backgroundColor: page.appearance === "dark" ? "#111827" : "#ffffff" }} className={embedded ? "" : "min-h-dvh"}>
 		<BookingLandingView fillViewport={!embedded} page={page} events={username ? events : events.map(event => ({ ...event, slug: event.id }))} basePath={username ? `/${embedded ? "embed" : "c"}/${encodeURIComponent(username)}` : `/book/${encodeURIComponent(userId ?? "")}`} />
 		<footer style={{ color: page.appearance === "dark" ? "#d1d5db" : "#4b5563" }} className="flex flex-wrap items-center justify-center gap-5 px-5 py-8 text-sm"><span className="flex items-center gap-2">{t("public.poweredBy")}<img src={branding.iconUrl} width={20} height={20} alt="" />{branding.appName}</span>{!embedded && <div className="w-44"><LanguageSelector /></div>}</footer>
+		<TrackingConsent tracking={tracking} />
 	</main>;
 	return <main ref={ref} className={`${embedded ? "" : "min-h-dvh "}page-transition-enter flex flex-col bg-white p-4 pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] lg:pt-[max(3rem,env(safe-area-inset-top))] text-neutral-900`}>
 		{loading && <RouteLoadingBar />}
@@ -66,5 +70,6 @@ export default function PublicBookingListPage() {
 				{!embedded && <div className="w-44"><LanguageSelector /></div>}
 			</footer>
 		</div>
+		<TrackingConsent tracking={tracking} />
 	</main>;
 }

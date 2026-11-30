@@ -9,6 +9,7 @@ import { useLanguage } from "@/components/language-provider";
 import { authFetch } from "@/lib/auth/client";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { TimeOffCard } from "../../booking/booking-rules";
+import { TrackingCard } from "./tracking-card";
 
 const cardClass = "space-y-3 rounded-2xl border border-neutral-200 p-4";
 const LINKS: { href: string; title: TranslationKey; hint: TranslationKey; global: boolean }[] = [
@@ -79,6 +80,7 @@ export default function CalendarSettingsPage() {
 					{message && <p role={failed ? "alert" : "status"} className={failed ? "text-sm text-red-600" : "text-sm text-green-700"}>{message}</p>}
 				</form>
 				<TimeOffCard />
+				<TrackingCard />
 				<ul className="space-y-2">
 					{LINKS.map((link) => (
 						<li key={link.href}>

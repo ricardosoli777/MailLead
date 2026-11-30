@@ -20,6 +20,9 @@ import type { BookingSlot, PageOptions, PublicBookingEvent } from "../types";
 import { bookingTimeZones, calendarDays, formatCalendarDate, localDateForSlot, moveMonth, readBookingPageSelection, submitPublicBooking, writeBookingPageSelection } from "./utils";
 import { BookingDetailSkeleton } from "./booking-detail-skeleton";
 import { useEmbed } from "../use-embed";
+import { TrackingConsent } from "@/components/booking/tracking-consent";
+import { trackBooking } from "@/lib/booking/tracking-client";
+import type { BookingTracking } from "@/lib/booking/tracking-types";
 import { Select } from "@/components/ui/select";
 import { FormFields, PhoneInput } from "@/components/forms/form-fields";
 import type { BookingIntake } from "@/lib/booking/intake-types";
@@ -63,6 +66,7 @@ export default function PublicBookingEventPage() {
 	const [loading, setLoading] = useState(true);
 	const [submitting, setSubmitting] = useState(false);
 	const [done, setDone] = useState(false);
+	const [tracking, setTracking] = useState<BookingTracking | null>(null);
 	const [thankYou, setThankYou] = useState("");
 	const [checkoutUrl, setCheckoutUrl] = useState("");
 	const [error, setError] = useState("");
@@ -125,7 +129,7 @@ export default function PublicBookingEventPage() {
 		let active = true;
 		void fetch(slotsEndpoint).then(async (response) => {
 			if (!response.ok) throw new Error();
-			return response.json() as Promise<{ event: PublicBookingEvent; hostName: string; slots: BookingSlot[]; notice: string | null; turnstileSiteKey: string | null; intake?: BookingIntake; options?: PageOptions }>;
+			return response.json() as Promise<{ event: PublicBookingEvent; hostName: string; slots: BookingSlot[]; notice: string | null; turnstileSiteKey: string | null; intake?: BookingIntake; options?: PageOptions; tracking?: BookingTracking | null }>;
 		}).then((data) => {
 			if (!active) return;
 			if (userId && data.event.userId !== userId) throw new Error();
@@ -136,9 +140,10 @@ export default function PublicBookingEventPage() {
 			setNotice(data.notice);
 			setSiteKey(data.turnstileSiteKey);
 			if (data.options) setOptions(data.options);
+			if (!embedded) setTracking(data.tracking ?? null);
 		}).catch(() => { if (active) setError(t("public.unavailable")); }).finally(() => { if (active) setLoading(false); });
 		return () => { active = false; };
-	}, [slotsEndpoint, userId, t]);
+	}, [embedded, slotsEndpoint, userId, t]);
 
 	async function book(turnstileToken?: string) {
 		if (!selectedSlot || checkoutUrl) return;
@@ -152,10 +157,13 @@ export default function PublicBookingEventPage() {
 				setCheckoutUrl(url.href);
 				return;
 			}
+			const counted = trackBooking();
 			if (result.thankYouUrl && !result.pending) {
 				const url = new URL(result.thankYouUrl);
 				if (["https:", "http:"].includes(url.protocol)) {
 					// Loaded inside the frame, most sites refuse to show.
+					// Leaving at once would drop the event just sent.
+					if (counted) await new Promise((resolve) => setTimeout(resolve, 400));
 					if (!embedded) { window.location.assign(url.href); return; }
 					setThankYou(url.href);
 				}
@@ -364,5 +372,6 @@ export default function PublicBookingEventPage() {
 				</DialogFrame>
 			</div>
 		)}
+		<TrackingConsent tracking={tracking} />
 	</main>;
 }
