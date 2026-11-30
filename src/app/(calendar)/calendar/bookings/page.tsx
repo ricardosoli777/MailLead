@@ -127,7 +127,7 @@ export default function BookingsPage() {
 						</details>}
 						{item.messages.length > 0 && <ul className="space-y-0.5 text-xs text-neutral-500">
 							{item.messages.map((sent) => <li key={`${sent.kind}-${sent.minutes}-${sent.at}`} className={clsx(sent.status === "failed" && "text-red-600")}>
-								{t(sent.kind === "payment" ? "payments.confirmation" : sent.kind === "followUp" ? "bookings.sent.followUp" : "bookings.sent.reminder")} · {when(sent.at)} · {t(sent.status === "failed" ? "bookings.sent.failed" : sent.status === "sent" ? "bookings.sent.ok" : "bookings.sent.pending")}{sent.status === "failed" && sent.error ? `: ${sent.error}` : ""}
+								{t(sent.kind === "payment" ? "payments.confirmation" : sent.kind === "sms" ? "bookings.sent.sms" : sent.kind === "followUp" ? "bookings.sent.followUp" : "bookings.sent.reminder")} · {when(sent.at)} · {t(sent.status === "failed" ? "bookings.sent.failed" : sent.status === "sent" ? "bookings.sent.ok" : "bookings.sent.pending")}{sent.status === "failed" && sent.error ? `: ${sent.error}` : ""}
 							</li>)}
 						</ul>}
 						{item.cancelReason && <p className="break-words text-neutral-500">{t("bookings.csv.reason")}: {item.cancelReason}</p>}

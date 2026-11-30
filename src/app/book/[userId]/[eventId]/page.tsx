@@ -62,6 +62,8 @@ export default function PublicBookingEventPage() {
 	const [intake, setIntake] = useState<BookingIntake | null>(null);
 	const [answers, setAnswers] = useState<FormAnswers>({});
 	const [whatsapp, setWhatsapp] = useState("");
+	const [wantsSms, setWantsSms] = useState(false);
+	const [smsPhone, setSmsPhone] = useState("");
 	const fullName = fullNameField(intake?.fields ?? []);
 	const [loading, setLoading] = useState(true);
 	const [submitting, setSubmitting] = useState(false);
@@ -150,7 +152,7 @@ export default function PublicBookingEventPage() {
 		setSubmitting(true);
 		setError("");
 		try {
-			const result = await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken, { answers, whatsapp, whatsappConsent: !!whatsapp.trim(), emailCode: code, durationMinutes: duration, location: place || options.locations[0] || "" });
+			const result = await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken, { answers, smsPhone: options.sms && wantsSms ? smsPhone : undefined, whatsapp, whatsappConsent: !!whatsapp.trim(), emailCode: code, durationMinutes: duration, location: place || options.locations[0] || "" });
 			if (result.awaitingPayment && result.checkoutUrl) {
 				const url = new URL(result.checkoutUrl);
 				if (url.origin !== "https://checkout.stripe.com") throw new Error(t("payments.failed"));
@@ -357,6 +359,10 @@ export default function PublicBookingEventPage() {
 							<label className="block text-sm font-medium text-neutral-700">{t("public.code")} <span aria-hidden="true">*</span><Input required inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} value={code} onChange={(input) => setCode(input.target.value.replace(/\D/g, ""))} className="mt-2 w-40 tracking-widest" /></label>
 						</div>}
 						{intake && <FormFields fields={intake.fields} values={answers} onChange={setAnswers} />}
+						{options.sms && <div>
+							<label className="flex items-start gap-2 text-sm text-neutral-700"><input type="checkbox" className="mt-1" checked={wantsSms} onChange={(input) => setWantsSms(input.target.checked)} /><span>{t("sms.wants")}</span></label>
+							{wantsSms && <PhoneInput label={t("sms.phone")} required value={smsPhone} onChange={setSmsPhone} />}
+						</div>}
 						{intake?.whatsapp.enabled && <div>
 							<p className="text-sm font-medium text-neutral-700">{t("formBuilder.whatsappLabel")}</p>
 							<PhoneInput label={t("formBuilder.whatsappLabel")} value={whatsapp} onChange={setWhatsapp} />

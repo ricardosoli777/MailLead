@@ -97,7 +97,7 @@ export async function messagesOf(db: Db, ids: string[]): Promise<Map<string, Boo
 				const [, kind, minutes] = row.key.split("|");
 				if (kind === "d") continue;
 				const list = map.get(row.bookingId) ?? [];
-				list.push({ kind: kind === "payment" ? "payment" : kind === "f" ? "followUp" : "reminder", minutes: Number(minutes) || 0, status: row.status, error: row.error, at: row.createdAt.toISOString() });
+				list.push({ kind: kind === "payment" ? "payment" : kind === "sms" ? "sms" : kind === "f" ? "followUp" : "reminder", minutes: kind === "sms" ? 0 : Number(minutes) || 0, status: row.status, error: row.error, at: row.createdAt.toISOString() });
 				map.set(row.bookingId, list);
 			}
 		}

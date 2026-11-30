@@ -40,7 +40,7 @@ export type BookingListItem = {
 	messages: BookingMessageItem[];
 };
 
-export type BookingMessageItem = { kind: "reminder" | "followUp" | "payment"; minutes: number; status: "claimed" | "sent" | "failed"; error: string; at: string };
+export type BookingMessageItem = { kind: "reminder" | "followUp" | "payment" | "sms"; minutes: number; status: "claimed" | "sent" | "failed"; error: string; at: string };
 
 /** What the person holding the secret link sees. */
 export type ManagedBooking = {

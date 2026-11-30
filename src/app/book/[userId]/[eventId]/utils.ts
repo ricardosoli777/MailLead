@@ -57,7 +57,7 @@ export function bookingTimeZones(eventTimeZone: string, selectedTimeZone: string
 	return [...new Set([selectedTimeZone, eventTimeZone, "UTC", ...supported])].sort((a, b) => a.localeCompare(b));
 }
 
-export async function submitPublicBooking(endpoint: string, startsAt: string, name: string, email: string, guestEmails: string, notes: string, turnstileToken?: string, form: { answers?: FormAnswers; whatsapp?: string; whatsappConsent?: boolean; whatsappNoticeVersion?: string; emailCode?: string; durationMinutes?: number; location?: string } = {}): Promise<{ confirmMarketing?: boolean; pending?: boolean; awaitingPayment?: boolean; thankYouUrl?: string; checkoutUrl?: string }> {
+export async function submitPublicBooking(endpoint: string, startsAt: string, name: string, email: string, guestEmails: string, notes: string, turnstileToken?: string, form: { answers?: FormAnswers; smsPhone?: string; whatsapp?: string; whatsappConsent?: boolean; whatsappNoticeVersion?: string; emailCode?: string; durationMinutes?: number; location?: string } = {}): Promise<{ confirmMarketing?: boolean; pending?: boolean; awaitingPayment?: boolean; thankYouUrl?: string; checkoutUrl?: string }> {
 	const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ startsAt, name, email, guestEmails, notes, turnstileToken, ...form }) });
 	const data = await response.json() as { error?: string; confirmMarketing?: boolean; pending?: boolean; awaitingPayment?: boolean; thankYouUrl?: string; checkoutUrl?: string };
 	if (!response.ok) throw new Error(data.error ?? defaultTranslator("public.bookFailedShort"));

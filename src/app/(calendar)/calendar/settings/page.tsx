@@ -10,6 +10,7 @@ import { authFetch } from "@/lib/auth/client";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { TimeOffCard } from "../../booking/booking-rules";
 import { TrackingCard } from "./tracking-card";
+import { SmsCard } from "./sms-card";
 
 const cardClass = "space-y-3 rounded-2xl border border-neutral-200 p-4";
 const LINKS: { href: string; title: TranslationKey; hint: TranslationKey; global: boolean }[] = [
@@ -81,6 +82,7 @@ export default function CalendarSettingsPage() {
 				</form>
 				<TimeOffCard />
 				<TrackingCard />
+				<SmsCard />
 				<ul className="space-y-2">
 					{LINKS.map((link) => (
 						<li key={link.href}>

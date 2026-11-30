@@ -26,6 +26,8 @@ import { getIntake } from "@/lib/booking/intake";
 import { claimInvite, inviteUsable, releaseInvite } from "@/lib/booking/invites";
 import { getBookingRules } from "@/lib/booking/rules";
 import { publicTracking } from "@/lib/booking/tracking";
+import { getSmsConfig, recordSmsConsent, smsActive } from "@/lib/booking/sms";
+import { countryAllowed } from "@/lib/booking/sms-utils";
 import { readDialPhone } from "@/lib/forms/countries";
 import { answerLines, fieldType, fullNameField, isFullName, readAnswers } from "@/lib/forms/fields";
 import { sendConfirmationMail } from "@/lib/marketing/run";
@@ -69,7 +71,7 @@ export async function GET(request: Request, { params }: PublicBookingRouteContex
 	await expireBookingPayments(getEnv());
 	const slots = (await availableBookingSlots(getEnv(), { ...found.event, durationMinutes })).filter((slot) => !choices.payment || Date.parse(slot.startsAt) > Date.now() + 32 * 60_000);
 	const rules = await getBookingRules(getDb(getEnv()), found.event.id);
-	return NextResponse.json({ options: { verifyEmail: !!rules.verifyEmail, waitlist: !!rules.waitlist, approval: !!rules.requireApproval, durations, durationMinutes, locations: locationChoices(found.event.location, choices), guests: choices.guests, ...(choices.payment ? { payment: choices.payment } : {}) }, event: found.event, intake: await publicIntake(found), hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null, tracking: await publicTracking(getDb(getEnv()), found.event.userId, request) });
+	return NextResponse.json({ options: { sms: smsActive(await getSmsConfig(getDb(getEnv()), found.event.userId)), verifyEmail: !!rules.verifyEmail, waitlist: !!rules.waitlist, approval: !!rules.requireApproval, durations, durationMinutes, locations: locationChoices(found.event.location, choices), guests: choices.guests, ...(choices.payment ? { payment: choices.payment } : {}) }, event: found.event, intake: await publicIntake(found), hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null, tracking: await publicTracking(getDb(getEnv()), found.event.userId, request) });
 }
 
 export async function POST(request: Request, { params }: PublicBookingRouteContext) {
@@ -126,6 +128,13 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	const slot = slots.find((item) => item.startsAt === body.startsAt);
 	if (!slot) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
 	if (price && Date.parse(slot.startsAt) <= Date.now() + 32 * 60_000) return NextResponse.json({ error: text.slotTaken }, { status: 409 });
+	// Asked for on the form: checked before booking, so a wrong number is told instead of silently dropped.
+	let smsPhone: string | null = null;
+	if (body.smsPhone) {
+		const config = await getSmsConfig(db, found.event.userId);
+		smsPhone = smsActive(config) ? readDialPhone(body.smsPhone) : null;
+		if (smsActive(config) && (!smsPhone || !countryAllowed(smsPhone, config.countries))) return NextResponse.json({ error: text.smsNumber }, { status: 400 });
+	}
 	// Claimed before booking, so the same link cannot book twice at once; given back if nothing was booked.
 	if (inviteOnly && !(await claimInvite(db, found.event.id, invite!))) return NextResponse.json({ error: text.eventNotFound }, { status: 404 });
 	let booked = false;
@@ -144,6 +153,7 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 		if (inviteOnly) await releaseInvite(db, found.event.id, invite!);
 		return NextResponse.json({ error: text.slotTaken }, { status: 503 });
 	}
+	if (record && smsPhone) await recordSmsConsent(db, found.event.userId, record.id, smsPhone);
 	// Before the confirmation, so it carries the Meet link.
 	const meet = record && !pending && !price ? await syncNewBooking(getEnv(), record.id) : null;
 	if (meet) found.event = { ...found.event, location: meet };
