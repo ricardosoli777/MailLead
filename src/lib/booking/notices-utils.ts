@@ -1,4 +1,5 @@
-import { formatBookingWhen } from "./confirmation-utils";
+import { formatBookingWhen, renderBookingTemplate } from "./confirmation-utils";
+import type { BookingNotify, BookingNoticeKind } from "./notify-types";
 
 export type NoticeContent = {
 	kind: "canceled" | "rescheduled" | "declined" | "pending";
@@ -11,6 +12,7 @@ export type NoticeContent = {
 	hostName: string;
 	guestName: string;
 	guestEmail: string;
+	location: string;
 	startsAt: Date;
 	endsAt: Date;
 	timeZone: string;
@@ -46,10 +48,31 @@ export function manageLine(link: string, locale: string): string {
  * The mail about a change. What the guest typed (name, reason) reaches only the host: mail to the guest's address
  * carries nothing a stranger could have written, because nobody proved that address is theirs.
  */
-export function buildNotice(content: NoticeContent): { subject: string; text: string } {
+export function buildNotice(content: NoticeContent, notify?: BookingNotify): { subject: string; text: string } {
 	const portuguese = content.locale.toLowerCase().startsWith("pt");
 	const when = formatBookingWhen(content.startsAt, content.endsAt, content.timeZone, content.locale);
-	if (content.kind === "pending" || content.kind === "declined") return buildDecision(content, portuguese, when);
+	const fallback = content.kind === "pending" || content.kind === "declined"
+		? buildDecision(content, portuguese, when)
+		: buildChange(content, portuguese, when);
+	if (content.to !== "guest" || !notify) return fallback;
+	const template = notify.notices[content.kind as BookingNoticeKind];
+	if (!template?.subject && !template?.body) return fallback;
+	const values = {
+		guestName: oneLine(content.guestName),
+		eventName: content.eventName,
+		hostName: content.hostName,
+		when,
+		location: content.location,
+		reason: content.by === "host" ? oneLine(content.reason) : "",
+		manageLink: content.manageLink ?? "",
+	};
+	const subject = oneLine(renderBookingTemplate(template.subject || fallback.subject, values)) || fallback.subject;
+	let text = renderBookingTemplate(template.body || fallback.text, values);
+	if (content.kind === "rescheduled" && content.manageLink && !template.body.includes("{manageLink}")) text += `\n\n${manageLine(content.manageLink, content.locale)}`;
+	return { subject, text };
+}
+
+function buildChange(content: NoticeContent, portuguese: boolean, when: string): { subject: string; text: string } {
 	const canceled = content.kind === "canceled";
 	const subject = oneLine(portuguese
 		? `${canceled ? "Cancelado" : "Remarcado"}: ${content.eventName} com ${content.hostName}`

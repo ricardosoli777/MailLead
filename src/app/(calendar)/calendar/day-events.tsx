@@ -11,12 +11,12 @@ import type { DayEventsProps } from "./day-events-types";
 
 // Memoized so pointer-move / drag-over preview updates in the page do not
 // recompute positions (timezone math) and re-render every event block.
-function DayEventsImpl({ day, events, currentTime, busy, activeEventId, onEdit, onDragStart, onDragEnd, onResizeStart, onResizeMove, onResizeEnd, onResizeCancel }: DayEventsProps) {
+function DayEventsImpl({ day, events, currentTime, busy, activeEventId, hourHeight, onEdit, onDragStart, onDragEnd, onResizeStart, onResizeMove, onResizeEnd, onResizeCancel }: DayEventsProps) {
 	const { t } = useLanguage();
 	const nextDay = useMemo(() => addDays(day, 1), [day]);
 	const items = useMemo(() => events.flatMap((event) => {
 		if (!(new Date(event.startsAt) < nextDay && new Date(event.endsAt) > day)) return [];
-		const position = eventPosition(event, day);
+		const position = eventPosition(event, day, hourHeight);
 		if (!position) return [];
 		return [{
 			event,
@@ -26,7 +26,7 @@ function DayEventsImpl({ day, events, currentTime, busy, activeEventId, onEdit, 
 			canResizeStart: dateKey(new Date(event.startsAt)) === dateKey(day),
 			canResizeEnd: new Date(event.endsAt).getTime() <= nextDay.getTime(),
 		}];
-	}), [events, day, nextDay]);
+	}), [events, day, nextDay, hourHeight]);
 
 	return (
 		<>

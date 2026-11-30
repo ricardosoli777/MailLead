@@ -15,7 +15,7 @@ export const MAX_OPTIONS = 30;
 export const BRAZIL_STATES = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
 export const YES_NO = ["Sim", "Não"];
 export const ACCEPTED = "Aceito";
-export const DEFAULT_WHATSAPP_CONSENT = "Quero receber mensagens e áudios pelo WhatsApp.";
+export const DEFAULT_WHATSAPP_CONSENT = "Autorizou mensagens pelo WhatsApp ao informar o número no formulário.";
 
 // Name and e-mail are always there, and the others are inputs the forms already use.
 const RESERVED = new Set(["email", "e-mail", "nome", "name", "website", "whatsapp_phone", "whatsapp_ok", "whatsapp_notice", "__proto__"]);

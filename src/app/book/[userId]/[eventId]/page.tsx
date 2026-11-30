@@ -25,7 +25,6 @@ import { FormFields, PhoneInput } from "@/components/forms/form-fields";
 import type { BookingIntake } from "@/lib/booking/intake-types";
 import { fullNameField } from "@/lib/forms/fields";
 import type { FormAnswers } from "@/lib/forms/types";
-import { whatsappNotice, WHATSAPP_NOTICE_VERSION } from "@/lib/forms/whatsapp-notice";
 
 export default function PublicBookingEventPage() {
 	const { t } = useLanguage();
@@ -145,7 +144,7 @@ export default function PublicBookingEventPage() {
 		setSubmitting(true);
 		setError("");
 		try {
-			const result = await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken, { answers, whatsapp, whatsappConsent: !!whatsapp.trim(), whatsappNoticeVersion:WHATSAPP_NOTICE_VERSION, emailCode: code, durationMinutes: duration, location: place || options.locations[0] || "" });
+			const result = await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken, { answers, whatsapp, whatsappConsent: !!whatsapp.trim(), emailCode: code, durationMinutes: duration, location: place || options.locations[0] || "" });
 			if (result.awaitingPayment && result.checkoutUrl) {
 				const url = new URL(result.checkoutUrl);
 				if (url.origin !== "https://checkout.stripe.com") throw new Error(t("payments.failed"));
@@ -342,7 +341,6 @@ export default function PublicBookingEventPage() {
 						{intake?.whatsapp.enabled && <div>
 							<p className="text-sm font-medium text-neutral-700">{t("formBuilder.whatsappLabel")}</p>
 							<PhoneInput label={t("formBuilder.whatsappLabel")} value={whatsapp} onChange={setWhatsapp} />
-							<p className="mt-2 text-xs text-neutral-600">{whatsappNotice(intake.whatsapp.text)}</p>
 						</div>}
 						{!options.guests ? null : showGuests ? <label className="block text-sm font-medium text-neutral-700">{t("public.guestEmails")} <span className="font-normal text-neutral-500">{t("public.commaSeparated")}</span><Input type="text" value={guestEmails} onChange={(input) => setGuestEmails(input.target.value)} placeholder="guest@example.com" className="mt-2" /></label> : <Button type="button" variant="outline" onClick={() => setShowGuests(true)} className="rounded-lg">{t("public.addGuests")}</Button>}
 						<label className="block text-sm font-medium text-neutral-700">{t("public.notes")}<Textarea value={notes} onChange={(input) => setNotes(input.target.value)} maxLength={2000} rows={3} className="mt-2 resize-y" /></label>

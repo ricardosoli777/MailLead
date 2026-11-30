@@ -80,7 +80,7 @@ export async function runBookingReminders(env: CloudflareEnv, now = new Date()):
 			const mailbox = await findHostMailbox(env, booking.userId);
 			if (!mailbox) throw new Error("The owner has no personal mailbox");
 			const content = { locale: booking.locale, eventName: booking.eventName, hostName: hostNames.get(booking.userId) ?? "", guestName: booking.guestName, location: booking.location, startsAt: booking.startsAt, endsAt: booking.endsAt, timeZone: booking.timeZone };
-			const { subject, text } = kind === "reminder" ? buildReminder(content) : buildFollowUp(content, settings);
+			const { subject, text } = kind === "reminder" ? buildReminder(content, settings) : buildFollowUp(content, settings);
 			await sendEmail(env, { userId: booking.userId, mailboxId: mailbox.id, from: mailbox.address, to: booking.guestEmail, subject, text });
 			await db.update(bookingMessages).set({ status: "sent" }).where(eq(bookingMessages.key, key));
 		} catch (error) {

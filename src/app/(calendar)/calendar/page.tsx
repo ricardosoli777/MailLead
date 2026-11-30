@@ -100,6 +100,10 @@ export default function CalendarPage() {
   const [pickerMonth, setPickerMonth] = useState(() => new Date());
   const monthPickerRef = useRef<HTMLDivElement | null>(null);
   const monthPickerPopupRef = useRef<HTMLDivElement | null>(null);
+  const calendarScrollRef = useRef<HTMLDivElement | null>(null);
+  const weekHeaderRef = useRef<HTMLDivElement | null>(null);
+  const rangeNoteRef = useRef<HTMLParagraphElement | null>(null);
+  const [gridHourHeight, setGridHourHeight] = useState(CALENDAR_HOUR_HEIGHT);
   const [monthPickerPos, setMonthPickerPos] = useState<{ top: number; left: number } | null>(null);
   const openedEventFromUrl = useRef<string | null>(null);
   const headerTarget = useSyncExternalStore(subscribeToHeaderSlot, getHeaderSlot, getServerHeaderSlot);
@@ -173,8 +177,8 @@ export default function CalendarPage() {
     }
     : null, [dragPreview, draggedEvent, resizingEvent]);
   const previewPosition = useMemo(() => dragPreview && previewEvent
-    ? eventPosition(previewEvent, dragPreview.day)
-    : null, [dragPreview, previewEvent]);
+    ? eventPosition(previewEvent, dragPreview.day, gridHourHeight)
+    : null, [dragPreview, previewEvent, gridHourHeight]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setCurrentTime(Date.now()), 60_000);
@@ -232,6 +236,29 @@ export default function CalendarPage() {
     const covered = visibleHours(eventWindows, 0);
     return { start: Math.min(windows.start, covered.start), end: Math.max(windows.end, covered.end) };
   }, [effectiveRange, openByDay, days, timedEvents]);
+
+  useEffect(() => {
+    const root = calendarScrollRef.current;
+    if (!root || (view !== "week" && view !== "day")) {
+      setGridHourHeight(CALENDAR_HOUR_HEIGHT);
+      return;
+    }
+    const update = () => {
+      const toolbar = root.firstElementChild as HTMLElement | null;
+      const note = rangeNoteRef.current;
+      const remaining = root.clientHeight - (toolbar?.offsetHeight ?? 0) - (weekHeaderRef.current?.offsetHeight ?? 0) - (note ? note.offsetHeight + 12 : 0) - 20;
+      const duration = Math.max(1, hours.end - hours.start);
+      setGridHourHeight(Math.max(10, Math.min(CALENDAR_HOUR_HEIGHT, remaining / duration)));
+    };
+    update();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(root);
+    if (root.firstElementChild) observer?.observe(root.firstElementChild);
+    if (weekHeaderRef.current) observer?.observe(weekHeaderRef.current);
+    if (rangeNoteRef.current) observer?.observe(rangeNoteRef.current);
+    window.addEventListener("resize", update);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", update); };
+  }, [view, hours.start, hours.end, externalCalendars.length, hasOpenHours]);
 
   useEffect(() => {
     let active = true;
@@ -325,7 +352,7 @@ export default function CalendarPage() {
     editEvent(event);
     // Drop the param so picking the same event again re-opens it.
     router.replace("/calendar");
-  }, [events, eventFromUrl]);
+  }, [events, eventFromUrl, router]);
 
   function openNewEvent(day = visibleDate, startAt?: Date) {
     const start = startAt ? new Date(startAt) : defaultCalendarStart(day);
@@ -520,7 +547,7 @@ export default function CalendarPage() {
   }
 
   function moveEvent(event: CalendarEvent, day: Date, pixelsFromTop: number) {
-    const startsAt = dropStartForPosition(day, pixelsFromTop);
+    const startsAt = dropStartForPosition(day, pixelsFromTop, gridHourHeight);
     const endsAt = new Date(startsAt.getTime() + new Date(event.endsAt).getTime() - new Date(event.startsAt).getTime());
     void saveEventTimes(event, startsAt, endsAt);
   }
@@ -543,7 +570,7 @@ export default function CalendarPage() {
     if (!session) return;
     if (Math.abs(pointerEvent.clientY - session.pointerY) < 3) return;
     session.moved = true;
-    const times = resizeEventTimes(session.event, session.day, session.edge, pointerEvent.clientY - session.columnTop);
+    const times = resizeEventTimes(session.event, session.day, session.edge, pointerEvent.clientY - session.columnTop, gridHourHeight);
     // Times snap to 15 minutes, so most pointer moves change nothing.
     setDragPreview((current) => current && current.startsAt.getTime() === times.startsAt.getTime() && current.endsAt.getTime() === times.endsAt.getTime()
       ? current
@@ -561,7 +588,7 @@ export default function CalendarPage() {
       setDragPreview(null);
       return;
     }
-    const times = resizeEventTimes(session.event, session.day, session.edge, pointerEvent.clientY - session.columnTop);
+    const times = resizeEventTimes(session.event, session.day, session.edge, pointerEvent.clientY - session.columnTop, gridHourHeight);
     void saveEventTimes(session.event, times.startsAt, times.endsAt);
   }
 
@@ -616,8 +643,8 @@ export default function CalendarPage() {
           {externalCalendars.some(calendar=>calendar.reconnect)&&<span role="status" className="text-amber-800">{t('calendar.googleCalendars.reconnect')}</span>}
           {externalFailed && <span role="status" className="text-red-700">{t("calendar.overlay.failed")}</span>}
         </div>}
-        <div className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain">
-          <div className="sticky left-0">
+        <div ref={calendarScrollRef} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-auto overflow-y-hidden overscroll-contain">
+          <div className="sticky left-0 shrink-0">
             <CalendarToolbar view={view} onView={chooseView} eventCount={summary.events} freeTime={formatMinutes(summary.free)} hasOpenHours={hasOpenHours}
               showEvents={showEvents} showOpenHours={showOpenHours} onToggleEvents={() => setShowEvents((value) => !value)} onToggleOpenHours={() => setShowOpenHours((value) => !value)}
               range={effectiveRange} onRange={chooseRange}
@@ -675,14 +702,15 @@ export default function CalendarPage() {
               } />
           </div>
           {view === "list" ? (
-            <CalendarList events={shownEvents} from={startOfDay(visibleDate)} onEdit={onEditEvent} />
+            <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><CalendarList events={shownEvents} from={startOfDay(visibleDate)} onEdit={onEditEvent} /></div>
           ) : view === "month" ? (
-            <MonthGrid month={visibleDate} today={today} events={shownEvents} currentTime={currentTime}
+            <div className="min-h-0 min-w-0 flex-1 overflow-hidden"><MonthGrid month={visibleDate} today={today} events={shownEvents} currentTime={currentTime}
               onSelectDay={(day) => openNewEvent(day)} onOpenDay={(day) => { setVisibleDate(day); setView("day"); }} onEdit={onEditEvent} />
+            </div>
           ) : (
-          <div className="px-4 pb-4 md:px-6">
-          <div className={clsx("w-full border border-neutral-200", view === "week" ? "min-w-190" : "min-w-90")}>
-            <div className="sticky top-0 z-30 border-b border-neutral-200 bg-white">
+          <div className="min-h-0 min-w-0 flex-1 overflow-hidden px-4 pb-4 md:px-6">
+          <div className={clsx("flex h-full min-h-0 w-full flex-col border border-neutral-200", view === "week" ? "min-w-190" : "min-w-90")}>
+            <div ref={weekHeaderRef} className="z-30 shrink-0 border-b border-neutral-200 bg-white">
               <div className="grid border-b border-neutral-200" style={{ gridTemplateColumns: `64px repeat(${days.length}, minmax(0, 1fr))` }}>
                 <div />
                 {days.map((day) => (
@@ -703,11 +731,11 @@ export default function CalendarPage() {
                 ))}
               </div>
             </div>
-          <div className="overflow-hidden" style={{ height: (hours.end - hours.start) * CALENDAR_HOUR_HEIGHT }}>
-          <div className="grid" style={{ gridTemplateColumns: `64px repeat(${days.length}, minmax(0, 1fr))`, height: (CALENDAR_END_HOUR - CALENDAR_START_HOUR) * CALENDAR_HOUR_HEIGHT, marginTop: -hours.start * CALENDAR_HOUR_HEIGHT }}>
+          <div className="min-h-0 flex-1 overflow-hidden" style={{ height: (hours.end - hours.start) * gridHourHeight }}>
+          <div className="grid" style={{ gridTemplateColumns: `64px repeat(${days.length}, minmax(0, 1fr))`, height: (CALENDAR_END_HOUR - CALENDAR_START_HOUR) * gridHourHeight, marginTop: -hours.start * gridHourHeight }}>
             <div className="relative">
               {Array.from({ length: CALENDAR_END_HOUR - CALENDAR_START_HOUR }, (_, index) => (
-                <span key={index} className="absolute inset-x-0 border-t border-neutral-200 pt-0.5 text-center text-xs text-neutral-700" style={{ top: index * CALENDAR_HOUR_HEIGHT, height: CALENDAR_HOUR_HEIGHT }}>{formatHour(CALENDAR_START_HOUR + index)}</span>
+                <span key={index} className="absolute inset-x-0 border-t border-neutral-200 pt-0.5 text-center text-xs text-neutral-700" style={{ top: index * gridHourHeight, height: gridHourHeight }}>{formatHour(CALENDAR_START_HOUR + index)}</span>
               ))}
             </div>
             {days.map((day) => (
@@ -716,7 +744,7 @@ export default function CalendarPage() {
                   if (!draggedEvent) return;
                   event.preventDefault();
                   event.dataTransfer.dropEffect = "move";
-                  const start = dropStartForPosition(day, event.clientY - event.currentTarget.getBoundingClientRect().top - dragOffsetPixels.current);
+                  const start = dropStartForPosition(day, event.clientY - event.currentTarget.getBoundingClientRect().top - dragOffsetPixels.current, gridHourHeight);
                   const end = new Date(start.getTime() + new Date(draggedEvent.endsAt).getTime() - new Date(draggedEvent.startsAt).getTime());
                   setDragPreview((current) => current?.eventId === draggedEvent.id && dateKey(current.day) === dateKey(day) && current.startsAt.getTime() === start.getTime()
                     ? current : { eventId: draggedEvent.id, day, startsAt: start, endsAt: end });
@@ -725,12 +753,12 @@ export default function CalendarPage() {
                   event.preventDefault();
                   if (draggedEvent) void moveEvent(draggedEvent, day, event.clientY - event.currentTarget.getBoundingClientRect().top - dragOffsetPixels.current);
                 }}
-                style={{ backgroundImage: "linear-gradient(to bottom, var(--color-neutral-200) 1px, transparent 1px), linear-gradient(to bottom, var(--color-neutral-100) 1px, transparent 1px)", backgroundSize: `100% ${CALENDAR_HOUR_HEIGHT}px, 100% ${CALENDAR_HOUR_HEIGHT / 2}px` }}>
+                style={{ backgroundImage: "linear-gradient(to bottom, var(--color-neutral-200) 1px, transparent 1px), linear-gradient(to bottom, var(--color-neutral-100) 1px, transparent 1px)", backgroundSize: `100% ${gridHourHeight}px, 100% ${gridHourHeight / 2}px` }}>
                 {showOpenHours && openByDay.get(dateKey(day))?.map((open) => (
-                  <div key={open.start} aria-hidden="true" className="pointer-events-none absolute inset-x-0 bg-green-500/10" style={{ top: open.start * CALENDAR_HOUR_HEIGHT / 60, height: (open.end - open.start) * CALENDAR_HOUR_HEIGHT / 60 }} />
+                  <div key={open.start} aria-hidden="true" className="pointer-events-none absolute inset-x-0 bg-green-500/10" style={{ top: open.start * gridHourHeight / 60, height: (open.end - open.start) * gridHourHeight / 60 }} />
                 ))}
-                <button type="button" aria-label={t("calendar.addEventOn", { date: formatUserDate(day, { dateStyle: "short" }) })} onClick={(event) => openNewEvent(day, dropStartForPosition(day, event.nativeEvent.offsetY))} className="absolute inset-0 z-0 cursor-crosshair" />
-                <DayEvents day={day} events={timedEvents} currentTime={currentTime} busy={busy} activeEventId={activeEventId}
+                <button type="button" aria-label={t("calendar.addEventOn", { date: formatUserDate(day, { dateStyle: "short" }) })} onClick={(event) => openNewEvent(day, dropStartForPosition(day, event.nativeEvent.offsetY, gridHourHeight))} className="absolute inset-0 z-0 cursor-crosshair" />
+                <DayEvents day={day} events={timedEvents} currentTime={currentTime} busy={busy} activeEventId={activeEventId} hourHeight={gridHourHeight}
                   onEdit={onEditEvent} onDragStart={onEventDragStart} onDragEnd={onEventDragEnd}
                   onResizeStart={onResizeStart} onResizeMove={onResizeMove} onResizeEnd={onResizeEnd} onResizeCancel={onResizeCancel} />
                 {dragPreview && previewEvent && previewPosition && dateKey(dragPreview.day) === dateKey(day) && (
@@ -743,7 +771,7 @@ export default function CalendarPage() {
                   </div>
                 )}
                 {dateKey(day) === dateKey(now) && (
-                  <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-20" style={{ top: currentTimePosition(now) }}>
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-20" style={{ top: currentTimePosition(now, gridHourHeight) }}>
                     <div className="h-0.5 w-full bg-red-500" />
                     <div className="absolute -left-1 -top-[3px] h-2 w-2 rounded-full bg-red-500" />
                   </div>
@@ -752,8 +780,8 @@ export default function CalendarPage() {
             ))}
           </div>
           </div>
+          {effectiveRange !== "full" && <p ref={rangeNoteRef} className="mt-3 shrink-0 flex flex-wrap items-center gap-3 text-sm text-neutral-500">{t("calendar.range.note")}<button type="button" onClick={() => chooseRange("full")} className="font-medium text-blue-700 hover:underline">{t("calendar.range.showFull")}</button></p>}
           </div>
-          {effectiveRange !== "full" && <p className="mt-3 flex flex-wrap items-center gap-3 text-sm text-neutral-500">{t("calendar.range.note")}<button type="button" onClick={() => chooseRange("full")} className="font-medium text-blue-700 hover:underline">{t("calendar.range.showFull")}</button></p>}
           </div>
           )}
         </div>

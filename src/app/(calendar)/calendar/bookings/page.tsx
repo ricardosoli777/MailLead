@@ -49,7 +49,7 @@ export default function BookingsPage() {
 		return () => { active = false; };
 	}, [version, t]);
 
-	async function act(id: string, action: "cancel" | "no_show" | "attended" | "approve" | "decline" | "block") {
+	async function act(id: string, action: "cancel" | "delete" | "no_show" | "attended" | "approve" | "decline" | "block") {
 		setBusy(true);
 		setMessage("");
 		try {
@@ -125,6 +125,7 @@ export default function BookingsPage() {
 								<Button type="button" variant="outline" onClick={() => { setCanceling(""); setReason(""); }}>{t("bookings.keep")}</Button>
 							</div>
 						</div> : <Button type="button" variant="outline" onClick={() => { setCanceling(item.id); setReason(""); }}>{t("bookings.cancel")}</Button>)}
+						{item.status === "canceled" && view === "canceled" && <Button type="button" variant="outline" disabled={busy || (!!item.payment && ["pending", "paid", "late_paid"].includes(item.payment.status))} onClick={() => { if (window.confirm(t("bookings.deleteConfirm"))) void act(item.id, "delete"); }} className="text-red-700">{t("bookings.delete")}</Button>}
 						{item.status === "pending" && (canceling === item.id ? <div className="space-y-2">
 							<Input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} placeholder={t("bookings.reasonHint")} aria-label={t("bookings.csv.reason")} />
 							<div className="flex flex-wrap gap-2">

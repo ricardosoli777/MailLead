@@ -1,6 +1,6 @@
 /**
  * Everyone who sends the booking form goes to the list connected to the meeting type (R9.2, R9.5, R9.6):
- * after confirming by e-mail when the type asks for it, which it does unless turned off. The settings live
+ * after confirming by e-mail when the type asks for it. The settings live
  * in MARKETING_DB, so the mail database needs no migration.
  */
 import { isMissingTableError } from "@/lib/database-errors";
@@ -14,14 +14,14 @@ export const DEFAULT_BOOKING_LIST = "Agendamentos";
 export const FREE_BOOKING_TAG = "agendou-gratis";
 export const MAX_NOTICE = 500;
 
-const empty = (): BookingMarketing => ({ listId: "", tags: [], consentText: "", doubleOptIn: true });
+const empty = (): BookingMarketing => ({ listId: "", tags: [], consentText: "", doubleOptIn: false });
 
 /** The editor's marketing fields, or null when the request does not carry them. */
 export function parseBookingMarketingInput(body: unknown): BookingMarketingInput | null {
 	const value = (body ?? {}) as { marketingListId?: unknown; marketingNewList?: unknown; marketingTags?: unknown; marketingConsent?: unknown; marketingDoubleOptIn?: unknown };
 	if (value.marketingListId === undefined && value.marketingTags === undefined && value.marketingConsent === undefined && value.marketingDoubleOptIn === undefined) return null;
 	const text = (input: unknown, max: number) => (typeof input === "string" ? input.trim().slice(0, max) : "");
-	return { listId: text(value.marketingListId, 80), newList: text(value.marketingNewList, 100), tags: normalizeTags(value.marketingTags), consentText: text(value.marketingConsent, MAX_NOTICE), doubleOptIn: value.marketingDoubleOptIn !== false };
+	return { listId: text(value.marketingListId, 80), newList: text(value.marketingNewList, 100), tags: normalizeTags(value.marketingTags), consentText: text(value.marketingConsent, MAX_NOTICE), doubleOptIn: value.marketingDoubleOptIn === true };
 }
 
 export async function readBookingMarketing(db: D1Database, eventId: string): Promise<BookingMarketing> {
@@ -43,7 +43,7 @@ async function listNamed(db: D1Database, name: string): Promise<string | null> {
 /** All at the defaults removes the row, so the defaults apply again. */
 export async function saveBookingMarketing(db: D1Database, eventId: string, input: BookingMarketingInput, now = Date.now()): Promise<void> {
 	const listId = input.newList ? (await listNamed(db, input.newList)) ?? "" : input.listId;
-	if (!listId && !input.tags.length && !input.consentText && input.doubleOptIn) {
+	if (!listId && !input.tags.length && !input.consentText && !input.doubleOptIn) {
 		await db.prepare("DELETE FROM marketing_booking_targets WHERE event_id = ?").bind(eventId).run();
 		return;
 	}

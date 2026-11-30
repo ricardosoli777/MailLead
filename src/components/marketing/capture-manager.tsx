@@ -4,18 +4,17 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormBuilder } from "@/components/forms/form-builder";
-import { fullNameField } from "@/lib/forms/fields";
+import { DEFAULT_WHATSAPP_CONSENT, fullNameField } from "@/lib/forms/fields";
 import { fieldHtml, phoneHtml } from "@/lib/forms/html";
 import type { CaptureForm, CaptureHook, CaptureKey, FormField } from "@/lib/marketing/capture-types";
 import { marketingRequest } from "./marketing-request";
-import { whatsappNotice, WHATSAPP_NOTICE_VERSION } from "@/lib/forms/whatsapp-notice";
 
 type Data = { forms: CaptureForm[]; hooks: CaptureHook[]; keys: CaptureKey[] };
 type List = { id: string; name: string };
 type Kind = "form" | "hook" | "key";
 
 const SELECT = "h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm";
-const EMPTY = { name: "", listId: "", tags: "", consentText: "", doubleOptIn: true, button: "Quero receber", fields: [] as FormField[], whatsapp: false, whatsappText: "Quero receber mensagens e áudios pelo WhatsApp." };
+const EMPTY = { name: "", listId: "", tags: "", consentText: "", doubleOptIn: true, button: "Quero receber", fields: [] as FormField[], whatsapp: false, whatsappText: DEFAULT_WHATSAPP_CONSENT };
 const draftOf = (form: CaptureForm) => ({ name: form.name, listId: form.listId, tags: form.tags.join(", "), consentText: form.consentText, doubleOptIn: form.doubleOptIn, button: form.button, fields: form.fields, whatsapp: !!form.whatsappText, whatsappText: form.whatsappText || EMPTY.whatsappText });
 const escapes: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const escapeHtml = (value: string) => value.replace(/[&<>"]/g, (char) => escapes[char]);
@@ -29,8 +28,6 @@ const snippet = (url: string, form: CaptureForm) => [
 	`  <div style="position:absolute;left:-9999px" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>`,
 	...(form.whatsappText ? [
 		`  ${phoneHtml("whatsapp_phone", "ddi.whatsapp_phone", "WhatsApp com DDD")}`,
-		`  <input type="hidden" name="whatsapp_notice" value="${WHATSAPP_NOTICE_VERSION}">`,
-		`  <p>${escapeHtml(whatsappNotice(form.whatsappText))}</p>`,
 	] : []),
 	`  <p>${escapeHtml(form.consentText)}</p>`,
 	`  <button>${escapeHtml(form.button)}</button>`,

@@ -1,5 +1,4 @@
 import { after, NextResponse } from "next/server";
-import { whatsappNotice, WHATSAPP_NOTICE_VERSION } from "@/lib/forms/whatsapp-notice";
 import { availableBookingSlots } from "@/lib/booking/availability";
 import { getEnv } from "@/lib/cloudflare";
 import { clientAtLimit, createBookedCalendarEvents } from "@/lib/booking/create";
@@ -167,7 +166,7 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 				email,
 				noticeText: notice,
 				fields: answers.values,
-				whatsapp: whatsapp && allowsWhatsApp ? { phone: whatsapp, text: body.whatsappNoticeVersion === WHATSAPP_NOTICE_VERSION ? whatsappNotice(intake.whatsapp.text) : intake.whatsapp.text } : undefined,
+				whatsapp: whatsapp && allowsWhatsApp ? { phone: whatsapp, text: intake.whatsapp.text } : undefined,
 				awaitingPayment: !!price,
 				sendConfirmation: (to, token, listId) => sendConfirmationMail(getEnv(), db, to, `agendamento ${found.event.name}`, token, [["booking", found.event.id], ["list", listId]]),
 			})).confirm;

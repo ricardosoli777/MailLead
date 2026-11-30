@@ -300,9 +300,9 @@ export function eventEndAfterMinutes(start: string, minutes: number): string {
   return formatLocalDateTime(new Date(startDate.getTime() + minutes * 60_000));
 }
 
-export function currentTimePosition(value: Date): number {
+export function currentTimePosition(value: Date, hourHeight = CALENDAR_HOUR_HEIGHT): number {
   const fields = zonedDateFields(value, getUserTimeZone());
-  return ((fields.getUTCHours() - CALENDAR_START_HOUR) * 60 + fields.getUTCMinutes() + fields.getUTCSeconds() / 60) * CALENDAR_HOUR_HEIGHT / 60;
+  return ((fields.getUTCHours() - CALENDAR_START_HOUR) * 60 + fields.getUTCMinutes() + fields.getUTCSeconds() / 60) * hourHeight / 60;
 }
 
 export function formatHour(hour: number): string {
@@ -359,7 +359,7 @@ export function takeUpcomingGroups(groups: EventGroup[], count: number): EventGr
   return visible;
 }
 
-export function eventPosition(event: CalendarEvent, day: Date): { top: number; height: number } | null {
+export function eventPosition(event: CalendarEvent, day: Date, hourHeight = CALENDAR_HOUR_HEIGHT): { top: number; height: number } | null {
   const start = new Date(event.startsAt);
   const end = new Date(event.endsAt);
   const dayStart = startOfDay(day);
@@ -372,22 +372,22 @@ export function eventPosition(event: CalendarEvent, day: Date): { top: number; h
   // A repeated hour can put the end above the start on this wall-clock grid.
   const heightMinutes = endMinutes > startMinutes ? endMinutes - startMinutes : 15;
   return {
-    top: (startMinutes - CALENDAR_START_HOUR * 60) * CALENDAR_HOUR_HEIGHT / 60,
-    height: heightMinutes * CALENDAR_HOUR_HEIGHT / 60,
+    top: (startMinutes - CALENDAR_START_HOUR * 60) * hourHeight / 60,
+    height: heightMinutes * hourHeight / 60,
   };
 }
 
-export function dropStartForPosition(day: Date, pixelsFromTop: number): Date {
-  const minutes = Math.max(0, Math.min(24 * 60 - 15, Math.round(pixelsFromTop * 60 / CALENDAR_HOUR_HEIGHT / 15) * 15));
+export function dropStartForPosition(day: Date, pixelsFromTop: number, hourHeight = CALENDAR_HOUR_HEIGHT): Date {
+  const minutes = Math.max(0, Math.min(24 * 60 - 15, Math.round(pixelsFromTop * 60 / hourHeight / 15) * 15));
   const fields = zonedDateFields(startOfDay(day), getUserTimeZone());
   fields.setUTCMinutes(minutes);
   return dateFromZonedFields(fields, getUserTimeZone());
 }
 
-export function resizeEventTimes(event: CalendarEvent, day: Date, edge: EventResizeEdge, pixelsFromTop: number): { startsAt: Date; endsAt: Date } {
+export function resizeEventTimes(event: CalendarEvent, day: Date, edge: EventResizeEdge, pixelsFromTop: number, hourHeight = CALENDAR_HOUR_HEIGHT): { startsAt: Date; endsAt: Date } {
   const minimum = edge === "start" ? 0 : 15;
   const maximum = edge === "start" ? 24 * 60 - 15 : 24 * 60;
-  const minutes = Math.max(minimum, Math.min(maximum, Math.round(pixelsFromTop * 60 / CALENDAR_HOUR_HEIGHT / 15) * 15));
+  const minutes = Math.max(minimum, Math.min(maximum, Math.round(pixelsFromTop * 60 / hourHeight / 15) * 15));
   const fields = zonedDateFields(startOfDay(day), getUserTimeZone());
   fields.setUTCMinutes(minutes);
   const boundary = dateFromZonedFields(fields, getUserTimeZone());

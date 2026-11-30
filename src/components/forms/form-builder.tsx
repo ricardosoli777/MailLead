@@ -78,7 +78,6 @@ export function FormBuilder({ fields, onChange, whatsapp }: FormBuilderProps) {
 						<Button type="button" variant="outline" className={chip} onClick={() => whatsapp.onChange({ ...whatsapp.value, enabled: false })}>{t("formBuilder.remove")}</Button>
 					</div>
 					<p className="text-xs text-neutral-500">{t("formBuilder.whatsappHint")}</p>
-					<Input aria-label={t("formBuilder.whatsappConsent")} placeholder={t("formBuilder.whatsappConsent")} maxLength={300} value={whatsapp.value.text} onChange={(event) => whatsapp.onChange({ ...whatsapp.value, text: event.target.value })} />
 				</div>
 			)}
 		</div>

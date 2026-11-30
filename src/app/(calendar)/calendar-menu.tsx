@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import toast from "react-hot-toast";
-import { CalendarDays, Copy, ExternalLink, Globe2, Activity, Link2, RefreshCw, Settings, Users } from "@/components/icons";
+import { CalendarDays, Copy, ExternalLink, Globe2, Activity, Link2, Mail, RefreshCw, Settings, Users } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { SidebarHeader } from "@/components/sidebar-header";
 import { useSidebar } from "@/components/sidebar-state";
@@ -60,6 +60,7 @@ export function CalendarMenu() {
 				{heading(t("calendar.menu.scheduling"))}
 				<MenuItem href="/calendar/home" label={t("calendar.menu.home")} icon={Activity} minimal={minimal} />
 				<MenuItem href="/calendar/bookings" label={t("calendar.menu.bookings")} icon={Users} minimal={minimal} />
+				<MenuItem href="/calendar/emails" label={t("calendar.menu.emails")} icon={Mail} minimal={minimal} />
 				<MenuItem href="/booking" label={t("calendar.menu.bookingTypes")} icon={Link2} minimal={minimal} />
 				<MenuItem href="/calendar" label={t("calendar.calendar")} icon={CalendarDays} minimal={minimal} />
 				<MenuItem href="/calendar/connections" label={t("calendar.menu.connections")} icon={RefreshCw} minimal={minimal} />

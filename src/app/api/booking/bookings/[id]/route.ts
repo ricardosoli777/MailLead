@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
-import { bookings } from "@/db/schema";
+import { bookingPayments, bookings } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { approveBooking, cancelBooking, declineBookings, markNoShow } from "@/lib/booking/bookings";
@@ -29,6 +29,13 @@ export async function POST(request: Request, { params }: BookingRouteContext) {
 	const [booking] = await db.select().from(bookings).where(and(eq(bookings.id, id), eq(bookings.userId, user.id))).limit(1);
 	if (!booking) return NextResponse.json({ error: "Booking not found" }, { status: 404 });
 	const body = await request.json().catch(() => null) as { action?: unknown; reason?: unknown } | null;
+	if (body?.action === "delete") {
+		if (booking.status !== "canceled") return NextResponse.json({ error: "Cancel the booking before deleting it" }, { status: 409 });
+		const [payment] = await db.select({ status: bookingPayments.status }).from(bookingPayments).where(eq(bookingPayments.bookingId, id)).limit(1);
+		if (payment && ["pending", "paid", "late_paid"].includes(payment.status)) return NextResponse.json({ error: "This booking has a payment that must remain in the audit trail" }, { status: 409 });
+		await db.delete(bookings).where(and(eq(bookings.id, id), eq(bookings.userId, user.id), eq(bookings.status, "canceled")));
+		return NextResponse.json({ done: true });
+	}
 	if (body?.action === "cancel") {
 		const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
 		if (!(await cancelBooking(db, booking, reason))) return NextResponse.json({ error: "This booking is already closed" }, { status: 409 });

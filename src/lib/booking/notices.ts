@@ -6,6 +6,7 @@ import { buildBookingCalendarFile } from "./confirmation-utils";
 import { findHostMailbox } from "./confirmation";
 import { buildNotice } from "./notices-utils";
 import type { Booking } from "./bookings-types";
+import { getNotifyMap } from "./notify";
 
 /** Where the guest's secret link points. */
 export function manageUrl(env: CloudflareEnv, requestOrigin: string, token: string): string {
@@ -31,14 +32,16 @@ export async function sendBookingChange(env: CloudflareEnv, booking: Booking, ch
 			hostName: host?.name ?? "",
 			guestName: booking.guestName,
 			guestEmail: booking.guestEmail,
+			location: booking.location,
 			startsAt: booking.startsAt,
 			endsAt: booking.endsAt,
 			timeZone: booking.timeZone,
 			reason: change.reason ?? "",
 			manageLink: change.manageLink,
 		};
+		const settings = (await getNotifyMap(getDb(env), [booking.eventId])).get(booking.eventId);
 		const send = async (to: "guest" | "host") => {
-			const { subject, text } = buildNotice({ ...content, to, locale: booking.locale });
+			const { subject, text } = buildNotice({ ...content, to, locale: booking.locale }, settings);
 			// The same UID as the confirmation's file, so the calendar app updates the entry it already has.
 			const attachments = to === "guest" && change.kind === "rescheduled"
 				? [{ filename: "invite.ics", type: "text/calendar; charset=utf-8", content: buildBookingCalendarFile({ title: `${booking.eventName} (${content.hostName})`, description: text, location: booking.location, startsAt: booking.startsAt, endsAt: booking.endsAt, uid: booking.id }) }]

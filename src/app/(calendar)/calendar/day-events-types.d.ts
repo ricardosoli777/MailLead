@@ -7,6 +7,7 @@ export type DayEventsProps = {
 	currentTime: number;
 	busy: boolean;
 	activeEventId: string | null;
+	hourHeight: number;
 	onEdit: (event: CalendarEvent) => void;
 	onDragStart: (dragEvent: DragEvent<HTMLButtonElement>, event: CalendarEvent) => void;
 	onDragEnd: () => void;
