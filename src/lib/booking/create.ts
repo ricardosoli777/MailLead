@@ -7,6 +7,8 @@ import { dateFromZonedFields, zonedDateFields } from "@/lib/time/utils";
 import { BOOKED_PREFIX } from "./home-utils";
 import { getBookingRules } from "./rules";
 import { getOptions } from "./options";
+import { availableBookingSlots } from "./availability";
+import { byLoad, isRotating } from "./teams";
 import { periodBounds } from "./rules-utils";
 import type { BookingEventRecord } from "./types";
 
@@ -28,8 +30,14 @@ const upcomingOf = (event: BookingEventRecord, email: string, nowSeconds: number
 export async function clientAtLimit(env: CloudflareEnv, event: BookingEventRecord, email: string): Promise<boolean> {
 	const { clientLimit } = await getBookingRules(getDb(env), event.id);
 	if (!clientLimit) return false;
-	const rows = await getDb(env).all<{ total: number | string }>(sql`select count(*) as total ${upcomingOf(event, email, Math.floor(Date.now() / 1000))}`);
-	return Number(rows[0]?.total ?? 0) >= clientLimit;
+	// Rotating, the client's meetings are spread over the hosts; together, the first host holds them all.
+	const holders = (await isRotating(getDb(env), event)) ? event.hostIds : event.hostIds.slice(0, 1);
+	let total = 0;
+	for (const hostId of holders) {
+		const rows = await getDb(env).all<{ total: number | string }>(sql`select count(*) as total ${upcomingOf({ ...event, hostIds: [hostId] }, email, Math.floor(Date.now() / 1000))}`);
+		total += Number(rows[0]?.total ?? 0);
+	}
+	return total >= clientLimit;
 }
 
 /**
@@ -40,6 +48,16 @@ export async function clientAtLimit(env: CloudflareEnv, event: BookingEventRecor
 export async function createBookedCalendarEvents(env: CloudflareEnv, event: BookingEventRecord, guestName: string, guestEmail: string, startsAt: string, endsAt: string, guestEmails: string[] = [], notes = "", createdIds: string[] = []): Promise<boolean> {
 	const hostIds = event.hostIds;
 	if (!hostIds.length) return false;
+	if (await isRotating(getDb(env), event)) {
+		if (await clientAtLimit(env, event, guestEmail)) return false;
+		// Each host is tried alone, least busy first; the single-statement insert below still decides.
+		for (const hostId of await byLoad(getDb(env), event, hostIds)) {
+			const alone = { ...event, hostIds: [hostId] };
+			const free = (await availableBookingSlots(env, alone, undefined, [], true)).some((slot) => Date.parse(slot.startsAt) === Date.parse(startsAt));
+			if (free && await createBookedCalendarEvents(env, alone, guestName, guestEmail, startsAt, endsAt, guestEmails, notes, createdIds)) return true;
+		}
+		return false;
+	}
 	const startSeconds = Math.floor(new Date(startsAt).getTime() / 1000);
 	const endSeconds = Math.floor(new Date(endsAt).getTime() / 1000);
 	const nowSeconds = Math.floor(Date.now() / 1000);

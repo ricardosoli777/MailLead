@@ -9,6 +9,7 @@ import { sendBookingConfirmation } from "../confirmation";
 import { manageUrl, sendBookingChange } from "../notices";
 import { markBookingEvent } from "../events";
 import type { BookingEventRecord } from "../types";
+import { assignedHost } from "@/lib/booking/teams";
 
 /** Booking CAS ensures one confirmation even when multiple paid notifications arrive concurrently. */
 export async function fulfillPaidBooking(env: CloudflareEnv, bookingId: string, origin: string): Promise<void> {
@@ -27,7 +28,7 @@ export async function fulfillPaidBooking(env: CloudflareEnv, bookingId: string, 
 			const link = await syncNewBooking(env, booking.id);
 			const [host] = await db.select({ name: users.name }).from(users).where(eq(users.id, booking.userId)).limit(1);
 			const event = { id: booking.eventId, userId: booking.userId, name: booking.eventName, location: link || booking.location, timeZone: booking.timeZone, description: "" } as BookingEventRecord;
-			const sent = await sendBookingConfirmation(env, { event, hostName: host?.name ?? "", guestName: booking.guestName, guestEmail: booking.guestEmail, notes: booking.details, startsAt: booking.startsAt.toISOString(), endsAt: booking.endsAt.toISOString(), locale: booking.locale, publicOrigin: origin, uid: booking.id, manageLink: manageUrl(env, origin, token) });
+			const sent = await sendBookingConfirmation(env, { event, hostName: (await assignedHost(getDb(env), booking.id))?.name ?? host?.name ?? "", guestName: booking.guestName, guestEmail: booking.guestEmail, notes: booking.details, startsAt: booking.startsAt.toISOString(), endsAt: booking.endsAt.toISOString(), locale: booking.locale, publicOrigin: origin, uid: booking.id, manageLink: manageUrl(env, origin, token) });
 			if (!sent) throw new Error("Confirmation failed");
 			await markBookingEvent(env, booking, "created");
 		}

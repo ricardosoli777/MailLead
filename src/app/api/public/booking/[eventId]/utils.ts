@@ -5,6 +5,7 @@ import { parseBookingTimeRanges, parseBookingWeekdays } from "@/lib/booking/util
 import type { BookingEventRecord } from "@/lib/booking/types";
 import { getEnv } from "@/lib/cloudflare";
 import { parseBookingHostIds } from "@/lib/booking/hosts";
+import { isRotating } from "@/lib/booking/teams";
 
 export function parseBookingGuestEmails(value: unknown, bookerEmail: string): string[] | null {
 	if (value === undefined || value === "") return [];
@@ -25,5 +26,6 @@ export async function loadPublicBookingEvent(eventId: string, username?: string 
 	if (hosts.length !== hostIds.length) return null;
 	// The marketing list belongs to the primary administrator: only their meeting types feed it.
 	const [owner] = await db.select({ isPrimaryAdmin: users.isPrimaryAdmin }).from(users).where(eq(users.id, event.userId)).limit(1);
-	return { feedsMarketing: !!owner?.isPrimaryAdmin, event: { ...event, hostIds, weekdays: parseBookingWeekdays(event.weekdays), timeRanges: parseBookingTimeRanges(event.timeRanges, { startTime: event.startTime, endTime: event.endTime }) } as BookingEventRecord, hostName: hostIds.map((id) => hosts.find((host) => host.id === id)?.name).join(", ") };
+	return { feedsMarketing: !!owner?.isPrimaryAdmin, event: { ...event, hostIds, weekdays: parseBookingWeekdays(event.weekdays), timeRanges: parseBookingTimeRanges(event.timeRanges, { startTime: event.startTime, endTime: event.endTime }) } as BookingEventRecord, // Rotating hosts are alternatives: the guest meets one of them.
+		hostName: hostIds.map((id) => hosts.find((host) => host.id === id)?.name).join((await isRotating(db, { id: event.id, hostIds })) ? " / " : ", ") };
 }

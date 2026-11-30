@@ -13,6 +13,7 @@ import { integrationKey } from "./secret-key";
 import { sendSms } from "./sms-providers";
 import type { SmsConfig, SmsConsent, StoredSmsConfig } from "./sms-types";
 import { countryAllowed, DEFAULT_SMS_CONFIG, smsReminderText, SMS_LEADS } from "./sms-utils";
+import { assignedHost } from "@/lib/booking/teams";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -127,7 +128,7 @@ export async function runSmsReminders(env: CloudflareEnv, now = new Date()): Pro
 		sent++;
 		try {
 			const [host] = await db.select({ name: users.name }).from(users).where(eq(users.id, booking.userId)).limit(1);
-			const text = smsReminderText({ locale: booking.locale, eventName: booking.eventName, hostName: host?.name ?? "", startsAt: booking.startsAt, timeZone: booking.timeZone, stopUrl: `${config.origin}/sms/${consent.token}` });
+			const text = smsReminderText({ locale: booking.locale, eventName: booking.eventName, hostName: (await assignedHost(db, booking.id))?.name ?? host?.name ?? "", startsAt: booking.startsAt, timeZone: booking.timeZone, stopUrl: `${config.origin}/sms/${consent.token}` });
 			await deliverSms(env, booking.userId, consent.phone, text, key, now);
 			await db.update(bookingMessages).set({ status: "sent" }).where(eq(bookingMessages.key, key));
 		} catch (error) {

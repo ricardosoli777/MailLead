@@ -19,6 +19,7 @@ import { getOptions } from "@/lib/booking/options";
 import { bookingPayments } from "@/db/schema";
 import { inArray } from "drizzle-orm";
 import { chunkIds } from "@/lib/calendar/chunks";
+import { assignedHost } from "@/lib/booking/teams";
 import { isMissingTableError } from "@/lib/database-errors";
 
 /** The signed-in user's bookings, newest meeting first. */
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
 	const locale = resolveLocale(typeof body.locale === "string" ? body.locale : undefined);
 	const record = await recordBooking(env, { event: found.event, guestName: name, guestEmail: email, guestEmails: [], phone: "", details: notes, startsAt: slot.startsAt, endsAt: slot.endsAt, calendarIds, locale });
 	const meet = record ? await syncNewBooking(env, record.id) : null;
+	if (record) found.hostName = (await assignedHost(getDb(env), record.id))?.name ?? found.hostName;
 	// Booking for a client adds nobody to marketing; someone already there is marked as booked.
 	await markBookingEvent(env, { userId: found.event.userId, guestEmail: email, id: record?.id }, "created");
 	const origin = new URL(request.url).origin;

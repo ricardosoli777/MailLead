@@ -3616,5 +3616,9 @@
 	"sms.stopButton": "Parar SMS",
 	"sms.stopped": "Concluído. Não receberá mais SMS deste organizador.",
 	"sms.stopMissing": "Esta ligação não é válida.",
-	"bookings.sent.sms": "Lembrete por SMS"
+	"bookings.sent.sms": "Lembrete por SMS",
+	"teams.mode": "Com vários anfitriões",
+	"teams.together": "Todos em conjunto",
+	"teams.rotate": "Rotação: uma pessoa livre por marcação",
+	"teams.hint": "Cada marcação vai para o anfitrião livre com menos reuniões deste tipo pela frente. Os limites por dia e semana aplicam-se por pessoa."
 }

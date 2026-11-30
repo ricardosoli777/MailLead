@@ -19,6 +19,7 @@ import { findHostMailbox } from "./confirmation";
 import { getNotifyMap } from "./notify";
 import { buildFollowUp, buildReminder, dueReminder, followUpDue, followUpKey, reminderKey } from "./notify-utils";
 import type { Booking } from "./bookings-types";
+import { assignedHost } from "@/lib/booking/teams";
 
 const MAX_PER_RUN = 50;
 const WEEK_SECONDS = 7 * 86_400;
@@ -83,7 +84,7 @@ export async function runBookingReminders(env: CloudflareEnv, now = new Date()):
 		try {
 			const mailbox = await findHostMailbox(env, booking.userId);
 			if (!mailbox) throw new Error("The owner has no personal mailbox");
-			const content = { locale: booking.locale, eventName: booking.eventName, hostName: hostNames.get(booking.userId) ?? "", guestName: booking.guestName, location: booking.location, startsAt: booking.startsAt, endsAt: booking.endsAt, timeZone: booking.timeZone };
+			const content = { locale: booking.locale, eventName: booking.eventName, hostName: (await assignedHost(db, booking.id))?.name ?? hostNames.get(booking.userId) ?? "", guestName: booking.guestName, location: booking.location, startsAt: booking.startsAt, endsAt: booking.endsAt, timeZone: booking.timeZone };
 			const { subject, text } = kind === "reminder" ? buildReminder(content, settings) : buildFollowUp(content, settings);
 			await sendEmail(env, { userId: booking.userId, mailboxId: mailbox.id, from: mailbox.address, to: booking.guestEmail, subject, text });
 			await db.update(bookingMessages).set({ status: "sent" }).where(eq(bookingMessages.key, key));

@@ -17,6 +17,7 @@ import { users } from "@/db/schema";
 import { calendarAccessError } from "@/lib/calendar/api-auth";
 import { getEnv } from "@/lib/cloudflare";
 import type { BookingRouteContext } from "./types";
+import { assignedHost } from "@/lib/booking/teams";
 
 /** The owner cancels a booking (the guest is told) or records that the guest did not come. */
 export async function POST(request: Request, { params }: BookingRouteContext) {
@@ -51,7 +52,7 @@ export async function POST(request: Request, { params }: BookingRouteContext) {
 		const [host] = await db.select({ name: users.name }).from(users).where(eq(users.id, user.id)).limit(1);
 		// Built from the booking itself, so a type switched off since can still be confirmed.
 		const event = { id: row.eventId, userId: row.userId, name: row.eventName, location: row.location, timeZone: row.timeZone, description: "" } as BookingEventRecord;
-		await sendBookingConfirmation(env, { event, hostName: host?.name ?? "", guestName: row.guestName, guestEmail: row.guestEmail, notes: "", startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), locale: row.locale, publicOrigin: origin, uid: row.id, manageLink: manageUrl(env, origin, token) });
+		await sendBookingConfirmation(env, { event, hostName: (await assignedHost(db, row.id))?.name ?? host?.name ?? "", guestName: row.guestName, guestEmail: row.guestEmail, notes: "", startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), locale: row.locale, publicOrigin: origin, uid: row.id, manageLink: manageUrl(env, origin, token) });
 		await notifyBookingWebhooks(env, row.id, "approved");
 		return NextResponse.json({ done: true });
 	}

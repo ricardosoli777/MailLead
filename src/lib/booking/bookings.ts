@@ -13,6 +13,8 @@ import { BOOKED_PREFIX } from "./home-utils";
 import { getBookingRules } from "./rules";
 import { getOptions } from "./options";
 import { periodBounds } from "./rules-utils";
+import { sendPushContent } from "@/lib/push/server";
+import { hostsOfMeetings, isRotating, saveAssignedHost } from "./teams";
 import { escapeLike, LIKE_ESCAPE } from "@/db/sql";
 import type { Booking, BookingMessageItem, NewBooking } from "./bookings-types";
 import type { BookingEventRecord } from "./types";
@@ -61,10 +63,21 @@ export async function recordBooking(env: CloudflareEnv, input: NewBooking): Prom
 			locale: input.locale,
 			status: input.awaitingPayment ? "awaiting_payment" : input.pending ? "pending" : "confirmed",
 		});
+		if (await isRotating(getDb(env), input.event)) await tellAssignedHost(env, id, input);
 		return { id, token };
 	} catch (error) {
 		console.error("Booking was not recorded", { eventId: input.event.id, error });
 		return null;
+	}
+}
+
+/** The team member who got the meeting is told, since the booking itself stays with the type's owner. */
+async function tellAssignedHost(env: CloudflareEnv, bookingId: string, input: NewBooking) {
+	try {
+		const hostId = await saveAssignedHost(getDb(env), bookingId, input.event.userId, input.calendarIds);
+		if (hostId && hostId !== input.event.userId) await sendPushContent(env, [hostId], { title: input.event.name, body: input.guestName, tag: `booking:${bookingId}`, url: "/calendar" });
+	} catch (error) {
+		console.error("Assigned host was not recorded or told", { bookingId, error });
 	}
 }
 
@@ -203,7 +216,9 @@ export async function rescheduleBooking(env: CloudflareEnv, event: BookingEventR
 	if (!(await claim(booking.changes, booking.changes + 1)).length) return null;
 	let moved = false;
 	try {
-		moved = await moveCalendarEvents(env, event, ids, startsAt, endsAt);
+		// Given out by rotation, only the host who holds it has to be free at the new time.
+		const holding = (await isRotating(db, event)) ? { ...event, hostIds: await hostsOfMeetings(db, ids) } : event;
+		moved = holding.hostIds.length > 0 && await moveCalendarEvents(env, holding, ids, startsAt, endsAt);
 		if (moved) await db.update(bookings).set({ startsAt: new Date(startsAt), endsAt: new Date(endsAt), updatedAt: new Date() }).where(eq(bookings.id, booking.id));
 	} finally {
 		if (!moved) await claim(booking.changes + 1, booking.changes);

@@ -7,6 +7,7 @@ import { findHostMailbox } from "./confirmation";
 import { buildNotice } from "./notices-utils";
 import type { Booking } from "./bookings-types";
 import { getNotifyMap } from "./notify";
+import { assignedHost } from "@/lib/booking/teams";
 
 /** Where the guest's secret link points. */
 export function manageUrl(env: CloudflareEnv, requestOrigin: string, token: string): string {
@@ -29,7 +30,7 @@ export async function sendBookingChange(env: CloudflareEnv, booking: Booking, ch
 			kind: change.kind,
 			by: change.by,
 			eventName: booking.eventName,
-			hostName: host?.name ?? "",
+			hostName: (await assignedHost(getDb(env), booking.id))?.name ?? host?.name ?? "",
 			guestName: booking.guestName,
 			guestEmail: booking.guestEmail,
 			location: booking.location,

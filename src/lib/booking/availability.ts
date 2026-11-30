@@ -13,6 +13,7 @@ import { getBookingRules, getTimeOff } from "./rules";
 import { hiddenToLookBusy, isDayOff, periodBounds } from "./rules-utils";
 import { slotFromLocalDate, timeToMinutes } from "./utils";
 import type { BookingEventRecord, ExistingCalendarEvent } from "./types";
+import { hostsOfMeetings, isRotating } from "./teams";
 
 function validBookingInterval(value: unknown): number {
 	return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 999 ? (value as number) : 1;
@@ -101,8 +102,17 @@ function repeatsDuring(event: ExistingCalendarEvent, start: Date, end: Date, ove
 	return false;
 }
 
+type BookingSlotOffer = { startsAt: string; endsAt: string; localDate: string; time: string; seatsLeft?: number };
+
 /** Offers the times of the type's rules; `days` may shorten how far ahead they go. */
-export async function availableBookingSlots(env: CloudflareEnv, event: BookingEventRecord, days?: number, ignoreIds: string[] = [], forOwner = false) {
+export async function availableBookingSlots(env: CloudflareEnv, event: BookingEventRecord, days?: number, ignoreIds: string[] = [], forOwner = false): Promise<BookingSlotOffer[]> {
+	if (await isRotating(getDb(env), event)) {
+		// Moving a meeting keeps its host; a new one may go to whoever is free.
+		const holders = await hostsOfMeetings(getDb(env), ignoreIds);
+		const lists = await Promise.all((holders.length ? holders : event.hostIds).map((hostId) => availableBookingSlots(env, { ...event, hostIds: [hostId] }, days, ignoreIds, forOwner)));
+		const offers = new Map(lists.flat().map((slot) => [slot.startsAt, slot]));
+		return [...offers.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+	}
 	const now = new Date();
 	const rules = await getBookingRules(getDb(env), event.id);
 	const { seats } = await getOptions(getDb(env), event.id);
@@ -146,7 +156,7 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 			for (const [period] of limits) booked.set(countKey(period, date), (booked.get(countKey(period, date)) ?? 0) + 1);
 		}
 	}
-	const slots: { startsAt: string; endsAt: string; localDate: string; time: string; seatsLeft?: number }[] = [];
+	const slots: BookingSlotOffer[] = [];
 	const ofThisType = (row: ExistingCalendarEvent) => row.repeat === "none" && row.description.startsWith(BOOKED_PREFIX) && row.title.startsWith(`${event.name} com `);
 	for (let offset = 0; offset < horizon; offset++) {
 		const day = new Date(today);

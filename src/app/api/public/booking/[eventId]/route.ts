@@ -26,6 +26,7 @@ import { getIntake } from "@/lib/booking/intake";
 import { claimInvite, inviteUsable, releaseInvite } from "@/lib/booking/invites";
 import { getBookingRules } from "@/lib/booking/rules";
 import { publicTracking } from "@/lib/booking/tracking";
+import { assignedHost } from "@/lib/booking/teams";
 import { getSmsConfig, recordSmsConsent, smsActive } from "@/lib/booking/sms";
 import { countryAllowed } from "@/lib/booking/sms-utils";
 import { readDialPhone } from "@/lib/forms/countries";
@@ -154,6 +155,7 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 		return NextResponse.json({ error: text.slotTaken }, { status: 503 });
 	}
 	if (record && smsPhone) await recordSmsConsent(db, found.event.userId, record.id, smsPhone);
+	if (record) found.hostName = (await assignedHost(db, record.id))?.name ?? found.hostName;
 	// Before the confirmation, so it carries the Meet link.
 	const meet = record && !pending && !price ? await syncNewBooking(getEnv(), record.id) : null;
 	if (meet) found.event = { ...found.event, location: meet };

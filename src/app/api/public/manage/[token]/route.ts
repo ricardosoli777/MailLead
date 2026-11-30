@@ -14,6 +14,7 @@ import { normalizeCalendarColor } from "@/lib/calendar/colors";
 import { getEnv } from "@/lib/cloudflare";
 import { loadPublicBookingEvent } from "../../booking/[eventId]/utils";
 import type { ManageRouteContext } from "./types";
+import { assignedHost } from "@/lib/booking/teams";
 
 /** Holding the secret link is the whole authorisation; an unknown one tells nothing apart from a removed booking. */
 async function load(token: string) {
@@ -37,7 +38,7 @@ export async function GET(_request: Request, { params }: ManageRouteContext) {
 	const { env, db, booking, found, canChange, canMove } = state;
 	const [host] = await db.select({ name: users.name }).from(users).where(eq(users.id, booking.userId)).limit(1);
 	return NextResponse.json({
-		booking: { eventName: booking.eventName, hostName: found?.hostName ?? host?.name ?? "", guestName: booking.guestName, location: booking.location, startsAt: booking.startsAt.toISOString(), endsAt: booking.endsAt.toISOString(), status: booking.status, color: normalizeCalendarColor(found?.event.color) },
+		booking: { eventName: booking.eventName, hostName: (await assignedHost(db, booking.id))?.name ?? found?.hostName ?? host?.name ?? "", guestName: booking.guestName, location: booking.location, startsAt: booking.startsAt.toISOString(), endsAt: booking.endsAt.toISOString(), status: booking.status, color: normalizeCalendarColor(found?.event.color) },
 		canChange,
 		canMove,
 		slots: canMove ? await availableBookingSlots(env, found!.event, undefined, calendarIdsOf(booking)) : [],

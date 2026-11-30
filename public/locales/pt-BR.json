@@ -3616,5 +3616,9 @@
 	"sms.stopButton": "Parar SMS",
 	"sms.stopped": "Pronto. Você não receberá mais SMS deste organizador.",
 	"sms.stopMissing": "Este link não é válido.",
-	"bookings.sent.sms": "Lembrete por SMS"
+	"bookings.sent.sms": "Lembrete por SMS",
+	"teams.mode": "Com vários anfitriões",
+	"teams.together": "Todos juntos",
+	"teams.rotate": "Rodízio: uma pessoa livre por reserva",
+	"teams.hint": "Cada reserva vai para o anfitrião livre com menos reuniões deste tipo pela frente. Limites por dia e semana valem por pessoa."
 }

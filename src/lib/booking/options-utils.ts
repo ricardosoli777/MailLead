@@ -18,7 +18,9 @@ export function readOptions(input: unknown): BookingOptions {
 		...(typeof value.campaignId === "string" ? { campaignId: value.campaignId.slice(0, 80) } : {}),
 		durations,
 		locations,
-		seats: SEAT_OPTIONS.includes(value.seats as number) ? (value.seats as number) : 1,
+		// A group time belongs to everyone at once, so it does not rotate.
+		seats: value.rotate !== true && SEAT_OPTIONS.includes(value.seats as number) ? (value.seats as number) : 1,
+		...(value.rotate === true ? { rotate: true } : {}),
 		guests: value.guests !== false,
 		meet: value.meet === true && value.video !== "teams" && value.video !== "zoom",
 		...(value.video === "teams" || value.video === "zoom" ? { video: value.video } : {}),

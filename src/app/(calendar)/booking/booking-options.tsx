@@ -39,7 +39,7 @@ export function BookingOptionsCard({ options, durationMinutes, onChange, canChar
 			</label>
 			<label className="block text-sm font-medium text-neutral-700">
 				{t("booking.options.seats")}
-				<Select value={String(options.seats)} onChange={(event) => onChange({ ...options, seats: Number(event.target.value) })} containerClassName="mt-1" className="w-full">
+				<Select value={String(options.seats)} disabled={options.rotate} onChange={(event) => onChange({ ...options, seats: Number(event.target.value) })} containerClassName="mt-1" className="w-full">
 					{SEAT_OPTIONS.map((value) => <option key={value} value={value}>{value === 1 ? t("booking.options.oneSeat") : t("booking.options.seatCount", { count: value })}</option>)}
 				</Select>
 			</label>

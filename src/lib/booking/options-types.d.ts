@@ -6,6 +6,8 @@ export type BookingOptions = {
 	durations: number[];
 	/** Other places the guest may pick. */
 	locations: string[];
+	/** With several hosts: each booking goes to one free host instead of all of them. */
+	rotate?: boolean;
 	/** People per time; above 1 it is a group meeting. */
 	seats: number;
 	/** Whether the guest may add other e-mails. */
