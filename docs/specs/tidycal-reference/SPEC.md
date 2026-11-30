@@ -235,3 +235,7 @@ Stripe avulso permanece no escopo: decisão registrada em `docs/specs/calendario
 - https://help.tidycal.com/article/770-how-to-redirect-clients-to-a-custom-url-after-booking — confirmação, redirect externo, aplicabilidade pós-pagamento/remarcação, embed e variáveis.
 - https://help.tidycal.com/article/686-booking-type — local do redirect em Advanced → Notifications.
 - MailLead: `docs/specs/calendario/{requisitos,design,tarefas}.md` e `src/app/(calendar)/`, `src/app/book/`, `src/lib/booking/`.
+
+## Corre??o de escopo ? 2026-11-30
+
+Rica esclareceu que pediu construtor de formul?rios, n?o de emails. A entrega anterior B8 foi uma interpreta??o equivocada. O menu do Calend?rio agora prioriza Formul?rios de reserva, com o FormBuilder compartilhado, dados pr?prios de cada tipo de agendamento, listas, tags e dupla confirma??o opcional desativada por padr?o. Templates operacionais de email existentes n?o representam a entrega solicitada.
