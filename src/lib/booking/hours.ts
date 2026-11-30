@@ -4,7 +4,7 @@ import type { getDb } from "@/db";
 import { bookingEvents, bookingRules } from "@/db/schema";
 import { isMissingTableError } from "@/lib/database-errors";
 import type { SavedSchedule, SpecificDate } from "./hours-types";
-import { readDates, readSchedules } from "./hours-utils";
+import { readDates, readSchedules, sameHours } from "./hours-utils";
 import { datesKey, readValues, scheduleLinkKey, writeValue } from "./rules";
 
 type Db = ReturnType<typeof getDb>;
@@ -22,11 +22,16 @@ export async function withHours<T extends { id: string }>(db: Db, events: T[]): 
 }
 
 /** Saves what the editor sent; `undefined` leaves that part as it was. */
-export async function saveHours(db: Db, eventId: string, userId: string, input: { dates?: unknown; scheduleId?: unknown }) {
+export async function saveHours(db: Db, eventId: string, userId: string, input: { dates?: unknown; scheduleId?: unknown; weekdays?: unknown; timeRanges?: unknown }) {
 	try {
 		const dates = input.dates === undefined ? null : readDates(input.dates);
 		if (dates) await writeValue(db, datesKey(eventId), userId, dates);
-		if (typeof input.scheduleId === "string") await writeValue(db, scheduleLinkKey(eventId), userId, input.scheduleId.slice(0, 80));
+		if (typeof input.scheduleId === "string") {
+			// Hours changed for this type alone leave the shared schedule, or its next update would overwrite them.
+			const schedule = input.scheduleId && input.weekdays !== undefined ? (await getSchedules(db, userId)).find((item) => item.id === input.scheduleId) : undefined;
+			const own = !!schedule && !sameHours(input, schedule);
+			await writeValue(db, scheduleLinkKey(eventId), userId, own ? "" : input.scheduleId.slice(0, 80));
+		}
 	} catch (error) {
 		if (!isMissingTableError(error)) throw error;
 	}
@@ -35,6 +40,22 @@ export async function saveHours(db: Db, eventId: string, userId: string, input: 
 export const getSchedules = async (db: Db, userId: string): Promise<SavedSchedule[]> => readSchedules((await readValues(db, [schedulesKey(userId)])).get(schedulesKey(userId)));
 
 export const saveSchedules = (db: Db, userId: string, schedules: SavedSchedule[]) => writeValue(db, schedulesKey(userId), userId, schedules);
+
+/** How many of this user's booking types follow each saved schedule. */
+export async function scheduleUsage(db: Db, userId: string): Promise<Record<string, number>> {
+	const used: Record<string, number> = {};
+	try {
+		const events = new Set((await db.select({ id: bookingEvents.id }).from(bookingEvents).where(eq(bookingEvents.userId, userId))).map((row) => row.id));
+		for (const row of await db.select({ key: bookingRules.key, value: bookingRules.value }).from(bookingRules).where(eq(bookingRules.userId, userId))) {
+			if (!row.key.startsWith("schedule:") || !events.has(row.key.slice("schedule:".length))) continue;
+			const id = JSON.parse(row.value) as string;
+			if (id) used[id] = (used[id] ?? 0) + 1;
+		}
+	} catch (error) {
+		if (!isMissingTableError(error)) throw error;
+	}
+	return used;
+}
 
 /** Copies a changed schedule into this user's booking types that use it. Returns how many. */
 export async function applySchedule(db: Db, userId: string, schedule: SavedSchedule): Promise<number> {

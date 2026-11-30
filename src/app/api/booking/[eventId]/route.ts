@@ -68,7 +68,7 @@ export async function PATCH(request: Request, { params }: BookingEventRouteConte
 		const options = (body as { options?: unknown } | null)?.options;
 		if (options !== undefined) await saveOptions(db, event.id, user.id, readOptions(options));
 		await saveCalendarFormLink(db, event.id, user.id, body);
-		await saveHours(db, event.id, user.id, (body ?? {}) as { dates?: unknown; scheduleId?: unknown });
+		await saveHours(db, event.id, user.id, (body ?? {}) as { dates?: unknown; scheduleId?: unknown; weekdays?: unknown; timeRanges?: unknown });
 		let [saved] = await withOptions(db, await withNotify(db, await withHours(db, await withIntake(db, await withBookingRules(db, await withConfirmationTemplates(db, [event]))))));
 		const marketing = user.isPrimaryAdmin ? env.MARKETING_DB : undefined;
 		if (marketing) {

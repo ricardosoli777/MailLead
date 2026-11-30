@@ -66,6 +66,7 @@ export function CalendarMenu() {
 				<MenuItem href="/calendar" label={t("calendar.calendar")} icon={CalendarDays} minimal={minimal} />
 				<MenuItem href="/calendar/connections" label={t("calendar.menu.connections")} icon={RefreshCw} minimal={minimal} />
 				<MenuItem href="/calendar/payments" label={t("payments.title")} icon={Settings} minimal={minimal} />
+				<MenuItem href="/calendar/settings" label={t("calendar.menu.settings")} icon={Settings} minimal={minimal} />
 				{username && <>
 					{heading(t("calendar.menu.tools"))}
 					<div className="flex items-center gap-1">

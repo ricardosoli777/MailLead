@@ -53,6 +53,17 @@ export const readSchedules = (input: unknown): SavedSchedule[] =>
 		return schedule && typeof item.id === "string" && item.id ? [{ id: item.id, ...schedule }] : [];
 	});
 
+/** Whether two sets of weekly hours open the same times, whatever order they were picked in. */
+export function sameHours(a: { weekdays?: unknown; timeRanges?: unknown }, b: { weekdays?: unknown; timeRanges?: unknown }): boolean {
+	const key = (value: { weekdays?: unknown; timeRanges?: unknown }) => {
+		const days = Array.isArray(value.weekdays) ? [...(value.weekdays as number[])].sort() : null;
+		const ranges = readRanges(value.timeRanges);
+		return days && ranges ? JSON.stringify([days, ranges.map((range) => [range.startTime, range.endTime])]) : null;
+	};
+	const first = key(a);
+	return first !== null && first === key(b);
+}
+
 /** The hours of one local date: its own when it has them, else the weekly ones. Empty means closed. */
 export function hoursForDate(localDate: string, weekdays: number[], weekly: BookingTimeRange[], dates: SpecificDate[]): BookingTimeRange[] {
 	const own = dates.find((item) => item.date === localDate);

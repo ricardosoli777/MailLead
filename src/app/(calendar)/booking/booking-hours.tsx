@@ -9,12 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { authFetch } from "@/lib/auth/client";
 import type { SavedSchedule, SpecificDate } from "@/lib/booking/hours-types";
-import { MAX_SPECIFIC_DATES, readDates } from "@/lib/booking/hours-utils";
+import { MAX_SPECIFIC_DATES, readDates, sameHours } from "@/lib/booking/hours-utils";
 import type { BookingForm } from "./types";
 
 const cardClass = "space-y-3 rounded-2xl border border-neutral-200 p-4";
 const titleClass = "block text-sm font-semibold text-neutral-900";
-const same = (form: BookingForm, schedule: SavedSchedule) => JSON.stringify([form.weekdays, form.timeRanges]) === JSON.stringify([schedule.weekdays, schedule.timeRanges]);
 
 export function SavedScheduleCard({ form, onChange }: { form: BookingForm; onChange: (form: BookingForm) => void }) {
 	const { t } = useLanguage();
@@ -22,6 +21,7 @@ export function SavedScheduleCard({ form, onChange }: { form: BookingForm; onCha
 	const [name, setName] = useState("");
 	const [message, setMessage] = useState("");
 	const [busy, setBusy] = useState(false);
+	const [usage, setUsage] = useState<Record<string, number>>({});
 	const linked = schedules?.find((item) => item.id === form.scheduleId);
 
 	useEffect(() => {
@@ -29,8 +29,8 @@ export function SavedScheduleCard({ form, onChange }: { form: BookingForm; onCha
 		void authFetch("/api/booking/schedules")
 			.then(async (response) => {
 				if (!response.ok) throw new Error(String(response.status));
-				const data = (await response.json()) as { schedules: SavedSchedule[] };
-				if (active) setSchedules(data.schedules);
+				const data = (await response.json()) as { schedules: SavedSchedule[]; usage?: Record<string, number> };
+				if (active) { setSchedules(data.schedules); setUsage(data.usage ?? {}); }
 			})
 			.catch(() => { if (active) setMessage(t("booking.schedules.failed")); });
 		return () => { active = false; };
@@ -70,6 +70,7 @@ export function SavedScheduleCard({ form, onChange }: { form: BookingForm; onCha
 	}
 
 	async function update(schedule: SavedSchedule) {
+		if (!window.confirm(t("booking.schedules.confirmUpdate", { name: schedule.name, count: usage[schedule.id] ?? 0 }))) return;
 		const data = await put({ id: schedule.id, name: schedule.name, weekdays: form.weekdays, timeRanges: form.timeRanges });
 		if (data) setMessage(t("booking.schedules.updated", { count: data.applied ?? 0 }));
 	}
@@ -88,10 +89,13 @@ export function SavedScheduleCard({ form, onChange }: { form: BookingForm; onCha
 			</Select>
 			{linked && (
 				<div className="flex flex-wrap items-center gap-2">
-					{!same(form, linked) && <Button type="button" variant="outline" disabled={busy} onClick={() => void update(linked)} className="h-8 rounded-full px-3 text-xs">{t("booking.schedules.update")}</Button>}
+					{!sameHours(form, linked) && <Button type="button" variant="outline" disabled={busy} onClick={() => void update(linked)} className="h-8 rounded-full px-3 text-xs">{t("booking.schedules.update")}</Button>}
 					<button type="button" disabled={busy} onClick={() => void remove(linked.id)} className="inline-flex items-center gap-1 text-xs font-medium text-neutral-500 hover:text-red-600"><Trash2 className="h-3.5 w-3.5" />{t("booking.schedules.remove")}</button>
 				</div>
 			)}
+			{linked && <p className="text-xs text-neutral-500">{t("booking.schedules.usedBy", { count: usage[linked.id] ?? 0 })}</p>}
+			{linked && !sameHours(form, linked) && <p role="status" className="text-xs text-amber-700">{t("booking.schedules.differs", { name: linked.name })}</p>}
+			<p className="text-xs text-neutral-500">{t("booking.schedules.order")}</p>
 			<div className="flex gap-2">
 				<Input value={name} maxLength={60} aria-label={t("booking.schedules.name")} placeholder={t("booking.schedules.name")} onChange={(event) => setName(event.target.value)} className="min-w-0 flex-1" />
 				<Button type="button" variant="outline" disabled={busy || !name.trim() || !form.weekdays.length} onClick={() => void create()}>{t("booking.schedules.save")}</Button>

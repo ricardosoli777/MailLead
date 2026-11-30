@@ -63,6 +63,7 @@ export default function PublicBookingEventPage() {
 	const [loading, setLoading] = useState(true);
 	const [submitting, setSubmitting] = useState(false);
 	const [done, setDone] = useState(false);
+	const [thankYou, setThankYou] = useState("");
 	const [checkoutUrl, setCheckoutUrl] = useState("");
 	const [error, setError] = useState("");
 	const [listView, setListView] = useState(false);
@@ -151,7 +152,14 @@ export default function PublicBookingEventPage() {
 				setCheckoutUrl(url.href);
 				return;
 			}
-			if (result.thankYouUrl && !result.pending) { const url = new URL(result.thankYouUrl); if (["https:", "http:"].includes(url.protocol)) { window.location.assign(url.href); return; } }
+			if (result.thankYouUrl && !result.pending) {
+				const url = new URL(result.thankYouUrl);
+				if (["https:", "http:"].includes(url.protocol)) {
+					// Loaded inside the frame, most sites refuse to show.
+					if (!embedded) { window.location.assign(url.href); return; }
+					setThankYou(url.href);
+				}
+			}
 			setAskedToConfirm(!!result.confirmMarketing);
 			setPending(!!result.pending);
 			setDone(true);
@@ -192,6 +200,7 @@ export default function PublicBookingEventPage() {
 		setCheckoutUrl("");
 		setSelectedSlot(null);
 		setDone(false);
+		setThankYou("");
 		setError("");
 		writeBookingPageSelection(selectedDate, null, timeZone, true);
 	};
@@ -329,6 +338,7 @@ export default function PublicBookingEventPage() {
 						{pending && <p className="mb-2 text-sm font-medium text-neutral-800">{t("public.pendingApproval")}</p>}
 						<p className="text-sm text-neutral-600">{t(pending ? "public.requestedFor" : "public.scheduledFor", { when: formatUserDate(selectedSlot.startsAt, { dateStyle: "full", timeStyle: "short", timeZone }) })}</p>
 						{askedToConfirm && <p className="mt-3 text-sm text-neutral-600">{t("public.confirmNews")}</p>}
+						{thankYou && <a href={thankYou} target="_top" rel="noreferrer" className="mt-4 block w-full rounded-lg bg-blue-600 px-4 py-3 text-center font-semibold text-white">{t("public.continue")}</a>}
 					</div> : checkoutUrl ? <div className="mt-4 space-y-3 border-t border-neutral-200 pt-4"><p className="text-sm text-neutral-700">{t("payments.publicPrice", { price: new Intl.NumberFormat(undefined, { style: "currency", currency: options.payment?.currency.toUpperCase() ?? "BRL" }).format((options.payment?.amount ?? 0) / 100) })}</p><a href={checkoutUrl} target="_blank" rel="noopener noreferrer" className="block rounded-lg bg-blue-600 px-4 py-3 text-center font-semibold text-white">{t("payments.continue")}</a></div> : <form onSubmit={(formEvent) => { formEvent.preventDefault(); void book(String(new FormData(formEvent.currentTarget).get("turnstileToken") ?? "")); }} className="mt-4 space-y-4 border-t border-neutral-200 pt-4">
 						<label className="block text-sm font-medium text-neutral-700">{fullName?.label ?? t("public.name")} <span aria-hidden="true">*</span><Input required value={name} onChange={(input) => setName(input.target.value)} maxLength={120} autoComplete="name" className="mt-2" /></label>
 						<label className="block text-sm font-medium text-neutral-700">{t("public.email")} <span aria-hidden="true">*</span><Input required type="email" value={email} onChange={(input) => setEmail(input.target.value)} maxLength={254} autoComplete="email" className="mt-2" /></label>

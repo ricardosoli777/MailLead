@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { applySchedule, getSchedules, saveSchedules } from "@/lib/booking/hours";
+import { applySchedule, getSchedules, saveSchedules, scheduleUsage } from "@/lib/booking/hours";
 import { MAX_SCHEDULES, readSchedule } from "@/lib/booking/hours-utils";
 import { calendarAccessError } from "@/lib/calendar/api-auth";
 import { getEnv } from "@/lib/cloudflare";
@@ -20,7 +20,7 @@ async function signedIn(request: Request) {
 
 export async function GET(request: Request) {
 	const access = await signedIn(request);
-	return access.error ?? NextResponse.json({ schedules: await getSchedules(access.db, access.user.id) });
+	return access.error ?? NextResponse.json({ schedules: await getSchedules(access.db, access.user.id), usage: await scheduleUsage(access.db, access.user.id) });
 }
 
 /** Creates a schedule, or changes the one named by `id` and the booking types that use it. */
