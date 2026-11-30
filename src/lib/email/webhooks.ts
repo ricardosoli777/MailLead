@@ -5,12 +5,14 @@ import { webhookDeliveries, webhooks } from "@/db/schema";
 import { newId } from "@/lib/ids";
 import { assertResolvesPublic, isPublicHttpsUrl, PUBLIC_HTTPS_URL_MESSAGE } from "@/lib/security/public-url";
 
-export type WebhookEventType = "message.inbound" | "message.outbound" | "message.failed";
+export type WebhookEventType = "message.inbound" | "message.outbound" | "message.failed"
+	| "booking.created" | "booking.approved" | "booking.paid" | "booking.rescheduled" | "booking.canceled" | "booking.declined" | "booking.no_show" | "booking.completed";
 
 export const WEBHOOK_EVENT_TYPES: WebhookEventType[] = [
 	"message.inbound",
 	"message.outbound",
 	"message.failed",
+	"booking.created", "booking.approved", "booking.paid", "booking.rescheduled", "booking.canceled", "booking.declined", "booking.no_show", "booking.completed",
 ];
 
 /** Retry work is carried on the existing outbound queue so no new binding is required. */
@@ -61,6 +63,16 @@ export async function dispatchWebhooks(
 		} catch (error) {
 			console.error(`Webhook dispatch failed for ${hook.id}`, error);
 		}
+	}
+}
+
+/** Records one delivery per interested webhook and leaves the sending to the queue. */
+export async function queueWebhooks(env: CloudflareEnv, userId: string, eventType: WebhookEventType, payload: Record<string, unknown>): Promise<void> {
+	const db = getDb(env);
+	for (const hook of await db.select().from(webhooks).where(eq(webhooks.userId, userId))) {
+		if (!hook.enabled || !parseWebhookEvents(hook.events).includes(eventType)) continue;
+		const delivery = await createDelivery(db, hook.id, eventType, JSON.stringify({ type: eventType, data: payload }));
+		await scheduleRetry(env, delivery.id, 0);
 	}
 }
 

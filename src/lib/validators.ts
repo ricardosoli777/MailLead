@@ -526,7 +526,7 @@ export const webhookSchema = z.object({
 	url: z.string().url().max(2048).refine(isPublicHttpsUrl, PUBLIC_HTTPS_URL_MESSAGE),
 	description: z.string().trim().max(200).optional(),
 	events: z
-		.array(z.enum(["message.inbound", "message.outbound", "message.failed"]))
+		.array(z.enum(["message.inbound", "message.outbound", "message.failed", "booking.created", "booking.approved", "booking.paid", "booking.rescheduled", "booking.canceled", "booking.declined", "booking.no_show", "booking.completed"]))
 		.min(1)
 		.max(3),
 	maxAttempts: z.number().int().min(1).max(10).default(5),
@@ -537,7 +537,7 @@ export const webhookUpdateSchema = z.object({
 	url: z.string().url().max(2048).refine(isPublicHttpsUrl, PUBLIC_HTTPS_URL_MESSAGE).optional(),
 	description: z.string().trim().max(200).nullish(),
 	events: z
-		.array(z.enum(["message.inbound", "message.outbound", "message.failed"]))
+		.array(z.enum(["message.inbound", "message.outbound", "message.failed", "booking.created", "booking.approved", "booking.paid", "booking.rescheduled", "booking.canceled", "booking.declined", "booking.no_show", "booking.completed"]))
 		.min(1)
 		.max(3)
 		.optional(),

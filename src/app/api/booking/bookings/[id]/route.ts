@@ -4,7 +4,9 @@ import { getDb } from "@/db";
 import { bookingPayments, bookings } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { approveBooking, cancelBooking, declineBookings, markNoShow } from "@/lib/booking/bookings";
+import { approveBooking, declineBookings, markNoShow } from "@/lib/booking/bookings";
+import { cancelByOwner } from "@/lib/booking/owner-actions";
+import { notifyBookingWebhooks } from "@/lib/booking/webhooks";
 import { sendBookingConfirmation } from "@/lib/booking/confirmation";
 import { markBookingEvent } from "@/lib/booking/events";
 import { syncBookingToCalendars } from "@/lib/booking/sync";
@@ -37,12 +39,7 @@ export async function POST(request: Request, { params }: BookingRouteContext) {
 		return NextResponse.json({ done: true });
 	}
 	if (body?.action === "cancel") {
-		const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
-		if (!(await cancelBooking(db, booking, reason))) return NextResponse.json({ error: "This booking is already closed" }, { status: 409 });
-		await markBookingEvent(env, booking, "canceled");
-		await syncBookingToCalendars(env, booking, "remove");
-		await sendBookingChange(env, booking, { kind: "canceled", by: "host", publicOrigin: new URL(request.url).origin, reason });
-		await notifyWaitlist(env, booking, new URL(request.url).origin);
+		if (!(await cancelByOwner(env, booking, typeof body.reason === "string" ? body.reason : "", new URL(request.url).origin))) return NextResponse.json({ error: "This booking is already closed" }, { status: 409 });
 		return NextResponse.json({ done: true });
 	}
 	const origin = new URL(request.url).origin;
@@ -55,6 +52,7 @@ export async function POST(request: Request, { params }: BookingRouteContext) {
 		// Built from the booking itself, so a type switched off since can still be confirmed.
 		const event = { id: row.eventId, userId: row.userId, name: row.eventName, location: row.location, timeZone: row.timeZone, description: "" } as BookingEventRecord;
 		await sendBookingConfirmation(env, { event, hostName: host?.name ?? "", guestName: row.guestName, guestEmail: row.guestEmail, notes: "", startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), locale: row.locale, publicOrigin: origin, uid: row.id, manageLink: manageUrl(env, origin, token) });
+		await notifyBookingWebhooks(env, row.id, "approved");
 		return NextResponse.json({ done: true });
 	}
 	if (body?.action === "decline") {

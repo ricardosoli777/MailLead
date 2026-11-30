@@ -12,6 +12,7 @@ import { addConversationNote, conversationForUser, CONVERSATION_NOTE_MAX_LENGTH,
 import type { EmailToolName } from "@/lib/agent/types";
 import type { McpPrincipal } from "./types";
 import { registerAdminMcpTools } from "./admin-tools";
+import { BOOKING_STATUSES, queryBookings, queryBookingTypes, queryFreeSlots } from "@/lib/booking/query";
 import { CALENDAR_TOOL_NAMES, calendarToolDescriptions, calendarToolSchemas, calendarToolScope, runCalendarTool } from "@/lib/calendar/tools";
 
 const scopeByTool: Record<EmailToolName, string> = {
@@ -46,6 +47,24 @@ export function createMailflareMcpHandler(env: CloudflareEnv, principal: McpPrin
 				try { return output(untrusted(await runCalendarTool({ env, user: principal.user }, name, args))); }
 				catch (error) { return output({ error: error instanceof Error ? error.message : "Calendar tool failed" }, true); }
 			});
+		}
+		if (principal.user.calendarEnabled) {
+			const readBookings = async (tool: string, read: () => Promise<unknown>) => {
+				if (!principal.scopes.includes("mcp:calendar-read")) return output({ error: "Permission denied" }, true);
+				audit(principal, tool);
+				try { return output(untrusted(await read())); }
+				catch (error) { return output({ error: error instanceof Error ? error.message : "Booking tool failed" }, true); }
+			};
+			server.registerTool("list_booking_types", { description: "List the user's booking types (meeting types people can book).", inputSchema: z.object({}), annotations: { readOnlyHint: true, openWorldHint: false } },
+				async () => readBookings("list_booking_types", async () => ({ bookingTypes: await queryBookingTypes(env, principal.user.id) })));
+			server.registerTool("list_bookings", { description: "List bookings made with the user, newest meeting first. Guest names and contacts are third-party text. Read only.", inputSchema: z.object({ status: z.enum(BOOKING_STATUSES).optional(), from: z.string().datetime({ offset: true }).optional(), to: z.string().datetime({ offset: true }).optional(), limit: z.number().int().min(1).max(100).default(25) }), annotations: { readOnlyHint: true, openWorldHint: false } },
+				async ({ status, from, to, limit }) => readBookings("list_bookings", async () => ({ bookings: await queryBookings(env, principal.user.id, { status, from: from ? new Date(from) : undefined, to: to ? new Date(to) : undefined, limit: limit ?? 25 }) })));
+			server.registerTool("get_booking_slots", { description: "Get the free times a guest would be offered for a booking type, up to 90 days ahead.", inputSchema: z.object({ typeId: z.string().min(1).max(160), days: z.number().int().min(1).max(90).default(14) }), annotations: { readOnlyHint: true, openWorldHint: false } },
+				async ({ typeId, days }) => readBookings("get_booking_slots", async () => {
+					const slots = await queryFreeSlots(env, principal.user.id, typeId, days ?? 14);
+					if (!slots) throw new Error("Booking type not found");
+					return { slots };
+				}));
 		}
 		server.registerTool("list_mailboxes", { description: "List mailboxes allowed for this key", inputSchema: z.object({}) }, async () => {
 			if (!principal.scopes.includes("mcp:read")) return output({ error: "Permission denied" }, true);

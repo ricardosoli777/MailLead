@@ -15,6 +15,14 @@ export const WEBHOOK_EVENTS: { value: WebhookEvent; labelKey: TranslationKey; hi
 	{ value: "message.inbound", labelKey: "webhooks.event.inbound", hintKey: "webhooks.event.inboundHint" },
 	{ value: "message.outbound", labelKey: "webhooks.event.outbound", hintKey: "webhooks.event.outboundHint" },
 	{ value: "message.failed", labelKey: "webhooks.event.failed", hintKey: "webhooks.event.failedHint" },
+	{ value: "booking.created", labelKey: "webhooks.event.bookingCreated", hintKey: "webhooks.event.bookingCreatedHint" },
+	{ value: "booking.approved", labelKey: "webhooks.event.bookingApproved", hintKey: "webhooks.event.bookingApprovedHint" },
+	{ value: "booking.paid", labelKey: "webhooks.event.bookingPaid", hintKey: "webhooks.event.bookingPaidHint" },
+	{ value: "booking.rescheduled", labelKey: "webhooks.event.bookingRescheduled", hintKey: "webhooks.event.bookingRescheduledHint" },
+	{ value: "booking.canceled", labelKey: "webhooks.event.bookingCanceled", hintKey: "webhooks.event.bookingCanceledHint" },
+	{ value: "booking.declined", labelKey: "webhooks.event.bookingDeclined", hintKey: "webhooks.event.bookingDeclinedHint" },
+	{ value: "booking.no_show", labelKey: "webhooks.event.bookingNoShow", hintKey: "webhooks.event.bookingNoShowHint" },
+	{ value: "booking.completed", labelKey: "webhooks.event.bookingCompleted", hintKey: "webhooks.event.bookingCompletedHint" },
 ];
 
 export const DELIVERY_STATUS_LABELS = {

@@ -176,7 +176,7 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 		// The meeting is booked: a marketing failure must not tell the person otherwise.
 		console.error("Booking contact was not recorded", error);
 	}
-	if (!price) await markBookingEvent(getEnv(), { userId: found.event.userId, guestEmail: email }, "created");
+	if (!price) await markBookingEvent(getEnv(), { userId: found.event.userId, guestEmail: email, id: record?.id }, "created");
 	const marketingDb = getEnv().MARKETING_DB;
 	if (marketingDb) {
 		const env = getEnv();

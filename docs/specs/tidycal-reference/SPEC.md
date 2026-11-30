@@ -204,7 +204,7 @@ Manter as ondas atuais em `docs/specs/calendario/tarefas.md`; este mapa altera p
 
 ### Wave D — automação e migração
 
-- [ ] D1 API, webhooks e MCP para consultar disponibilidade e operar reservas com permissões granulares, tokens revogáveis, assinatura, retry e idempotência.
+- [ ] D1 API, webhooks e MCP para consultar disponibilidade e operar reservas com permissões granulares, tokens revogáveis, assinatura, retry e idempotência. **Construído em 2026-11-30** ([contrato](../../booking-api.md)): webhooks `booking.*` pela fila, API de leitura e cancelamento com permissões separadas, ferramentas MCP só de leitura. Criar ou remarcar reserva por API ficou de fora (dispararia e-mail a endereço não verificado). Falta aceite com chave e endpoint reais.
 - [ ] D2 Analytics/pixels somente com escolha de consentimento e opção de revogar; não carregar trackers antes da escolha aplicável.
 - [ ] D3 Lembretes SMS se Rica escolher provedor e regiões; confirmar custo e consentimento antes de conectar. WhatsApp permanece no escopo já existente; implementar automação SAIR com bloqueio persistente antes de anunciar.
 - [ ] D4 Equipes e rodízio, caso Rica confirme que vários anfitriões e regra de distribuição são necessários além de vários hosts por reserva já implementados.

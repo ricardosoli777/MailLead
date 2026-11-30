@@ -1,4 +1,5 @@
-export type WebhookEvent = "message.inbound" | "message.outbound" | "message.failed";
+export type WebhookEvent = "message.inbound" | "message.outbound" | "message.failed"
+	| "booking.created" | "booking.approved" | "booking.paid" | "booking.rescheduled" | "booking.canceled" | "booking.declined" | "booking.no_show" | "booking.completed";
 
 export type WebhookDeliveryStats = {
 	total: number;

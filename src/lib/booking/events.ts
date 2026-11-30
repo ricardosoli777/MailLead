@@ -8,9 +8,12 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { normalizeEmail } from "@/lib/marketing/contacts-utils";
+import { notifyBookingWebhooks } from "./webhooks";
 import { BOOKING_EVENT_TAGS, type BookingEventKind } from "./events-utils";
 
-export async function markBookingEvent(env: CloudflareEnv, booking: { userId: string; guestEmail: string }, kind: BookingEventKind, now = Date.now()): Promise<void> {
+export async function markBookingEvent(env: CloudflareEnv, booking: { userId: string; guestEmail: string; id?: string }, kind: BookingEventKind, now = Date.now()): Promise<void> {
+	// Every booking event passes here, so webhooks hear all of them, with or without Marketing.
+	if (booking.id) await notifyBookingWebhooks(env, booking.id, kind);
 	const marketing = env.MARKETING_DB;
 	if (!marketing) return;
 	try {

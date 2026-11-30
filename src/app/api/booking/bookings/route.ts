@@ -71,7 +71,7 @@ export async function POST(request: Request) {
 	const record = await recordBooking(env, { event: found.event, guestName: name, guestEmail: email, guestEmails: [], phone: "", details: notes, startsAt: slot.startsAt, endsAt: slot.endsAt, calendarIds, locale });
 	const meet = record ? await syncNewBooking(env, record.id) : null;
 	// Booking for a client adds nobody to marketing; someone already there is marked as booked.
-	await markBookingEvent(env, { userId: found.event.userId, guestEmail: email }, "created");
+	await markBookingEvent(env, { userId: found.event.userId, guestEmail: email, id: record?.id }, "created");
 	const origin = new URL(request.url).origin;
 	await sendBookingConfirmation(env, { event: meet ? { ...found.event, location: meet } : found.event, hostName: found.hostName, guestName: name, guestEmail: email, notes: "", startsAt: slot.startsAt, endsAt: slot.endsAt, locale, publicOrigin: origin, uid: record?.id, manageLink: record ? manageUrl(env, origin, record.token) : undefined });
 	return NextResponse.json({ booked: true });
