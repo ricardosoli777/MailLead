@@ -39,7 +39,7 @@ export async function GET(request: Request) {
 	const items: BookingListItem[] = rows.map((row) => {
 		let guestEmails: string[] = [];
 		try { guestEmails = JSON.parse(row.guestEmails) as string[]; } catch { /* kept empty */ }
-		return { id: row.id, eventName: row.eventName, guestName: row.guestName, guestEmail: row.guestEmail, guestEmails, phone: row.phone, details: row.details, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), status: row.status, cancelReason: row.cancelReason, createdAt: row.createdAt.toISOString(), messages: messages.get(row.id) ?? [], ...(payments.has(row.id) ? { payment: payments.get(row.id) } : {}) };
+		return { id: row.id, eventId: row.eventId, location: row.location, eventName: row.eventName, guestName: row.guestName, guestEmail: row.guestEmail, guestEmails, phone: row.phone, details: row.details, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), status: row.status, cancelReason: row.cancelReason, createdAt: row.createdAt.toISOString(), messages: messages.get(row.id) ?? [], ...(payments.has(row.id) ? { payment: payments.get(row.id) } : {}) };
 	});
 	return NextResponse.json({ bookings: items });
 }

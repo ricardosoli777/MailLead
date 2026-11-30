@@ -15,11 +15,18 @@ export type NewBooking = {
 	awaitingPayment?: boolean;
 };
 
+export type BookingView = "upcoming" | "pending" | "awaitingPayment" | "past" | "canceled" | "all";
+
+/** An empty value filters nothing; `from` and `to` are YYYY-MM-DD. */
+export type BookingFilters = { search: string; eventId: string; from: string; to: string };
+
 /** What the bookings screen receives: no token hash, no calendar ids. */
 export type BookingListItem = {
 	payment?: { status: import("./payments/types").Payment["status"]; amount: number; currency: string; error: string };
 	id: string;
+	eventId: string;
 	eventName: string;
+	location: string;
 	guestName: string;
 	guestEmail: string;
 	guestEmails: string[];

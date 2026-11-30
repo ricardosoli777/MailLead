@@ -238,15 +238,16 @@ test("public pages escape what they show", async () => {
 	assert.ok(!message.html.includes("<x>") && message.html.includes("https://a.example/k/t") && message.text.includes("https://a.example/k/t"));
 });
 
-test("WhatsApp has a visible optional-number notice, waits for confirmation and can be stopped", async () => {
+test("WhatsApp is optional without a notice or tick, waits for confirmation and can be stopped", async () => {
 	const { db, list } = await setup();
 	const id = await capture.createForm(db, { name: "Zap", listId: list.id, tags: [], consentText: "Aceito", doubleOptIn: true, ...capture.readFormExtras({ whatsapp: true }) }, NOW);
 	const form = await capture.getForm(db, id);
 	assert.ok(pages.formPage(form));
 	const html=await pages.formPage(form).text();
 	assert.doesNotMatch(html,/type="checkbox" name="whatsapp_ok"/);
-	assert.match(html,/name="whatsapp_notice" value="provided-phone-v1"/);
-	assert.match(html,/Ao informar seu número e enviar este formulário/);
+	assert.match(html,/name="whatsapp_phone"/);
+	// The owner took the long notice off the public forms: giving the number is the permission.
+	assert.doesNotMatch(html,/whatsapp_notice|Ao informar seu número/);
 	const mails = [];
 	const send = (email, whatsapp, now = NOW) => capture.submitForm(db, form, { email, name: "Ana", whatsapp }, { sendConfirmation: async (_to, _name, token) => mails.push(token) }, now);
 	const phones = () => db.sqlite.prepare("SELECT phone FROM marketing_whatsapp WHERE opted_out_at IS NULL").all().map((row) => row.phone);
@@ -259,7 +260,7 @@ test("WhatsApp has a visible optional-number notice, waits for confirmation and 
 
 	await send("bia@gmail.com", undefined);
 	await capture.confirmSubscription(db, mails[1], NOW);
-	assert.equal(phones().length, 1, "without the tick there is no permission");
+	assert.equal(phones().length, 1, "without a number there is no permission");
 
 	const ana = db.sqlite.prepare("SELECT id FROM marketing_contacts WHERE email = 'ana@gmail.com'").get().id;
 	assert.equal(await store.stopWhatsApp(db, ana, NOW), true);
