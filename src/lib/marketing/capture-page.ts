@@ -3,6 +3,7 @@ import { fullNameField } from "@/lib/forms/fields";
 import { fieldHtml, phoneHtml } from "@/lib/forms/html";
 import type { CaptureForm, FormAnswers } from "./capture-types";
 import { esc, page } from "./unsubscribe-page";
+import { whatsappNotice, WHATSAPP_NOTICE_VERSION } from "@/lib/forms/whatsapp-notice";
 
 export function formPage(form: CaptureForm, options: { email?: string; name?: string; fields?: FormAnswers; whatsapp?: string; phone?: string; error?: string; siteKey?: string; status?: number } = {}): Response {
 	const captcha = options.siteKey
@@ -14,7 +15,7 @@ export function formPage(form: CaptureForm, options: { email?: string; name?: st
 <input name="name" placeholder="${nameLabel}" aria-label="${nameLabel}" maxlength="120" autocomplete="name"${fullName?.required ? " required" : ""} value="${esc(options.name ?? "")}">
 <input name="email" type="email" placeholder="Seu e-mail" aria-label="Seu e-mail" maxlength="254" autocomplete="email" required value="${esc(options.email ?? "")}">
 ${form.fields.map((field) => `${fieldHtml(field, options.fields)}\n`).join("")}<div class="trap" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
-${form.whatsappText ? `${phoneHtml("whatsapp_phone", "ddi.whatsapp_phone", "WhatsApp com DDD", options.phone ?? "")}\n<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;text-align:left"><input type="checkbox" name="whatsapp_ok" value="1" style="width:auto;margin-top:2px"${options.whatsapp !== undefined ? " checked" : ""}> <span>${esc(form.whatsappText)}</span></label>\n` : ""}<p style="font-size:13px">${esc(form.consentText)}</p>${captcha}<button class="primary">${esc(form.button)}</button></form>`, options.status ?? 200, form.name);
+${form.whatsappText ? `${phoneHtml("whatsapp_phone", "ddi.whatsapp_phone", "WhatsApp com DDD", options.phone ?? "")}\n<input type="hidden" name="whatsapp_notice" value="${WHATSAPP_NOTICE_VERSION}"><p style="font-size:13px;text-align:left">${esc(whatsappNotice(form.whatsappText))}</p>\n` : ""}<p style="font-size:13px">${esc(form.consentText)}</p>${captcha}<button class="primary">${esc(form.button)}</button></form>`, options.status ?? 200, form.name);
 }
 
 export const notFoundPage = () => page("<h1>Endereço não encontrado</h1><p>Este formulário ou link não existe mais.</p>", 404, "Não encontrado");

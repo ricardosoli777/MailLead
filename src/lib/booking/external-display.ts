@@ -68,6 +68,7 @@ export async function externalCalendarDisplay(env: CloudflareEnv, userId: string
 				const settings = await googleCalendarSettings(env,userId);
 				let owned;
 				try { owned=await listGoogleCalendars(env,userId,net); } catch(error) {
+					if(settings.hidden.includes("primary"))continue;
 					const fallback={...calendar,reconnect:error instanceof ExternalCalendarError && error.code==="permission"};
 					calendars.push(fallback);
 					try{events.push(...await readGoogleDisplay(env,token,source.id,source.name,source.zone,from,to,excluded,net));}catch{fallback.error=true;}
@@ -75,6 +76,7 @@ export async function externalCalendarDisplay(env: CloudflareEnv, userId: string
 				}
 				let reads=0;
 				for(const item of owned){
+					if(settings.hidden.includes(item.id))continue;
 					const id=`google:${encodeURIComponent(item.id)}`;
 					const entry: ExternalDisplayCalendar={id,name:item.name,kind:"google",error:false,limited:false,hidden:settings.hidden.includes(item.id),color:item.color};
 					calendars.push(entry);

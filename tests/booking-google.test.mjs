@@ -150,6 +150,8 @@ test("owned Google calendars have isolated choices, selected busy calendars and 
 	assert.equal(list[0].color,'#123456');
 	assert.equal(await lib.saveGoogleCalendarSettings(env,'host',{hidden:[],blocking:['foreign'],destination:'primary'},net),false);
 	assert.equal(await lib.saveGoogleCalendarSettings(env,'host',{hidden:['primary'],blocking:['work@group.calendar.google.com'],destination:'work@group.calendar.google.com'},net),true);
+	const dashboard=await lib.externalCalendarDisplay(env,'host',new Date(at('00:00')),new Date(at('23:59')),net);
+	assert.deepEqual(dashboard.calendars.map(calendar=>calendar.name),['Trabalho'],'unselected calendars are absent from the dashboard, not just unchecked');
 	assert.ok(calls.some(call=>call.url.endsWith('/freeBusy')&&JSON.parse(call.body).items[0].id==='work@group.calendar.google.com'));
 	assert.equal((await lib.getExternalBusy(env,['host'])).closed,false);
 	assert.equal(await lib.googleBookingDestination(env,'host','new-booking',true),'work@group.calendar.google.com');

@@ -31,8 +31,9 @@ export { confirmSubscription } from "./src/lib/marketing/capture.ts";
 } }] });
 const lib = await import(pathToFileURL(join(directory, "entry.mjs")).href);
 const price = { provider: "stripe", amount: 12345, currency: "brl" };
-const secret = "sk_test_abcdefghijklmnopqrstuv";
-const signingSecret = "whsec_abcdefghijklmnopqrstuvwxyz";
+const secret = ["sk", "test", crypto.randomUUID().replaceAll("-", "")].join("_");
+// Generated for this run only: never a real Stripe credential or a static secret-shaped fixture.
+const signingSecret = ["whsec", crypto.randomUUID().replaceAll("-", "")].join("_");
 const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
 const at = (time) => `${day}T${time}:00.000Z`;
 const event = { id: "event-1", userId: "host", hostIds: ["host"], name: "Intro", durationMinutes: 60, location: "", color: "#2563eb", timeZone: "UTC", weekdays: [0,1,2,3,4,5,6], timeRanges: [{ startTime: "09:00", endTime: "17:00" }] };

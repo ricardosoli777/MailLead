@@ -8,6 +8,7 @@ import { fullNameField } from "@/lib/forms/fields";
 import { fieldHtml, phoneHtml } from "@/lib/forms/html";
 import type { CaptureForm, CaptureHook, CaptureKey, FormField } from "@/lib/marketing/capture-types";
 import { marketingRequest } from "./marketing-request";
+import { whatsappNotice, WHATSAPP_NOTICE_VERSION } from "@/lib/forms/whatsapp-notice";
 
 type Data = { forms: CaptureForm[]; hooks: CaptureHook[]; keys: CaptureKey[] };
 type List = { id: string; name: string };
@@ -28,7 +29,8 @@ const snippet = (url: string, form: CaptureForm) => [
 	`  <div style="position:absolute;left:-9999px" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>`,
 	...(form.whatsappText ? [
 		`  ${phoneHtml("whatsapp_phone", "ddi.whatsapp_phone", "WhatsApp com DDD")}`,
-		`  <label><input type="checkbox" name="whatsapp_ok" value="1"> ${escapeHtml(form.whatsappText)}</label>`,
+		`  <input type="hidden" name="whatsapp_notice" value="${WHATSAPP_NOTICE_VERSION}">`,
+		`  <p>${escapeHtml(whatsappNotice(form.whatsappText))}</p>`,
 	] : []),
 	`  <p>${escapeHtml(form.consentText)}</p>`,
 	`  <button>${escapeHtml(form.button)}</button>`,

@@ -49,6 +49,22 @@ test("an unanswered invitation does not block a booking, matching the slot list"
 	assert.equal(await createBookedCalendarEvents(env, bookingEvent, "Guest", "guest@example.net", START, END), true);
 });
 
+test("trigger-inclusive D1 metadata does not turn a successful insert into a rejected reservation", async(t)=>{
+	const env=await fixture(t,"needs-action");
+	const prepare=env.DB.prepare.bind(env.DB);
+	const wrap=statement=>new Proxy(statement,{get(target,key){
+		if(key==='bind')return(...args)=>wrap(target.bind(...args));
+		if(key==='run')return async(...args)=>{const result=await target.run(...args);return {...result,meta:{...result.meta,changes:result.meta.changes*2}};};
+		const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;
+	}});
+	env.DB.prepare=sql=>wrap(prepare(sql));
+	const ids=[];
+	assert.equal(await createBookedCalendarEvents(env,bookingEvent,'Guest','guest@example.net',START,END,[],"",ids),true);
+	assert.equal(ids.length,1);
+	assert.ok(env.DB.db.prepare('SELECT 1 FROM calendar_events WHERE id=?').get(ids[0]));
+	assert.equal(await createBookedCalendarEvents(env,bookingEvent,'Other','other@example.net',START,END),false);
+});
+
 test("an accepted or own event still blocks the slot", async (t) => {
 	for (const status of [null, "accepted"]) {
 		const env = await fixture(t, status);

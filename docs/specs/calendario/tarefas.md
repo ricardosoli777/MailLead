@@ -106,3 +106,10 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 | R17 | 2, 3 |
 | R13 | 2, 7 |
 | R14, R15 | 8 |
+
+## Correções de uso — 2026-11-29
+- [x] Confirmar inserção da reserva pelos IDs criados, sem depender da contagem de triggers do D1.
+- [x] Permitir voltar ao mês atual no calendário público mesmo sem horários disponíveis nele.
+- [x] Retornar à dashboard somente agendas Google selecionadas em Mostrar.
+- [x] Substituir a caixa separada de WhatsApp por aviso junto ao campo opcional e envio afirmativo; manter compatibilidade dos códigos antigos.
+- [x] Substituir credenciais sintéticas fixas dos testes Stripe por valores gerados em cada execução.

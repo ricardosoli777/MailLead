@@ -25,6 +25,7 @@ import { FormFields, PhoneInput } from "@/components/forms/form-fields";
 import type { BookingIntake } from "@/lib/booking/intake-types";
 import { fullNameField } from "@/lib/forms/fields";
 import type { FormAnswers } from "@/lib/forms/types";
+import { whatsappNotice, WHATSAPP_NOTICE_VERSION } from "@/lib/forms/whatsapp-notice";
 
 export default function PublicBookingEventPage() {
 	const { t } = useLanguage();
@@ -59,7 +60,6 @@ export default function PublicBookingEventPage() {
 	const [intake, setIntake] = useState<BookingIntake | null>(null);
 	const [answers, setAnswers] = useState<FormAnswers>({});
 	const [whatsapp, setWhatsapp] = useState("");
-	const [whatsappOk, setWhatsappOk] = useState(false);
 	const fullName = fullNameField(intake?.fields ?? []);
 	const [loading, setLoading] = useState(true);
 	const [submitting, setSubmitting] = useState(false);
@@ -93,7 +93,7 @@ export default function PublicBookingEventPage() {
 	const availableDates = [...slotsByDate.keys()].sort();
 	const todayDate = localDateForSlot({ startsAt: new Date().toISOString(), endsAt: "", localDate: "", time: "" }, timeZone);
 	const visibleMonth = month || localDateForSlot({ startsAt: new Date().toISOString(), endsAt: "", localDate: "", time: "" }, timeZone).slice(0, 7);
-	const firstMonth = availableDates[0]?.slice(0, 7);
+	const firstMonth = todayDate.slice(0, 7);
 	const lastMonth = availableDates.at(-1)?.slice(0, 7);
 	const timeZones = useMemo(() => event ? bookingTimeZones(event.timeZone, timeZone) : [], [event, timeZone]);
 
@@ -145,7 +145,7 @@ export default function PublicBookingEventPage() {
 		setSubmitting(true);
 		setError("");
 		try {
-			const result = await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken, { answers, whatsapp, whatsappConsent: whatsappOk, emailCode: code, durationMinutes: duration, location: place || options.locations[0] || "" });
+			const result = await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, turnstileToken, { answers, whatsapp, whatsappConsent: !!whatsapp.trim(), whatsappNoticeVersion:WHATSAPP_NOTICE_VERSION, emailCode: code, durationMinutes: duration, location: place || options.locations[0] || "" });
 			if (result.awaitingPayment && result.checkoutUrl) {
 				const url = new URL(result.checkoutUrl);
 				if (url.origin !== "https://checkout.stripe.com") throw new Error(t("payments.failed"));
@@ -341,8 +341,8 @@ export default function PublicBookingEventPage() {
 						{intake && <FormFields fields={intake.fields} values={answers} onChange={setAnswers} />}
 						{intake?.whatsapp.enabled && <div>
 							<p className="text-sm font-medium text-neutral-700">{t("formBuilder.whatsappLabel")}</p>
-							<PhoneInput label={t("formBuilder.whatsappLabel")} required={whatsappOk} value={whatsapp} onChange={setWhatsapp} />
-							<label className="mt-2 flex cursor-pointer items-start gap-2 text-sm text-neutral-700"><input type="checkbox" checked={whatsappOk} onChange={(input) => setWhatsappOk(input.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600" /><span>{intake.whatsapp.text}</span></label>
+							<PhoneInput label={t("formBuilder.whatsappLabel")} value={whatsapp} onChange={setWhatsapp} />
+							<p className="mt-2 text-xs text-neutral-600">{whatsappNotice(intake.whatsapp.text)}</p>
 						</div>}
 						{!options.guests ? null : showGuests ? <label className="block text-sm font-medium text-neutral-700">{t("public.guestEmails")} <span className="font-normal text-neutral-500">{t("public.commaSeparated")}</span><Input type="text" value={guestEmails} onChange={(input) => setGuestEmails(input.target.value)} placeholder="guest@example.com" className="mt-2" /></label> : <Button type="button" variant="outline" onClick={() => setShowGuests(true)} className="rounded-lg">{t("public.addGuests")}</Button>}
 						<label className="block text-sm font-medium text-neutral-700">{t("public.notes")}<Textarea value={notes} onChange={(input) => setNotes(input.target.value)} maxLength={2000} rows={3} className="mt-2 resize-y" /></label>

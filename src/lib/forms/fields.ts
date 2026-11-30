@@ -18,7 +18,7 @@ export const ACCEPTED = "Aceito";
 export const DEFAULT_WHATSAPP_CONSENT = "Quero receber mensagens e áudios pelo WhatsApp.";
 
 // Name and e-mail are always there, and the others are inputs the forms already use.
-const RESERVED = new Set(["email", "e-mail", "nome", "name", "website", "whatsapp_phone", "whatsapp_ok", "__proto__"]);
+const RESERVED = new Set(["email", "e-mail", "nome", "name", "website", "whatsapp_phone", "whatsapp_ok", "whatsapp_notice", "__proto__"]);
 
 export const fieldType = (field: FormField): FieldType => field.type ?? "text";
 export const hasOptions = (type: FieldType) => type === "select" || type === "radio" || type === "checkboxes";

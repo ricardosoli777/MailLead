@@ -86,7 +86,7 @@ const TOPICS: Topic[] = [
 			"Salve e ative o funil. Depois clique em Testar, dentro do funil, e cadastre-se com os seus dados.",
 		],
 		tips: [
-			"Só recebe quem marcou a autorização no formulário. Os outros seguem o funil sem o áudio.",
+			"Só recebe quem informou o WhatsApp e enviou o formulário com o aviso de autorização visível, ou marcou a autorização em um formulário antigo. Os outros seguem o funil sem o áudio.",
 			"Os envios saem devagar: no máximo 5 a cada 5 minutos e 100 por dia, das 8h às 20h.",
 			"Se a pessoa pedir para parar, abra o contato em Contatos e clique em Parar WhatsApp. A resposta \"SAIR\" ainda não é lida automaticamente.",
 			"Quem se descadastra do e-mail sai do funil e também deixa de receber os áudios.",

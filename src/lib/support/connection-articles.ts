@@ -2,9 +2,16 @@ import type { SupportArticle } from "./types";
 
 /** Every connection guide states who prepares it, the user's steps and how to verify the result. */
 export const CONNECTION_ARTICLES: SupportArticle[] = [
+	{ id:"whatsapp-form-notice",audience:"primary",area:"Marketing",title:"Como funciona o campo WhatsApp sem a caixa de autorização?",keywords:"whatsapp formulario checkbox caixa autorizacao consentimento opcional numero preencher mensagens",href:"/marketing/captura",steps:[
+		"Nos novos formulários, o campo WhatsApp é opcional e tem um aviso visível explicando a finalidade das mensagens. Ao informar o número e enviar o formulário, a pessoa autoriza as mensagens descritas naquele aviso. Não existe mais uma caixa separada para marcar.",
+		"Se deixar o número vazio, não é registrada autorização de WhatsApp. Um telefone de outro campo, uma importação de contatos ou um número antigo não vira autorização automaticamente.",
+		"Quando o formulário exige confirmação por e-mail, a autorização continua aguardando essa confirmação. Pedidos anteriores para parar também continuam respeitados.",
+		"Em formulários copiados para outro site, copie o código novamente em Marketing > Captura para usar o novo aviso. Códigos antigos continuam exigindo a caixa antiga, para não mudar retroativamente o que a pessoa aceitou.",
+		"Se a pessoa pedir para parar, use Parar WhatsApp na ficha do contato. A leitura automática da palavra SAIR ainda não foi implementada.",
+	] },
 	{ id:"google-calendars-manage",area:"Calendário",title:"Como mostro minhas agendas do Google e crio uma agenda nova?",keywords:"google varias agendas secundarias criar agenda nova calendario cores destino reservas bloquear horarios",href:"/calendar/connections",steps:[
 		"Abra Calendário > Agendas externas > Google Agenda e Meet > Suas agendas do Google. Se a conexão é anterior a este recurso, clique em Conectar de novo e autorize as permissões adicionais de listar suas agendas e criar agendas pelo MailLead. Não precisa copiar as chaves novamente.",
-		"A lista mostra as agendas que você possui no Google, com nome e cor. Escolha Mostrar para definir a exibição inicial e Bloquear horários para impedir reservas nos períodos ocupados. As duas escolhas são independentes; no máximo 25 agendas podem bloquear horários.",
+		"A lista mostra as agendas que você possui no Google, com nome e cor. Somente as agendas marcadas em Mostrar e salvas aparecem no Calendário da dashboard. As demais ficam disponíveis para seleção apenas nesta tela de gerenciamento. Escolha Bloquear horários para impedir reservas nos períodos ocupados. As duas escolhas são independentes; no máximo 25 agendas podem bloquear horários.",
 		"Em Agenda de destino das novas reservas do MailLead, escolha a agenda e clique em Salvar escolhas de agendas. As reservas novas serão copiadas para ela. As antigas continuam usando a agenda original ao remarcar ou cancelar; trocar a escolha não move eventos existentes. Compromissos manuais criados no editor local continuam locais nesta etapa.",
 		"Para criar uma agenda, informe Nome da nova agenda e clique em Criar agenda no Google. Isso cria uma agenda real na conta Google conectada, visível também no Google Agenda, sem criar um compromisso nem torná-la pública.",
 		"Volte ao Calendário e use Atualizar agendas. A seleção da faixa superior altera a visualização da sessão; para guardar preferências, use Salvar escolhas de agendas em Gerenciar agendas. São lidos eventos de até 25 agendas por período; as demais exibem aviso nesta etapa.",

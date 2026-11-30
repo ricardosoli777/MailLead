@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { calendarEvents } from "@/db/schema";
 import { newId } from "@/lib/ids";
@@ -39,6 +39,7 @@ export async function clientAtLimit(env: CloudflareEnv, event: BookingEventRecor
  */
 export async function createBookedCalendarEvents(env: CloudflareEnv, event: BookingEventRecord, guestName: string, guestEmail: string, startsAt: string, endsAt: string, guestEmails: string[] = [], notes = "", createdIds: string[] = []): Promise<boolean> {
 	const hostIds = event.hostIds;
+	if (!hostIds.length) return false;
 	const startSeconds = Math.floor(new Date(startsAt).getTime() / 1000);
 	const endSeconds = Math.floor(new Date(endsAt).getTime() / 1000);
 	const nowSeconds = Math.floor(Date.now() / 1000);
@@ -68,14 +69,17 @@ export async function createBookedCalendarEvents(env: CloudflareEnv, event: Book
 	const notSameGroup = seats > 1 ? sql` and not (${sameTime("busy")})` : sql``;
 	const underLimit = sql.join(conditions, sql``);
 	const description = [`Agendado por ${guestName} (${guestEmail})`, notes].filter(Boolean).join("\n\n");
-	const result = await getDb(env).run(sql`insert into ${calendarEvents} (${columns})
+	await getDb(env).run(sql`insert into ${calendarEvents} (${columns})
 		select requested_hosts.event_id, requested_hosts.host_id, null, ${`${event.name} com ${guestName}`}, ${description}, ${event.location},
 			${JSON.stringify([guestEmail, ...guestEmails])}, ${event.color}, 'none', '[]', '[]', ${event.timeZone}, ${startSeconds}, ${endSeconds}, ${nowSeconds}, ${nowSeconds}
 		from (${requested}) requested_hosts
 		where (select count(*) from ${calendarEvents} busy where busy.${sql.identifier("user_id")} in (${hostList}) and busy.${sql.identifier("repeat")} = 'none'
 			and (busy.${sql.identifier("response_status")} is null or busy.${sql.identifier("response_status")} <> 'needs-action')
 			and busy.${sql.identifier("starts_at")} < ${busyUntil} and busy.${sql.identifier("ends_at")} > ${busyFrom}${notSameGroup}) = 0${underLimit}`);
-	const booked = (result as unknown as { meta: { changes: number } }).meta.changes === hostIds.length;
+	// D1's change counter can include DAV trigger writes. Check our new, unpredictable IDs,
+	// not metadata that differs between database runtimes, before reporting a taken slot.
+	const inserted = await getDb(env).select({ id: calendarEvents.id }).from(calendarEvents).where(inArray(calendarEvents.id, ids));
+	const booked = inserted.length === hostIds.length;
 	if (booked) createdIds.push(...ids);
 	return booked;
 }

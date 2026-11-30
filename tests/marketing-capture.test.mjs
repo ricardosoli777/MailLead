@@ -238,12 +238,15 @@ test("public pages escape what they show", async () => {
 	assert.ok(!message.html.includes("<x>") && message.html.includes("https://a.example/k/t") && message.text.includes("https://a.example/k/t"));
 });
 
-test("WhatsApp needs its own tick, waits for the e-mail confirmation and can be stopped", async () => {
+test("WhatsApp has a visible optional-number notice, waits for confirmation and can be stopped", async () => {
 	const { db, list } = await setup();
 	const id = await capture.createForm(db, { name: "Zap", listId: list.id, tags: [], consentText: "Aceito", doubleOptIn: true, ...capture.readFormExtras({ whatsapp: true }) }, NOW);
 	const form = await capture.getForm(db, id);
 	assert.ok(pages.formPage(form));
-	assert.match(await pages.formPage(form).text(), /type="checkbox" name="whatsapp_ok" value="1" style="[^"]+">/, "the box starts unticked");
+	const html=await pages.formPage(form).text();
+	assert.doesNotMatch(html,/type="checkbox" name="whatsapp_ok"/);
+	assert.match(html,/name="whatsapp_notice" value="provided-phone-v1"/);
+	assert.match(html,/Ao informar seu número e enviar este formulário/);
 	const mails = [];
 	const send = (email, whatsapp, now = NOW) => capture.submitForm(db, form, { email, name: "Ana", whatsapp }, { sendConfirmation: async (_to, _name, token) => mails.push(token) }, now);
 	const phones = () => db.sqlite.prepare("SELECT phone FROM marketing_whatsapp WHERE opted_out_at IS NULL").all().map((row) => row.phone);

@@ -150,7 +150,7 @@ export async function allowWhatsApp(db: D1Database, source: string, text: string
 export async function submitForm(
 	db: D1Database,
 	form: CaptureForm,
-	// `whatsapp` is the number typed, present only when the person ticked the box.
+	// `whatsapp` is present after an informed form submission or a legacy checkbox opt-in.
 	input: { email: string; name: string; fields?: FormAnswers; whatsapp?: string },
 	deps: { sendConfirmation: (email: string, name: string, token: string) => Promise<void>; checkDomain?: (domain: string) => Promise<string | null> },
 	now = Date.now(),

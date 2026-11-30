@@ -12,7 +12,7 @@ export type BookingContact = {
 	awaitingPayment?: boolean;
 	/** Answers to the type's questions, kept on the contact. */
 	fields?: Record<string, string>;
-	/** Present only when the person ticked the WhatsApp box. */
+	/** Present only after submission with a visible WhatsApp notice (or a legacy opt-in). */
 	whatsapp?: { phone: string; text: string };
 	/** Mails the link; used only when the type asks for confirmation. */
 	sendConfirmation: (email: string, token: string, listId: string) => Promise<void>;
