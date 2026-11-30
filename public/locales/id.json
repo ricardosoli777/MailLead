@@ -3599,5 +3599,8 @@
 	"teams.mode": "With several hosts",
 	"teams.together": "Everyone together",
 	"teams.rotate": "Rotation: one free person each time",
-	"teams.hint": "Each booking goes to the free host with the fewest meetings of this type ahead. Daily and weekly limits count per person."
+	"teams.hint": "Each booking goes to the free host with the fewest meetings of this type ahead. Daily and weekly limits count per person.",
+	"sms.register": "Register name",
+	"sms.registerHint": "To Brazil, Zernio sends only under a name (3 to 11 letters). Save it, then register it once.",
+	"sms.registered": "Name registered. Now send a test."
 }

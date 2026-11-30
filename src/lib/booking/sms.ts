@@ -10,9 +10,9 @@ import { newId } from "@/lib/ids";
 import { stillInCalendar } from "./bookings";
 import { readValues, writeValue } from "./rules";
 import { integrationKey } from "./secret-key";
-import { sendSms } from "./sms-providers";
+import { registerSenderName, sendSms } from "./sms-providers";
 import type { SmsConfig, SmsConsent, StoredSmsConfig } from "./sms-types";
-import { countryAllowed, DEFAULT_SMS_CONFIG, smsReminderText, SMS_LEADS } from "./sms-utils";
+import { countryAllowed, DEFAULT_SMS_CONFIG, isSenderName, smsReminderText, SMS_LEADS } from "./sms-utils";
 import { assignedHost } from "@/lib/booking/teams";
 
 type Db = ReturnType<typeof getDb>;
@@ -58,6 +58,15 @@ async function spend(db: Db, config: StoredSmsConfig, userId: string, phone: str
 	await writeValue(db, total, userId, sent + 1);
 	await writeValue(db, number, userId, toNumber + 1);
 	return null;
+}
+
+/** Registers the saved sender name with Zernio, using the saved key. */
+export async function registerSender(env: CloudflareEnv, userId: string) {
+	const config = await getSmsConfig(getDb(env), userId);
+	if (config.provider !== "zernio" || !config.secret || !isSenderName(config.from)) throw new Error("Save Zernio, its key and a sender name first");
+	const secret = await open(config.secret, await integrationKey(env));
+	if (!secret) throw new Error("The SMS key can no longer be read. Enter it again.");
+	await registerSenderName(secret, config.from);
 }
 
 /** `phone` is digits with the dial code. Throws with the provider's reason. */

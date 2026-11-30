@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
-import { deliverSms, getSmsConfig, saveSmsConfig } from "@/lib/booking/sms";
+import { deliverSms, getSmsConfig, registerSender, saveSmsConfig } from "@/lib/booking/sms";
 import type { StoredSmsConfig } from "@/lib/booking/sms-types";
 import { readSmsConfig } from "@/lib/booking/sms-utils";
 import { calendarAccessError } from "@/lib/calendar/api-auth";
@@ -38,11 +38,19 @@ export async function PUT(request: Request) {
 	return saved === "secret" ? NextResponse.json({ error: "Enter the secret." }, { status: 400 }) : NextResponse.json({ sms: shown(saved) });
 }
 
-/** A test message to a number the owner types. It is billed like any other and counts in the daily limit. */
+/** `register` registers the saved sender name; otherwise a test message, billed like any other and counted in the daily limit. */
 export async function POST(request: Request) {
 	const access = await signedIn(request);
 	if (access.error) return access.error;
-	const body = (await request.json().catch(() => null)) as { to?: unknown } | null;
+	const body = (await request.json().catch(() => null)) as { to?: unknown; register?: unknown } | null;
+	if (body?.register === true) {
+		try {
+			await registerSender(access.env, access.user.id);
+		} catch (error) {
+			return NextResponse.json({ error: error instanceof Error ? error.message : "SMS failed" }, { status: 422 });
+		}
+		return NextResponse.json({ registered: true });
+	}
 	const phone = readDialPhone(body?.to);
 	if (!phone) return NextResponse.json({ error: "Enter a valid number." }, { status: 400 });
 	try {

@@ -26,6 +26,9 @@ export function readSmsConfig(input: unknown): SmsConfig | null {
 	return { provider, from, accountSid: provider === "twilio" ? accountSid : "", leadMinutes, dailyLimit, countries: [...new Set(countries)] };
 }
 
+/** A name as sender: up to 11 characters with at least one letter, so a phone number never passes. */
+export const isSenderName = (value: string) => /^(?=.*[A-Za-z])[A-Za-z0-9 ]{3,11}$/.test(value);
+
 /** `digits` is a full number without "+". A public form could otherwise be used to bill costly destinations. */
 export const countryAllowed = (digits: string, countries: string[]) => countries.some((code) => digits.startsWith(code));
 

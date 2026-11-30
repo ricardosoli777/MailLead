@@ -3620,5 +3620,8 @@
 	"teams.mode": "Com vários anfitriões",
 	"teams.together": "Todos em conjunto",
 	"teams.rotate": "Rotação: uma pessoa livre por marcação",
-	"teams.hint": "Cada marcação vai para o anfitrião livre com menos reuniões deste tipo pela frente. Os limites por dia e semana aplicam-se por pessoa."
+	"teams.hint": "Cada marcação vai para o anfitrião livre com menos reuniões deste tipo pela frente. Os limites por dia e semana aplicam-se por pessoa.",
+	"sms.register": "Registar nome",
+	"sms.registerHint": "Para o Brasil, o Zernio só envia com um nome (3 a 11 letras). Guarde e depois registe uma vez.",
+	"sms.registered": "Nome registado. Agora envie um teste."
 }

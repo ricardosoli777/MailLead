@@ -3620,5 +3620,8 @@
 	"teams.mode": "Com vários anfitriões",
 	"teams.together": "Todos juntos",
 	"teams.rotate": "Rodízio: uma pessoa livre por reserva",
-	"teams.hint": "Cada reserva vai para o anfitrião livre com menos reuniões deste tipo pela frente. Limites por dia e semana valem por pessoa."
+	"teams.hint": "Cada reserva vai para o anfitrião livre com menos reuniões deste tipo pela frente. Limites por dia e semana valem por pessoa.",
+	"sms.register": "Registrar nome",
+	"sms.registerHint": "Para o Brasil, o Zernio só envia com um nome (3 a 11 letras). Salve e depois registre uma vez.",
+	"sms.registered": "Nome registrado. Agora envie um teste."
 }

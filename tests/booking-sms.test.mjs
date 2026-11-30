@@ -15,7 +15,7 @@ export { getDb } from "./src/db/index.ts";
 export * as schema from "./src/db/schema/index.ts";
 export * from "./src/lib/booking/sms.ts";
 export * from "./src/lib/booking/sms-utils.ts";
-export { sendSms } from "./src/lib/booking/sms-providers.ts";
+export { sendSms, registerSenderName } from "./src/lib/booking/sms-providers.ts";
 `, resolveDir: root, loader: "ts" }, outfile: join(directory, "entry.mjs"), bundle: true, platform: "node", format: "esm", target: "node24", tsconfig: join(root, "tsconfig.json"), packages: "external", logLevel: "silent" });
 const lib = await import(pathToFileURL(join(directory, "entry.mjs")).href);
 
@@ -62,6 +62,20 @@ test("providers get the right call, and a refusal never repeats the number", asy
 	assert.equal(calls[1].headers["Idempotency-Key"], "once");
 	providerCalls(t, 400);
 	await assert.rejects(lib.sendSms(base, "token", `+${phone}`, "oi", "once"), (error) => /400\/21610/.test(error.message) && !error.message.includes(phone));
+});
+
+test("the sender name is registered with the saved key, and only for Zernio with a name", async (t) => {
+	const { env } = await fixture(t);
+	const calls = providerCalls(t);
+	await assert.rejects(lib.registerSender(env, "owner"), /first/);
+	await lib.saveSmsConfig(env, "owner", lib.readSmsConfig({ ...base, provider: "zernio", from: "ACME", accountSid: "" }), "segredo-zernio", "https://mail.example.com.br");
+	await lib.registerSender(env, "owner");
+	assert.equal(calls[0].url, "https://zernio.com/api/v1/sms/sender-ids");
+	assert.equal(calls[0].headers.Authorization, "Bearer segredo-zernio");
+	assert.deepEqual(JSON.parse(calls[0].body), { senderId: "ACME" });
+	assert.equal(calls.length, 1);
+	assert.equal(lib.isSenderName("+5511999990000"), false);
+	assert.equal(lib.isSenderName("12345"), false);
 });
 
 async function fixture(t) {

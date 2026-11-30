@@ -7,7 +7,7 @@ import { Select } from "@/components/ui/select";
 import { useLanguage } from "@/components/language-provider";
 import { authFetch } from "@/lib/auth/client";
 import type { SmsConfig, SmsProvider } from "@/lib/booking/sms-types";
-import { SMS_LEADS } from "@/lib/booking/sms-utils";
+import { isSenderName, SMS_LEADS } from "@/lib/booking/sms-utils";
 
 type Shown = SmsConfig & { hasSecret: boolean };
 
@@ -16,6 +16,7 @@ const labelClass = "block text-sm font-medium text-neutral-900";
 export function SmsCard() {
 	const { t } = useLanguage();
 	const [form, setForm] = useState<Shown | null>(null);
+	const [saved, setSaved] = useState<Shown | null>(null);
 	const [countries, setCountries] = useState("");
 	const [secret, setSecret] = useState("");
 	const [to, setTo] = useState("");
@@ -25,6 +26,7 @@ export function SmsCard() {
 
 	const show = (value: Shown) => {
 		setForm(value);
+		setSaved(value);
 		setCountries(value.countries.map((code) => `+${code}`).join(", "));
 		setSecret("");
 	};
@@ -43,7 +45,7 @@ export function SmsCard() {
 
 	const change = (part: Partial<Shown>) => setForm((current) => current && { ...current, ...part });
 
-	async function call(method: "PUT" | "POST", body: object, done: "sms.saved" | "sms.testSent") {
+	async function call(method: "PUT" | "POST", body: object, done: "sms.saved" | "sms.testSent" | "sms.registered") {
 		setBusy(true);
 		setMessage("");
 		try {
@@ -63,6 +65,8 @@ export function SmsCard() {
 
 	const save = () => call("PUT", { ...form, countries: countries.split(/[,; ]+/).filter(Boolean), secret }, "sms.saved");
 	const active = !!form && form.provider !== "off";
+	// The server registers what is saved, so the button waits until the name on screen is the saved one.
+	const canRegister = saved?.provider === "zernio" && saved.hasSecret && form?.provider === "zernio" && form.from === saved.from && !secret && isSenderName(saved.from);
 
 	return (
 		<form onSubmit={(event) => { event.preventDefault(); void save(); }} className="space-y-3 rounded-2xl border border-neutral-200 p-4">
@@ -81,6 +85,10 @@ export function SmsCard() {
 					<Input type="password" value={secret} maxLength={200} autoComplete="new-password" placeholder={form.hasSecret ? t("sms.secretKept") : ""} onChange={(event) => setSecret(event.target.value)} className="mt-1" />
 				</label>
 				<label className={labelClass}>{t("sms.from")}<Input value={form.from} maxLength={40} onChange={(event) => change({ from: event.target.value })} className="mt-1" /></label>
+				{form.provider === "zernio" && <div className="space-y-2">
+					<p className="text-xs text-neutral-500">{t("sms.registerHint")}</p>
+					<Button type="button" variant="outline" disabled={busy || !canRegister} onClick={() => void call("POST", { register: true }, "sms.registered")}>{t("sms.register")}</Button>
+				</div>}
 				<label className={labelClass}>{t("sms.lead")}
 					<Select value={String(form.leadMinutes)} containerClassName="mt-1" className="w-full" onChange={(event) => change({ leadMinutes: Number(event.target.value) })}>
 						{SMS_LEADS.map((minutes) => <option key={minutes} value={minutes}>{t("sms.hoursBefore", { count: minutes / 60 })}</option>)}
