@@ -25,7 +25,7 @@ export function CalendarList({ events, from, onEdit }: CalendarListProps) {
 					<div className="divide-y divide-neutral-200 overflow-hidden rounded-2xl border border-neutral-200">
 						{group.events.map((event) => (
 							<button key={event.id} type="button" onClick={() => onEdit(event)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-neutral-50">
-								<span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: normalizeCalendarColor(event.color) }} />
+								<span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: event.externalColor ?? normalizeCalendarColor(event.color) }} />
 								<span className="min-w-0 flex-1 truncate text-sm font-medium text-neutral-900">{event.title}</span>
 								<span className="shrink-0 text-sm text-neutral-500">{formatEventRange(event)}</span>
 							</button>

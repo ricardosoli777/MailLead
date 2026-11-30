@@ -2,13 +2,21 @@ import type { SupportArticle } from "./types";
 
 /** Every connection guide states who prepares it, the user's steps and how to verify the result. */
 export const CONNECTION_ARTICLES: SupportArticle[] = [
+	{ id:"google-calendars-manage",area:"Calendário",title:"Como mostro minhas agendas do Google e crio uma agenda nova?",keywords:"google varias agendas secundarias criar agenda nova calendario cores destino reservas bloquear horarios",href:"/calendar/connections",steps:[
+		"Abra Calendário > Agendas externas > Google Agenda e Meet > Suas agendas do Google. Se a conexão é anterior a este recurso, clique em Conectar de novo e autorize as permissões adicionais de listar suas agendas e criar agendas pelo MailLead. Não precisa copiar as chaves novamente.",
+		"A lista mostra as agendas que você possui no Google, com nome e cor. Escolha Mostrar para definir a exibição inicial e Bloquear horários para impedir reservas nos períodos ocupados. As duas escolhas são independentes; no máximo 25 agendas podem bloquear horários.",
+		"Em Agenda de destino das novas reservas do MailLead, escolha a agenda e clique em Salvar escolhas de agendas. As reservas novas serão copiadas para ela. As antigas continuam usando a agenda original ao remarcar ou cancelar; trocar a escolha não move eventos existentes. Compromissos manuais criados no editor local continuam locais nesta etapa.",
+		"Para criar uma agenda, informe Nome da nova agenda e clique em Criar agenda no Google. Isso cria uma agenda real na conta Google conectada, visível também no Google Agenda, sem criar um compromisso nem torná-la pública.",
+		"Volte ao Calendário e use Atualizar agendas. A seleção da faixa superior altera a visualização da sessão; para guardar preferências, use Salvar escolhas de agendas em Gerenciar agendas. São lidos eventos de até 25 agendas por período; as demais exibem aviso nesta etapa.",
+		"Se a criação perder a resposta, confira primeiro no Google Agenda antes de permitir outra tentativa. O MailLead não repete automaticamente uma criação cujo resultado ficou incerto. Se mudar as agendas de bloqueio e a releitura falhar, novos agendamentos ficam pausados até a leitura normalizar.",
+	] },
 	{ id: "external-in-calendar", area: "Calendário", title: "Onde vejo minha agenda Google e os compromissos externos?", keywords: "google conectado nao aparece calendario eventos compromissos visualizar mostrar ocultar agenda externa", href: "/calendar", steps: [
 		"Depois de conectar em Calendário > Agendas externas, abra Calendário. A faixa Agendas externas mostra cada conexão com uma caixa para mostrar ou ocultar seus compromissos.",
-		"A agenda principal do Google mostra os títulos e horários no dia, semana, mês e lista. Navegue até a data do compromisso ou use a busca. Eventos de dia inteiro aparecem na faixa superior da grade.",
+		"As suas agendas do Google mostram títulos, horários e cores no dia, semana, mês e lista. Navegue até a data do compromisso ou use a busca. Eventos de dia inteiro aparecem na faixa superior da grade.",
 		"Clique no compromisso para consultar horário, origem e local. Quando disponível, Abrir no Google Agenda leva à edição no Google; estes eventos não podem ser arrastados, editados nem excluídos pelo editor local.",
 		"Atualizar agendas relê os eventos do Google no período exibido. Se houver falha, a faixa informa o problema: confira a conexão em Agendas externas. Não é necessário copiar as chaves novamente.",
 		"Nas conexões Outlook, ICS e CalDAV, esta primeira visualização mostra somente os intervalos ocupados da última leitura, identificados pelo nome da agenda. Para atualizar essa leitura, use Ler agora em Agendas externas. Títulos e histórico fora do intervalo já lido não estão disponíveis nesses provedores nesta etapa.",
-		"Ocultar uma agenda altera somente a exibição. Seus horários ocupados continuam bloqueando novas reservas. A conexão Google atual utiliza apenas a agenda principal, não todas as agendas compartilhadas da conta.",
+		"Ocultar uma agenda na grade altera somente a exibição. Para salvar as escolhas de exibição e decidir quais agendas bloqueiam novas reservas, abra Gerenciar agendas. São listadas as agendas de que você é proprietário; agendas compartilhadas de terceiros ainda não estão incluídas.",
 	] },
 	{ id: "connect-overview", area: "Configurações", title: "Preciso conectar um serviço. Por onde começo?", keywords: "conectar servico integracao preparar configurar conta botao chaves senha teste", href: "/calendar/connections", steps: [
 		"Procure no Suporte pelo nome do serviço: Google Agenda, Outlook, Zoom, CalDAV, ICS, WhatsApp, Stripe, IA ou provedor de e-mail.",
@@ -38,7 +46,7 @@ export const CONNECTION_ARTICLES: SupportArticle[] = [
 		"Se aparecer Primeiro salve as chaves, o administrador principal precisa configurar o aplicativo uma única vez. Procure no Suporte: configurar aplicativo Google.",
 		"Depois dessa preparação, clique em Conectar Google. Na janela do Google, escolha sua conta e autorize as permissões solicitadas. A senha é digitada no Google, não no MailLead.",
 		"Você volta automaticamente ao MailLead. Confira o aviso de sucesso e a agenda na lista; use Atualizar leitura para conferir os horários ocupados.",
-		"Para gerar um link Meet, abra Tipos de reunião, o tipo desejado e Gerar link de videochamada > Google Meet. Salve o tipo. Hoje isso atende reuniões individuais e a agenda principal da conta.",
+		"Para gerar um link Meet, abra Tipos de reunião, o tipo desejado e Gerar link de videochamada > Google Meet. Salve o tipo. Isso atende reuniões individuais; a conta Google e a agenda escolhida precisam permitir videoconferência.",
 		"Se o acesso expirar, use Conectar de novo. Para parar a leitura, remova a conexão e confirme. Nenhum compromisso externo é apagado por desconectar.",
 	] },
 	{ id: "setup-google", area: "Calendário", audience: "primary", title: "Como configuro o aplicativo Google uma única vez?", keywords: "configurar aplicativo google chaves client id secret cloud consentimento uri retorno administrador", href: "/calendar/connections", steps: [

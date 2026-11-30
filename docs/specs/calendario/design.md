@@ -1,5 +1,15 @@
 # Calendário do MailLead: design
 
+## Múltiplas agendas de uma conta Google — ampliação de 2026-11-29
+
+Rica autorizou continuar após pedir que suas agendas criadas no Google apareçam no app e que seja possível criar novas. São listadas agendas com `accessRole: owner` por `calendarList.list`; não são múltiplas contas nem acesso a agendas de terceiros. Novos escopos mínimos: `calendar.calendarlist.readonly` e `calendar.app.created`, além dos escopos existentes. Conexões antigas mantêm leitura da principal e mostram orientação para Conectar de novo. A autorização ampliada é feita pelo usuário na tela Google.
+
+Preferências por usuário em `booking_rules` guardam exibição inicial, até 25 agendas que bloqueiam e destino das novas reservas. Mudança de bloqueio grava um marcador de atualização: se o cache falha, agendamento fica fechado até uma releitura bem-sucedida, evitando usar a seleção antiga como disponibilidade válida. Criação remota usa claim persistente por usuário/request ID: duplo clique ou repetição retorna o resultado conhecido; resposta perdida não repete a criação automaticamente. O app não altera ACL nem publica a nova agenda; a visibilidade segue as políticas da conta Google. Não criamos agendas reais durante os testes.
+
+Cada reserva mantém seu destino em `google-destination:<user>:<booking>` antes da criação remota; mudança do padrão não desvia remarcações/exclusões. Reservas legadas usam principal. Backups existentes já incluem `booking_rules`; não há novas tabelas nem migrações. A consulta lê até 25 agendas por período e sinaliza as demais. As cores originais são validadas como hexadecimal antes de renderizar.
+
+Documentação: https://developers.google.com/workspace/calendar/api/v3/reference/calendarList/list ; https://developers.google.com/workspace/calendar/api/v3/reference/calendars/insert ; https://developers.google.com/workspace/calendar/api/concepts/events-calendars .
+
 ## Visualização de agendas conectadas — 2026-11-29
 
 Pedido de Rica: ao conectar uma agenda, ela deve aparecer no Calendário. `/api/calendar/external` é privado por sessão e usuário, sem cache compartilhado, com intervalo máximo de 100 dias. Lê a agenda principal Google por `events.list` (escopo `calendar.events.owned` já concedido), recorrências expandidas pelo Google, paginação limitada, fuso da conexão e datas de dia inteiro. Não grava os compromissos remotos como eventos locais. Cópias de reservas do MailLead são reconhecidas pelo ID determinístico do Google e omitidas para evitar duplicidade.

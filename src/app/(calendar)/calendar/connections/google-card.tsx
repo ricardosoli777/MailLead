@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
 import { authFetch } from "@/lib/auth/client";
+import { GoogleCalendars } from "./google-calendars";
 
 type Setup = { configured: boolean; admin?: { clientId: string | null; redirectUri: string } };
 
@@ -72,6 +73,7 @@ export function GoogleCard({ connected }: { connected: boolean }) {
 				)
 				: <p className="text-sm text-neutral-700">{t(setup.admin ? "calendar.google.setupFirst" : "calendar.google.askAdmin")}</p>}
 
+			{connected && <GoogleCalendars />}
 			{setup.admin && (
 				<details open={!setup.configured} className="rounded-xl bg-neutral-50 p-3">
 					<summary className="cursor-pointer text-sm font-medium text-neutral-800">{t("calendar.google.setup")}</summary>

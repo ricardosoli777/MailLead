@@ -14,6 +14,7 @@ import { assertResolvesPublic, isPublicHttpsUrl } from "@/lib/security/public-ur
 import { normalizeTimeZone } from "@/lib/time/utils";
 import { busyFromIcs, ExternalCalendarError, subtractIntervals, type BusyInterval } from "./external-utils";
 import { readGoogleBusy, revokeGoogle } from "./google";
+import { googleCalendarSettings } from "./google-calendar-settings";
 import { readCaldavBusy, readCaldavCredentials } from "./caldav";
 import { readMicrosoftBusy } from "./microsoft";
 import { disconnectProvider } from "./provider-oauth";
@@ -153,7 +154,7 @@ const store = (env: CloudflareEnv, key: string, item: ExternalCalendar, now: num
 
 /** Keeps the Google connection beside the links, after reading it once. */
 export async function saveGoogleCalendar(env: CloudflareEnv, userId: string, refreshToken: string, zone: string, net: ExternalNet = {}, now = Date.now()): Promise<void> {
-	const busy = await readGoogleBusy(env, refreshToken, now - 2 * 86_400_000, now + AHEAD_MS, net);
+	const busy = await readGoogleBusy(env, refreshToken, now - 2 * 86_400_000, now + AHEAD_MS, net, (await googleCalendarSettings(env, userId)).blocking);
 	const item: ExternalCalendar = {
 		id: "google", kind: "google", name: "Google Agenda", host: "google.com", zone: normalizeTimeZone(zone),
 		url: await seal(refreshToken, await keyFor(env)),
@@ -207,7 +208,7 @@ async function refreshRow(env: CloudflareEnv, row: Row, item: ExternalCalendar, 
 		const url = await open(item.url, await keyFor(env));
 		if (!url) throw new ExternalCalendarError("unreadable_key");
 		const read = item.kind === "google"
-			? await readGoogleBusy(env, url, now - 2 * 86_400_000, now + AHEAD_MS, net).then((busy) => ({ busy, events: busy.length, unusual: 0 }))
+			? await readGoogleBusy(env, url, now - 2 * 86_400_000, now + AHEAD_MS, net, (await googleCalendarSettings(env, row.userId)).blocking).then((busy) => ({ busy, events: busy.length, unusual: 0 }))
 			: item.kind === "microsoft" ? await readMicrosoftBusy(env, row.userId, now - 2 * 86_400_000, now + AHEAD_MS, net).then((busy) => ({ busy, events: busy.length, unusual: 0 }))
 			: item.kind === "caldav" ? await readCaldavBusy(JSON.parse(url), item.zone, now - 2 * 86_400_000, now + AHEAD_MS, net)
 			: await readBusy(url, item.zone, now, net);
@@ -273,6 +274,7 @@ export async function getExternalBusy(env: CloudflareEnv, userIds: string[]): Pr
 	for (const row of await rows(env, userIds)) {
 		const item = parse(row);
 		if (!item) continue;
+		if (item.kind === "google" && ((await googleCalendarSettings(env, row.userId)).changedAt ?? 0) > item.okAt) closed = true;
 		if (item.onError === "pause" && item.fails >= FAILS_BEFORE_ALERT) closed = true;
 		byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), ...item.busy]);
 	}

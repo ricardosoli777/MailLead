@@ -6,6 +6,12 @@ import { parseCalendarRepeatDays, parseExcludedOccurrences } from "@/lib/calenda
 import { dateFromZonedFields, formatUserDate, getDisplayLocale, formatUserDateTimeLocal, getUserTimeZone, parseUserDateTimeLocal, zonedDateFields } from "@/lib/time/utils";
 
 export const CALENDAR_START_HOUR = 0;
+export function externalEventStyle(event: CalendarEvent) {
+  const color = event.externalColor;
+  if (!color || !/^#[a-f0-9]{6}$/i.test(color)) return {};
+  const rgb = [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16));
+  return { backgroundColor: color, color: rgb[0] * .299 + rgb[1] * .587 + rgb[2] * .114 > 155 ? '#111827' : '#ffffff' };
+}
 export const CALENDAR_END_HOUR = 24;
 export const CALENDAR_HOUR_HEIGHT = 48;
 /** Weekdays in the order the grids show them (0 is Sunday). */

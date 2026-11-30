@@ -10,6 +10,7 @@ import { calendarIdsOf } from "./bookings";
 import { googleRefreshToken, refreshGoogleCalendar } from "./external";
 import type { ExternalNet } from "./external-types";
 import { googleApi, googleEventId } from "./google";
+import { googleBookingDestination } from "./google-calendars";
 import { getOptions } from "./options";
 import type { Booking } from "./bookings-types";
 
@@ -30,8 +31,9 @@ async function wantsMeet(env: CloudflareEnv, booking: Booking): Promise<boolean>
 
 async function insert(env: CloudflareEnv, token: string, booking: Booking, net: ExternalNet): Promise<string | null> {
 	const id = await googleEventId(booking.id);
+	const destination = encodeURIComponent(await googleBookingDestination(env, booking.userId, booking.id, true));
 	const meet = await wantsMeet(env, booking);
-	const response = await googleApi(env, token, "/calendars/primary/events?conferenceDataVersion=1&sendUpdates=none", {
+	const response = await googleApi(env, token, `/calendars/${destination}/events?conferenceDataVersion=1&sendUpdates=none`, {
 		method: "POST",
 		body: {
 			id,
@@ -47,7 +49,7 @@ async function insert(env: CloudflareEnv, token: string, booking: Booking, net: 
 	if (!meet) return null;
 	let link = response.ok ? ((await response.json().catch(() => null)) as GoogleEvent | null)?.hangoutLink : undefined;
 	// Google may still be creating the room when it answers.
-	if (!link) link = ((await (await googleApi(env, token, `/calendars/primary/events/${id}`, { method: "GET" }, net)).json().catch(() => null)) as GoogleEvent | null)?.hangoutLink;
+	if (!link) link = ((await (await googleApi(env, token, `/calendars/${destination}/events/${id}`, { method: "GET" }, net)).json().catch(() => null)) as GoogleEvent | null)?.hangoutLink;
 	if (!link?.startsWith("https://meet.google.com/")) throw new Error("Google did not create the Meet link");
 	return link;
 }
@@ -62,6 +64,7 @@ export async function syncBookingToGoogle(env: CloudflareEnv, booking: Booking, 
 		if (!token) return null;
 		let link: string | null = null;
 		const id = await googleEventId(booking.id);
+		const destination = encodeURIComponent(await googleBookingDestination(env,booking.userId,booking.id,action === "create"));
 		if (action === "create") {
 			link = await insert(env, token, booking, net);
 			if (link) {
@@ -70,11 +73,11 @@ export async function syncBookingToGoogle(env: CloudflareEnv, booking: Booking, 
 				if (ids.length) await getDb(env).update(calendarEvents).set({ location: link, updatedAt: new Date() }).where(inArray(calendarEvents.id, ids));
 			}
 		} else if (action === "move") {
-			const response = await googleApi(env, token, `/calendars/primary/events/${id}?sendUpdates=none`, { method: "PATCH", body: times(booking) }, net);
+			const response = await googleApi(env, token, `/calendars/${destination}/events/${id}?sendUpdates=none`, { method: "PATCH", body: times(booking) }, net);
 			if (response.status === 404) await insert(env, token, booking, net);
 			else if (!response.ok) throw new Error(`Google answered ${response.status}`);
 		} else {
-			const response = await googleApi(env, token, `/calendars/primary/events/${id}?sendUpdates=none`, { method: "DELETE" }, net);
+			const response = await googleApi(env, token, `/calendars/${destination}/events/${id}?sendUpdates=none`, { method: "DELETE" }, net);
 			if (!response.ok && response.status !== 404 && response.status !== 410) throw new Error(`Google answered ${response.status}`);
 		}
 		// So a time freed or taken there counts at once.

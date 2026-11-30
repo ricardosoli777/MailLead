@@ -4,6 +4,7 @@ export type CalendarEvent = {
   externalSource?: { id: string; name: string; url?: string };
   allDay?: boolean;
   blocksTime?: boolean;
+  externalColor?: string;
   id: string;
   title: string;
   description: string;

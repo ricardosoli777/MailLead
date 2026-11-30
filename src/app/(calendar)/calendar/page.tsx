@@ -35,7 +35,7 @@ import { InviteResponseDialog } from "./invite-response-dialog";
 import type { CalendarEvent, CalendarView, EventDragPreview, EventResizeEdge, EventResizeSession } from "./types";
 import {
   addDays, addMonths, calendarAnchorDay, CALENDAR_END_HOUR, CALENDAR_HOUR_HEIGHT, CALENDAR_START_HOUR,
-  currentTimePosition, formatDayRange, GRID_WEEKDAYS, isPendingInvite, dateKey, defaultCalendarStart, dropStartForPosition, EVENT_COLOR_CLASSES, eventEndAfterMinutes, eventPosition, expandCalendarEvents,
+  currentTimePosition, formatDayRange, GRID_WEEKDAYS, isPendingInvite, dateKey, defaultCalendarStart, dropStartForPosition, externalEventStyle, EVENT_COLOR_CLASSES, eventEndAfterMinutes, eventPosition, expandCalendarEvents,
   formatEventRange, formatHour, formatLocalDateTime, toCalendarOverrides,
   monthGridDates, PAST_EVENT_COLOR_CLASSES, rescheduleCalendarOccurrence, resizeEventTimes, startOfDay, startOfMonth, startOfWeek, WEEKDAY_OPTIONS,
   type CalendarOccurrenceOverride, type CalendarOccurrenceResponse, type CalendarOverridesInput,
@@ -309,7 +309,8 @@ export default function CalendarPage() {
       .then(data => {
         if (!active) return;
         setExternalCalendars(data.calendars);
-        setExternalEvents(data.events.map(event => ({ id: event.id, title: `${event.title || t("calendar.overlay.busy")} · ${event.sourceName}`, description: "", location: event.location, startsAt: event.startsAt, endsAt: event.endsAt, attendees: "[]", color: "#7c3aed", repeat: "none", repeatDays: "[]", repeatAnchorDay: null, repeatUntil: null, excludedOccurrences: "[]", allDay: event.allDay, blocksTime: event.blocksTime, externalSource: { id: event.sourceId, name: event.sourceName, url: event.sourceUrl } })));
+        setHiddenExternal(data.calendars.filter(calendar=>calendar.hidden).map(calendar=>calendar.id));
+        setExternalEvents(data.events.map(event => ({ id: event.id, title: `${event.title || t("calendar.overlay.busy")} · ${event.sourceName}`, description: "", location: event.location, startsAt: event.startsAt, endsAt: event.endsAt, attendees: "[]", color: "#7c3aed", externalColor:event.color, repeat: "none", repeatDays: "[]", repeatAnchorDay: null, repeatUntil: null, excludedOccurrences: "[]", allDay: event.allDay, blocksTime: event.blocksTime, externalSource: { id: event.sourceId, name: event.sourceName, url: event.sourceUrl } })));
       }).catch(() => { if (active) setExternalFailed(true); })
       .finally(() => { if (active) setExternalLoading(false); });
     return () => { active = false; };
@@ -607,10 +608,12 @@ export default function CalendarPage() {
         {(externalCalendars.length > 0 || externalLoading || externalFailed) && <div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 px-4 py-2 text-sm">
           <span className="font-medium">{t("calendar.overlay.title")}</span>
           {externalCalendars.map(calendar => <label key={calendar.id} className="flex items-center gap-2 rounded-lg bg-purple-50 px-3 py-1 text-purple-900">
-            <input type="checkbox" checked={!hiddenExternal.includes(calendar.id)} onChange={() => setHiddenExternal(current => current.includes(calendar.id) ? current.filter(id => id !== calendar.id) : [...current, calendar.id])} />
+            <input type="checkbox" style={{accentColor:calendar.color}} checked={!hiddenExternal.includes(calendar.id)} onChange={() => setHiddenExternal(current => current.includes(calendar.id) ? current.filter(id => id !== calendar.id) : [...current, calendar.id])} />
             {calendar.name}{calendar.error ? ` · ${t("calendar.overlay.failed")}` : calendar.limited ? ` · ${t("calendar.overlay.busyOnly")}` : ""}
           </label>)}
           <Button type="button" size="sm" variant="ghost" disabled={externalLoading} onClick={() => setExternalVersion(value => value + 1)}>{t(externalLoading ? "calendar.overlay.loading" : "calendar.overlay.refresh")}</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={()=>router.push('/calendar/connections')}>{t('calendar.googleCalendars.manage')}</Button>
+          {externalCalendars.some(calendar=>calendar.reconnect)&&<span role="status" className="text-amber-800">{t('calendar.googleCalendars.reconnect')}</span>}
           {externalFailed && <span role="status" className="text-red-700">{t("calendar.overlay.failed")}</span>}
         </div>}
         <div className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain">
@@ -694,7 +697,7 @@ export default function CalendarPage() {
                 {days.map((day) => (
                   <div key={dateKey(day)} className="min-w-0 space-y-0.5 border-l border-neutral-200 p-0.5">
                     {longEvents.filter((event) => new Date(event.startsAt) < addDays(day, 1) && new Date(event.endsAt) > day).map((event) => (
-                      <button key={event.id} type="button" onClick={() => onEditEvent(event)} title={event.title} className={clsx("block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium", EVENT_COLOR_CLASSES[normalizeCalendarColor(event.color)])}>{event.title}</button>
+                      <button key={event.id} type="button" style={externalEventStyle(event)} onClick={() => onEditEvent(event)} title={event.title} className={clsx("block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium", EVENT_COLOR_CLASSES[normalizeCalendarColor(event.color)])}>{event.title}</button>
                     ))}
                   </div>
                 ))}

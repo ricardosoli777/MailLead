@@ -15,6 +15,8 @@ await build({
 			export { applyMigrations } from "./server/runtime/migrate.ts";
 			export * from "./src/lib/booking/google.ts";
 			export * from "./src/lib/booking/external-display.ts";
+			export * from "./src/lib/booking/google-calendars.ts";
+			export * from "./src/lib/booking/google-calendar-settings.ts";
 			export { syncBookingToGoogle, syncNewBooking } from "./src/lib/booking/google-sync.ts";
 			export * from "./src/lib/booking/external.ts";
 			export { recordBooking } from "./src/lib/booking/bookings.ts";
@@ -105,6 +107,7 @@ test("external overlays paginate read-only, deduplicate local booking copies and
 	const net={fetch:async(url,init)=>{
 		calls.push({url,method:init.method});
 		if(url.endsWith('/token')) return Response.json({access_token:'access'});
+		if(url.includes('/calendarList?'))return Response.json({}, {status:403});
 		const page=new URL(url).searchParams.get('pageToken');
 		const base={start:{dateTime:at('10:00')},end:{dateTime:at('11:00')}};
 		return Response.json(page ? {items:[{...base,id:'second',summary:'Second'}]} : {items:[{...base,id:ownId},{...base,id:'first',summary:'First'}],nextPageToken:'page2'});
@@ -130,6 +133,48 @@ test("the app keys and the token are sealed, and bad keys are refused", async (t
 	assert.ok(!stored.includes(SECRET) && !stored.includes("refresh-token-secret"));
 	assert.ok(!JSON.stringify(await lib.listExternalCalendars(env, "host")).includes("refresh-token-secret"));
 	assert.equal(await lib.getGoogleClientId(env), CLIENT);
+});
+
+test("owned Google calendars have isolated choices, selected busy calendars and a stable booking destination",async(t)=>{
+	const {env,database}=await fixture(t);await connect(env);
+	const calls=[];
+	const net={fetch:async(url,init)=>{
+		calls.push({url,...init});
+		if(url.endsWith('/token'))return Response.json({access_token:'access'});
+		if(url.includes('/calendarList?'))return Response.json({items:[{id:'owner@example.com',summary:'Principal',primary:true,accessRole:'owner',backgroundColor:'#123456'},{id:'work@group.calendar.google.com',summary:'Trabalho',accessRole:'owner'},{id:'shared',summary:'Alheia',accessRole:'reader'}]});
+		if(url.endsWith('/freeBusy')){const body=JSON.parse(init.body);return Response.json({calendars:Object.fromEntries(body.items.map(({id})=>[id,{busy:[{start:at('12:00'),end:at('13:00')}]}]))});}
+		return Response.json({});
+	}};
+	const list=await lib.listGoogleCalendars(env,'host',net);
+	assert.deepEqual(list.map(c=>c.id),['primary','work@group.calendar.google.com']);
+	assert.equal(list[0].color,'#123456');
+	assert.equal(await lib.saveGoogleCalendarSettings(env,'host',{hidden:[],blocking:['foreign'],destination:'primary'},net),false);
+	assert.equal(await lib.saveGoogleCalendarSettings(env,'host',{hidden:['primary'],blocking:['work@group.calendar.google.com'],destination:'work@group.calendar.google.com'},net),true);
+	assert.ok(calls.some(call=>call.url.endsWith('/freeBusy')&&JSON.parse(call.body).items[0].id==='work@group.calendar.google.com'));
+	assert.equal((await lib.getExternalBusy(env,['host'])).closed,false);
+	assert.equal(await lib.googleBookingDestination(env,'host','new-booking',true),'work@group.calendar.google.com');
+	await lib.saveGoogleCalendarSettings(env,'host',{hidden:[],blocking:[],destination:'primary'},net);
+	assert.equal(await lib.googleBookingDestination(env,'host','new-booking',false),'work@group.calendar.google.com');
+	assert.equal(await lib.googleBookingDestination(env,'host','legacy-booking',false),'primary');
+	assert.deepEqual(await lib.getExternalBusy(env,['host']),{closed:false,busy:[]});
+	assert.equal((await lib.googleCalendarSettings(env,'other')).destination,'primary');
+	const failing={...net,fetch:async(url,init)=>url.endsWith('/freeBusy')?Response.json({}, {status:503}):net.fetch(url,init)};
+	await lib.saveGoogleCalendarSettings(env,'host',{hidden:[],blocking:['primary'],destination:'primary'},failing);
+	assert.equal((await lib.getExternalBusy(env,['host'])).closed,true);
+});
+
+test("creating a Google calendar is idempotent and unknown outcomes are never retried automatically",async(t)=>{
+	const {env}=await fixture(t);await connect(env);let creates=0;
+	const id='11111111-1111-4111-8111-111111111111';
+	const net={fetch:async(url,init)=>{if(url.endsWith('/token'))return Response.json({access_token:'access'});creates++;assert.equal(JSON.parse(init.body).summary,'Nova agenda');return Response.json({id:'new@group.calendar.google.com'});}};
+	const created=await lib.createGoogleCalendar(env,'host','Nova agenda',id,'UTC',net);
+	assert.equal(created.id,'new@group.calendar.google.com');
+	assert.deepEqual(await lib.createGoogleCalendar(env,'host','Nova agenda',id,'UTC',net),created);
+	assert.equal(creates,1);
+	const unknown='22222222-2222-4222-8222-222222222222';
+	await assert.rejects(lib.createGoogleCalendar(env,'host','Nova agenda',unknown,'UTC',{fetch:async(url)=>{if(url.endsWith('/token'))return Response.json({access_token:'access'});throw new Error('lost response');}}));
+	await assert.rejects(lib.createGoogleCalendar(env,'host','Nova agenda',unknown,'UTC',net),code('expired'));
+	assert.equal(creates,1);
 });
 
 test("consent is tied to one person, once, for a few minutes, and needs both permissions", async (t) => {

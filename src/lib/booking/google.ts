@@ -12,8 +12,8 @@ import type { ExternalNet } from "./external-types";
 import { readValues, writeValue } from "./rules";
 import { integrationKey } from "./secret-key";
 
-/** The narrowest pair that does the job: see when busy, and write events on calendars the person owns. */
-export const GOOGLE_SCOPES = ["https://www.googleapis.com/auth/calendar.freebusy", "https://www.googleapis.com/auth/calendar.events.owned"];
+/** Busy times, owned events, calendar discovery and app-created calendars; no shared-calendar management. */
+export const GOOGLE_SCOPES = ["https://www.googleapis.com/auth/calendar.freebusy", "https://www.googleapis.com/auth/calendar.events.owned", "https://www.googleapis.com/auth/calendar.calendarlist.readonly", "https://www.googleapis.com/auth/calendar.app.created"];
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
@@ -101,15 +101,18 @@ export async function googleApi(env: CloudflareEnv, refreshToken: string, path: 
 }
 
 /** Busy times of the main calendar, in epoch seconds. */
-export async function readGoogleBusy(env: CloudflareEnv, refreshToken: string, from: number, to: number, net: ExternalNet = {}): Promise<BusyInterval[]> {
+export async function readGoogleBusy(env: CloudflareEnv, refreshToken: string, from: number, to: number, net: ExternalNet = {}, ids: string[] = ["primary"]): Promise<BusyInterval[]> {
 	const busy: BusyInterval[] = [];
+	if (!ids.length) return busy;
 	for (let start = from; start < to; start += CHUNK_MS) {
-		const response = await googleApi(env, refreshToken, "/freeBusy", { method: "POST", body: { timeMin: new Date(start).toISOString(), timeMax: new Date(Math.min(start + CHUNK_MS, to)).toISOString(), items: [{ id: "primary" }] } }, net);
-		const data = await response.json().catch(() => null) as { calendars?: { primary?: { busy?: { start: string; end: string }[]; errors?: unknown[] } } } | null;
-		const primary = data?.calendars?.primary;
+		const response = await googleApi(env, refreshToken, "/freeBusy", { method: "POST", body: { timeMin: new Date(start).toISOString(), timeMax: new Date(Math.min(start + CHUNK_MS, to)).toISOString(), items: ids.map(id => ({id})) } }, net);
+		const data = await response.json().catch(() => null) as { calendars?: Record<string, { busy?: { start: string; end: string }[]; errors?: unknown[] }> } | null;
 		// An answer with errors is not "free": keeping the last reading is safer than offering everything.
-		if (!response.ok || !primary || primary.errors?.length) throw new ExternalCalendarError("unreachable");
-		for (const time of primary.busy ?? []) busy.push([Math.floor(Date.parse(time.start) / 1000), Math.ceil(Date.parse(time.end) / 1000)]);
+		for (const id of ids) {
+			const calendar = data?.calendars?.[id];
+			if (!response.ok || !calendar || calendar.errors?.length) throw new ExternalCalendarError("unreachable");
+			for (const time of calendar.busy ?? []) busy.push([Math.floor(Date.parse(time.start) / 1000), Math.ceil(Date.parse(time.end) / 1000)]);
+		}
 	}
 	return mergeIntervals(busy.filter(([start, end]) => Number.isFinite(start) && end > start));
 }

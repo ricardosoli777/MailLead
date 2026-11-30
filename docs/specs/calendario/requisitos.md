@@ -86,6 +86,7 @@ Formato: **QUANDO** acontece algo, **O SISTEMA DEVE** fazer algo. "Aceite" é co
 - R10.2 Horários ocupados externos bloqueiam o agendamento.
 - R10.3 A reserva é criada, atualizada e removida no calendário externo escolhido.
 - R10.4 Ao conectar uma agenda externa, ela aparece no Calendário, com opção de mostrar/ocultar e identificação de origem. Pedido explícito de Rica em 2026-11-29: conexão deve aparecer no lugar da agenda. Primeira entrega: títulos/horários da agenda principal Google, consulta sem edição local; outros provedores exibem intervalos ocupados da última leitura.
+- R10.5 Ampliação autorizada por Rica em 2026-11-29: mostrar suas agendas criadas no Google com nome e cor e criar agendas novas pelo MailLead, refletidas na conta Google. Escolher exibição inicial, agendas que bloqueiam reservas e destino de novas reservas. Alterar destino não move as reservas existentes; compromissos manuais locais continuam locais nesta etapa.
 - Aceite: se a conexão cair, o dono é avisado e o tipo segue a política escolhida (pausar ou aceitar).
 
 ### R11. Videochamada
