@@ -77,8 +77,8 @@ Se a mesma tarefa falhar três voltas no ciclo, parar e levar o problema ao dono
 - [ ] 6.6 Reembolso e taxa de cancelamento
 
 ### Onda 7: páginas e SMS (R13, R8.4) — responder Q2 antes
-- [ ] 7.1 Editor do modelo "site", várias páginas
-- [ ] 7.2 Temas, imagem de fundo, domínio próprio
+- [ ] 7.1 Editor estilo landing page com seções, rascunho/publicação e prévia desktop/tablet/celular entregue em B2/B3 (`/calendar/page-editor`). Uma página por usuário; várias páginas independentes continuam pendentes. Não replicar o sistema de temas do TidyCal.
+- [ ] 7.2 Aparência clara/escura, cor e imagem de apresentação por URL entregues em B2/B3; upload, imagem de fundo e domínio próprio continuam pendentes.
 - [ ] 7.3 Avaliações
 - [ ] 7.4 SMS
 

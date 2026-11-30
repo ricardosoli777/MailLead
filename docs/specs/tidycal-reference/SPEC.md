@@ -181,8 +181,8 @@ Manter as ondas atuais em `docs/specs/calendario/tarefas.md`; este mapa altera p
 ### Wave B — reservas e apresentação (prioridade)
 
 - [ ] B1 Completar aceite ponta a ponta do fluxo de reserva já implementado: disponibilidade, perguntas, email transacional, fuso, bloqueio concorrente, cancelamento/remarcação e Google/Meet, com ambiente/conta de teste autorizado.
-- [ ] B2 Melhorar landing page de agendamento como editor de secções, preservando o calendário como CTA e deixando cada tipo compartilhável sozinho ou via página.
-- [ ] B3 Criar preview responsivo desktop/tablet/mobile e acessibilidade; editar conteúdo sem exigir tema-base; publicar somente após ação explícita.
+- [x] B2 Melhorar landing page de agendamento como editor de secções, preservando o calendário como CTA e deixando cada tipo compartilhável sozinho ou via página.
+- [x] B3 Criar preview responsivo desktop/tablet/mobile e acessibilidade; editar conteúdo sem exigir tema-base; publicar somente após ação explícita.
 - [ ] B4 Avaliar reviews e prova social: coleta, publicação moderada, respostas/solicitação sem compartilhar booking/contact data automaticamente.
 - [ ] B5 Reservas: busca, estados, ações, detalhes, filtros, exportação e empty states alinhados às tarefas de anfitrião sem receita/produtos. Excluir permanentemente reserva somente depois de cancelada; pagamentos pendentes ou pagos preservam o histórico.
 - [ ] B6 Página externa de obrigado por tipo, opcional; só encaminhar depois da confirmação verdadeira de reserva/pagamento, com retorno interno seguro e regras explícitas para remarcação e iframe.
@@ -263,3 +263,16 @@ Loop de entrega: persistência e migração dos campos atuais; biblioteca e sele
 - Retorno de pagamento usa session_id apenas como identificação e consulta o status validado pelo webhook no servidor; nunca transforma result=success em prova de pagamento. Valor/moeda do checkout continuam registrados na cobrança original.
 - Prévia de campos é interativa e não envia nem cobra. O link público completo é o da reunião vinculada, acessível pelo card na mesma seção.
 - 85 testes direcionados passaram: biblioteca/API, reutilização, isolamento, campanhas, confirmação, reservas e pagamentos. Lint/typecheck dos arquivos modificados sem erros; aviso preexistente de imagem na página pública.
+
+
+## Entrega B2/B3 ? editor da landing page, 2026-11-30
+
+- Rota interna: `/calendar/page-editor`, menu Página de agendamento. API autenticada: `/api/booking/page`. Prévia isolada: `/booking-preview`, que recebe somente mensagens do pai da mesma origem e não lê rascunhos públicos.
+- Seções de apresentação, texto, benefícios, FAQ e agendamentos. Adição, remoção, ocultação e reordenação; apresentação fica no início e agendamentos permanecem presentes. O CTA principal leva à escolha de reunião e, dela, ao calendário existente.
+- Aparência clara/escura, cor com rótulo de contraste calculado, texto do CTA e imagem https opcional com descrição acessível obrigatória. Sem catálogo de temas, HTML ou scripts arbitrários.
+- Prévia responsiva nas larguras 1120, 768 e 390px, usando iframe e o mesmo renderer da página pública. FAQ usa details/summary, títulos semânticos e link de pular para agendamentos. Imagens usam texto alternativo.
+- Rascunho e publicação ficam separados em `landing-draft:` e `landing-published:` na tabela `booking_rules`, já coberta pelos backups dos três dialetos. Salvamento tem controle de revisão/CAS para evitar sobrescrita entre abas. Não houve alteração de schema.
+- A API pública só retorna a versão publicada. Salvar rascunho não publica; Publicar página exige rascunho salvo e revisão atual. Retirar do ar volta à lista padrão sem apagar rascunho, reuniões ou reservas.
+- Tipos individuais conservam seus links; a landing lista apenas reuniões ativas e públicas da conta. Selecionar reunião privada, removida, desativada ou de outra conta impede a publicação.
+- Limites desta entrega: uma landing por usuário, imagens por URL (sem upload), sem domínio próprio e sem avaliações. Múltiplas páginas e demais itens B4/C5 continuam pendentes. O aceite real de reservas/Stripe/Google em B1 não foi declarado concluído.
+- Seis testes novos cobrem isolamento rascunho/publicação, concorrência de abas, validação de seções/URLs, contraste, escaping/FAQ/links e autorização de publicação. Suporte do app atualizado com rascunho, prévia, publicar, retirar do ar e limites.

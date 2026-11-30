@@ -17,6 +17,17 @@ const settings = (id: string, title: string, keywords: string, steps: string[], 
 const admin = (id: string, title: string, keywords: string, steps: string[], href: string, audience: SupportArticle["audience"] = "primary"): SupportArticle => ({ id, area: "Administração", title, keywords, steps, href, audience });
 
 export const SUPPORT_ARTICLES: SupportArticle[] = [
+	calendar("calendar-landing-editor", "Como monto e publico minha página de agendamento?", "landing page pagina site agendamento editor secoes apresentacao beneficios perguntas faq desktop tablet celular rascunho publicar retirar do ar imagem cor", [
+		"Abra Calendário > Página de agendamento. O editor usa seções de Apresentação, Texto, Benefícios, Perguntas frequentes e Agendamentos. Não é necessário escolher um tema-base.",
+		"Edite os títulos e textos. Use Adicionar seção, Subir, Descer, Mostrar seção e Remover seção para organizar o conteúdo. Apresentação e Agendamentos permanecem na página para manter o título e a escolha de horário.",
+		"Em Aparência e agendamentos, escolha aparência Clara ou Escura, cor e texto do botão. A cor do texto do botão é ajustada para manter contraste. Você pode mostrar todos os tipos públicos e ativos ou selecionar quais aparecem. Tipos privados por convite ficam fora da lista.",
+		"Para uma imagem de apresentação, informe uma URL https pública de uma imagem sua e uma descrição para leitores de tela. Não há upload ou banco de imagens nesta etapa. Textos são conteúdo simples, sem HTML, scripts ou pixels.",
+		"A prévia mostra alterações ainda não salvas. Escolha Desktop, Tablet ou Celular para conferir a largura real; a imagem pode ser reduzida para caber no painel. Role dentro da prévia. Ela usa os mesmos componentes da página pública, mas os cartões não criam reservas.",
+		"Clique em Salvar rascunho. Isso não muda a página pública. Depois confira a prévia e clique em Publicar página. Alterações feitas depois ficam no rascunho até uma nova publicação explícita. Ver página pública abre a versão que está no ar.",
+		"Se o rascunho foi alterado em outra aba, o app avisa e não sobrescreve as mudanças. Use Recarregar para buscar a versão atual; o botão pede confirmação antes de descartar alterações não salvas.",
+		"Retirar do ar volta o link público à lista padrão de reuniões. O rascunho, os tipos de reunião e as reservas são mantidos. Cada tipo continua compartilhável sozinho em Tipos de reunião > Compartilhar; a landing page também aparece na lista pública incorporada por iframe.",
+		"O endereço continua sendo /c/seu-usuario. Domínio próprio, várias páginas independentes e avaliações moderadas ainda não estão disponíveis neste editor. Cobrança, confirmação e página externa de obrigado são configuradas nos formulários de reserva.",
+	], "/calendar/page-editor"),
 	calendar("calendar-form-library", "Como crio e reutilizo formulários de reserva?", "formulario formularios construtor reserva reuniao lista campanha automacao confirmar pagamento stripe obrigado landing page", [
 		"Abra Calendário > Formulários de reserva > Criar formulário. Informe o nome, monte os campos e clique em Criar formulário. O formulário aparece nessa mesma seção, com Editar, Visualizar formulário e Excluir.",
 		"Visualizar formulário mostra uma prévia interativa dos campos na própria seção, sem enviar reservas ou cobrar. Para um link público completo, vincule o formulário a uma reunião; o card passa a mostrar a reunião e o botão Compartilhar.",
