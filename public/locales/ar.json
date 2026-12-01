@@ -3693,5 +3693,6 @@
 	"sms.badLimit": "Check the daily limit: a whole number from 1 to 500.",
 	"sms.badCountries": "Check the country codes, for example +55.",
 	"booking.rules.busyDays": "Look busy (days)",
-	"booking.rules.busyDaysShare": "Close {count}% of the days"
+	"booking.rules.busyDaysShare": "Close {count}% of the days",
+	"public.dayBooked": "Booked"
 }

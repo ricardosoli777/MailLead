@@ -3630,5 +3630,6 @@
 	"sms.badLimit": "Confirme o limite diário: número inteiro de 1 a 500.",
 	"sms.badCountries": "Confirme os indicativos, por exemplo +55.",
 	"booking.rules.busyDays": "Parecer ocupado (dias)",
-	"booking.rules.busyDaysShare": "Fechar {count}% dos dias"
+	"booking.rules.busyDaysShare": "Fechar {count}% dos dias",
+	"public.dayBooked": "Agendado"
 }

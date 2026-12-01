@@ -100,7 +100,11 @@ export default function PublicBookingEventPage() {
 	const todayDate = localDateForSlot({ startsAt: new Date().toISOString(), endsAt: "", localDate: "", time: "" }, timeZone);
 	const visibleMonth = month || localDateForSlot({ startsAt: new Date().toISOString(), endsAt: "", localDate: "", time: "" }, timeZone).slice(0, 7);
 	const firstMonth = todayDate.slice(0, 7);
-	const lastMonth = availableDates.at(-1)?.slice(0, 7);
+	const lastDate = availableDates.at(-1) ?? "";
+	const lastMonth = lastDate.slice(0, 7) || undefined;
+	const offeredWeekdays: number[] = Array.isArray(event?.weekdays) ? event.weekdays : [];
+	// A day the type normally offers, inside the open period, with nothing left: marked, unlike a weekend off.
+	const isClosed = (date: string) => date > todayDate && date < lastDate && !slotsByDate.has(date) && offeredWeekdays.includes(new Date(`${date}T12:00:00Z`).getUTCDay());
 	const timeZones = useMemo(() => event ? bookingTimeZones(event.timeZone, timeZone) : [], [event, timeZone]);
 
 	useEffect(() => {
@@ -294,11 +298,12 @@ export default function PublicBookingEventPage() {
 											if (!date) return <span key={`blank-${index}`} aria-hidden="true" className="flex aspect-square items-center justify-center text-sm text-neutral-300">{outsideDay(index)}</span>;
 											const available = slotsByDate.has(date);
 											const selected = selectedDate === date;
+											const closed = !selected && isClosed(date);
 											return <button key={date} type="button" disabled={!available && date !== todayDate} aria-current={date === todayDate ? "date" : undefined} aria-pressed={selected}
-												aria-label={`${formatCalendarDate(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}${date === todayDate ? t("public.today") : ""}${available ? t("public.availableTimes", { count: slotsByDate.get(date)?.length }) : t("public.noTimesDay")}`}
+												aria-label={`${formatCalendarDate(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}${date === todayDate ? t("public.today") : ""}${available ? t("public.availableTimes", { count: slotsByDate.get(date)?.length }) : t("public.noTimesDay")}${closed ? `, ${t("public.dayBooked")}` : ""}`}
 												onClick={() => { setSelectedDate(date); setError(""); writeBookingPageSelection(date, null, timeZone); }}
-												className={clsx("flex aspect-square min-w-0 items-center justify-center rounded-xl text-sm", selected ? "font-semibold text-white" : available ? "bg-neutral-100 font-semibold text-neutral-900 hover:bg-neutral-200" : date === todayDate ? "font-bold text-neutral-700" : "cursor-not-allowed text-neutral-400")}
-												style={selected ? { backgroundColor: accent } : undefined}>{Number(date.slice(-2))}</button>;
+												className={clsx("flex aspect-square min-w-0 items-center justify-center rounded-xl text-sm", selected ? "font-semibold text-white" : available ? "bg-neutral-100 font-semibold text-neutral-900 hover:bg-neutral-200" : date === todayDate ? "font-bold text-neutral-700" : closed ? "cursor-not-allowed flex-col bg-red-50 text-red-600" : "cursor-not-allowed text-neutral-400")}
+												style={selected ? { backgroundColor: accent } : undefined}>{Number(date.slice(-2))}{closed && <span className="max-w-full truncate text-[9px] font-medium leading-tight sm:text-[11px]">{t("public.dayBooked")}</span>}</button>;
 										})}
 									</div>
 								</section>
