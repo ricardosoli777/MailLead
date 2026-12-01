@@ -10,7 +10,7 @@ import { getDates } from "./hours";
 import { getOptions } from "./options";
 import { hoursForDate } from "./hours-utils";
 import { getBookingRules, getTimeOff } from "./rules";
-import { hiddenToLookBusy, isDayOff, periodBounds } from "./rules-utils";
+import { dayHiddenToLookBusy, hiddenToLookBusy, isDayOff, periodBounds } from "./rules-utils";
 import { slotFromLocalDate, timeToMinutes } from "./utils";
 import type { BookingEventRecord, ExistingCalendarEvent } from "./types";
 import { hostsOfMeetings, isRotating } from "./teams";
@@ -163,7 +163,7 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 		day.setUTCDate(day.getUTCDate() + offset);
 		const localDate = day.toISOString().slice(0, 10);
 		const hours = hoursForDate(localDate, event.weekdays, event.timeRanges, dates);
-		if (!hours.length) continue;
+		if (!hours.length || (!forOwner && dayHiddenToLookBusy(event.id, localDate, event.weekdays, rules.lookBusyDays))) continue;
 		// A date with its own hours is judged by them, whatever its weekday.
 		const onThisDay = { ...event, weekdays: [day.getUTCDay()], timeRanges: hours };
 		if (isDayOff(localDate, timeOff) || limits.some(([period, limit]) => (booked.get(countKey(period, localDate)) ?? 0) >= limit)) continue;

@@ -25,6 +25,7 @@ const FIELDS: { key: keyof BookingRules; label: TranslationKey; options: number[
 	{ key: "monthlyLimit", label: "booking.rules.monthly", options: [0, 1, 2, 4, 5, 10, 20, 30, 50, 100] },
 	{ key: "clientLimit", label: "booking.rules.client", options: [0, 1, 2, 3, 5, 10] },
 	{ key: "lookBusy", label: "booking.rules.busy", options: [0, 10, 25, 40, 50, 60, 75] },
+	{ key: "lookBusyDays", label: "booking.rules.busyDays", options: [0, 10, 25, 40, 50, 60, 75] },
 	{ key: "changeNoticeMinutes", label: "booking.rules.change", options: [0, 60, 120, 240, 720, 1440, 2880, 10080] },
 	{ key: "requireApproval", label: "booking.rules.approval", options: [0, 1] },
 	{ key: "verifyEmail", label: "booking.rules.verify", options: [0, 1] },
@@ -40,6 +41,7 @@ export function BookingRulesCard({ rules, onChange }: BookingRulesCardProps) {
 		if (key === "requireApproval" || key === "verifyEmail" || key === "waitlist") return t(value ? "booking.rules.yes" : "booking.rules.no");
 		if (key === "inviteOnly") return t(value ? "booking.rules.accessLink" : "booking.rules.accessOpen");
 		if (key === "lookBusy") return value ? t("booking.rules.busyShare", { count: value }) : t("booking.rules.none");
+		if (key === "lookBusyDays") return value ? t("booking.rules.busyDaysShare", { count: value }) : t("booking.rules.none");
 		if (key === "windowDays") return t("booking.rules.days", { count: value });
 		const notice = key === "noticeMinutes" || key === "changeNoticeMinutes";
 		if (notice && value >= 1440 && value % 1440 === 0) return t("booking.rules.days", { count: value / 1440 });

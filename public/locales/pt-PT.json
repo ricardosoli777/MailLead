@@ -3144,7 +3144,7 @@
 	"booking.rules.weekly": "Limite por semana",
 	"booking.rules.monthly": "Limite por mês",
 	"booking.rules.client": "Marcadas por cliente",
-	"booking.rules.busy": "Parecer ocupado",
+	"booking.rules.busy": "Parecer ocupado (horas)",
 	"booking.rules.busyShare": "Esconder {count}% dos horários",
 	"booking.rules.access": "Quem pode agendar",
 	"booking.rules.accessOpen": "Qualquer pessoa com o link",
@@ -3623,5 +3623,12 @@
 	"teams.hint": "Cada marcação vai para o anfitrião livre com menos reuniões deste tipo pela frente. Os limites por dia e semana aplicam-se por pessoa.",
 	"sms.register": "Registar nome",
 	"sms.registerHint": "Para o Brasil, o Zernio só envia com um nome (3 a 11 letras). Guarde e depois registe uma vez.",
-	"sms.registered": "Nome registado. Agora envie um teste."
+	"sms.registered": "Nome registado. Agora envie um teste.",
+	"sms.badFrom": "Confirme o remetente: de 3 a 11 letras sem acentos, números ou espaço, sem ponto nem hífen; ou um número começado por +.",
+	"sms.badSid": "Confirme o Account SID: começa por AC e tem 34 caracteres.",
+	"sms.badSecret": "Cole a chave do fornecedor antes de guardar.",
+	"sms.badLimit": "Confirme o limite diário: número inteiro de 1 a 500.",
+	"sms.badCountries": "Confirme os indicativos, por exemplo +55.",
+	"booking.rules.busyDays": "Parecer ocupado (dias)",
+	"booking.rules.busyDaysShare": "Fechar {count}% dos dias"
 }

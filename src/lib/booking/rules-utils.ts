@@ -1,6 +1,6 @@
 import type { BookingRules, TimeOff } from "./rules-types";
 
-export const DEFAULT_BOOKING_RULES: BookingRules = { noticeMinutes: 60, windowDays: 60, stepMinutes: 15, bufferBefore: 0, bufferAfter: 0, dailyLimit: 0, weeklyLimit: 0, monthlyLimit: 0, clientLimit: 0, lookBusy: 0, changeNoticeMinutes: 0, requireApproval: 0, verifyEmail: 0, waitlist: 0, inviteOnly: 0 };
+export const DEFAULT_BOOKING_RULES: BookingRules = { noticeMinutes: 60, windowDays: 60, stepMinutes: 15, bufferBefore: 0, bufferAfter: 0, dailyLimit: 0, weeklyLimit: 0, monthlyLimit: 0, clientLimit: 0, lookBusy: 0, lookBusyDays: 0, changeNoticeMinutes: 0, requireApproval: 0, verifyEmail: 0, waitlist: 0, inviteOnly: 0 };
 export const MAX_TIME_OFF = 100;
 
 const LIMITS: Record<keyof BookingRules, [min: number, max: number]> = {
@@ -14,6 +14,7 @@ const LIMITS: Record<keyof BookingRules, [min: number, max: number]> = {
 	monthlyLimit: [0, 2000],
 	clientLimit: [0, 20],
 	lookBusy: [0, 80],
+	lookBusyDays: [0, 80],
 	changeNoticeMinutes: [0, 30 * 24 * 60],
 	requireApproval: [0, 1],
 	verifyEmail: [0, 1],
@@ -63,13 +64,31 @@ export function periodBounds(localDate: string, period: "day" | "week" | "month"
  * showed is still there when the person books it.
  */
 export function hiddenToLookBusy(key: string, percent: number): boolean {
-	if (percent <= 0) return false;
+	return percent > 0 && spread(key) % 100 < percent;
+}
+
+/** The same key always gives the same number, and similar keys give unrelated ones. */
+function spread(key: string): number {
 	let hash = 2166136261;
 	for (let index = 0; index < key.length; index++) hash = Math.imul(hash ^ key.charCodeAt(index), 16777619);
 	// The last mixing step spreads keys that differ in one character.
 	hash ^= hash >>> 15;
 	hash = Math.imul(hash, 2246822507);
-	return ((hash ^ (hash >>> 13)) >>> 0) % 100 < percent;
+	return (hash ^ (hash >>> 13)) >>> 0;
+}
+
+/**
+ * Whether "look busy" closes this whole date. The share is taken inside each week, among the weekdays the type
+ * offers, so every week loses the same number of days instead of some losing all and others none.
+ */
+export function dayHiddenToLookBusy(eventId: string, localDate: string, weekdays: number[], percent: number): boolean {
+	if (percent <= 0) return false;
+	const monday = Date.parse(`${periodBounds(localDate, "week")[0]}T00:00:00Z`);
+	const week = Array.from({ length: 7 }, (_, index) => new Date(monday + index * DAY_MS))
+		.filter((day) => weekdays.includes(day.getUTCDay()))
+		.map((day) => day.toISOString().slice(0, 10));
+	const order = week.map((date) => ({ date, rank: spread(`${eventId}:day:${date}`) })).sort((a, b) => a.rank - b.rank);
+	return order.slice(0, Math.round((week.length * percent) / 100)).some((day) => day.date === localDate);
 }
 
 export const isDayOff = (localDate: string, periods: TimeOff[]) => periods.some((period) => localDate >= period.from && localDate <= period.to);
