@@ -46,15 +46,15 @@ export default function CalendarHomePage() {
 	return (
 		<div className="h-full overflow-y-auto p-4 md:p-6">
 			<div className="mx-auto max-w-4xl space-y-4">
-				<div className="grid gap-4 sm:grid-cols-3">
+				<div className="grid grid-cols-3 gap-2 sm:gap-4">
 					{([
 						[t("calendar.home.next7"), data.next7Days],
 						[t("calendar.home.received30"), data.received30Days],
 						[t("calendar.home.activeTypes"), data.activeTypes],
 					] as const).map(([label, value]) => (
-						<div key={label} className={card}>
-							<p className="text-sm text-neutral-500">{label}</p>
-							<p className="mt-1 text-3xl font-semibold text-neutral-900">{value}</p>
+						<div key={label} className="flex min-w-0 flex-col justify-between rounded-2xl border border-neutral-200 p-3 sm:p-5">
+							<p className="text-xs leading-snug text-neutral-500 sm:text-sm">{label}</p>
+							<p className="mt-2 text-2xl font-semibold text-neutral-900 sm:mt-1 sm:text-3xl">{value}</p>
 						</div>
 					))}
 				</div>

@@ -83,23 +83,25 @@ export default function BookingsPage() {
 		<div className="h-full overflow-y-auto p-4 md:p-6">
 			<div className="mx-auto max-w-3xl space-y-4">
 				<div className="flex flex-wrap items-center gap-2">
-					<div role="group" className="flex flex-wrap rounded-xl bg-neutral-100 p-1">
-						{BOOKING_VIEWS.map((value) => <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)} className={clsx("rounded-lg px-3 py-1.5 text-sm font-medium", view === value ? "bg-white text-neutral-900 shadow-sm" : "text-neutral-600")}>{t(`bookings.view.${value}`)} ({bookingsInView(matching, value, now).length})</button>)}
+					<div role="group" className="flex w-full gap-1 overflow-x-auto rounded-xl bg-neutral-100 p-1 [scrollbar-width:none] sm:w-auto sm:flex-wrap [&::-webkit-scrollbar]:hidden">
+						{BOOKING_VIEWS.map((value) => <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)} className={clsx("shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium", view === value ? "bg-white text-neutral-900 shadow-sm" : "text-neutral-600")}>{t(`bookings.view.${value}`)} ({bookingsInView(matching, value, now).length})</button>)}
 					</div>
-					<Input type="search" value={filters.search} onChange={(event) => filter({ search: event.target.value })} placeholder={t("bookings.search")} aria-label={t("bookings.search")} className="min-w-40 flex-1" />
-					<Button type="button" variant="outline" disabled={!shown.length} onClick={download}>{t("bookings.export")}</Button>
-					<Button type="button" onClick={() => setBooking(true)} className="bg-blue-600 text-white hover:bg-blue-500">{t("bookings.forClient")}</Button>
+					<Input type="search" value={filters.search} onChange={(event) => filter({ search: event.target.value })} placeholder={t("bookings.search")} aria-label={t("bookings.search")} className="min-w-0 flex-1 basis-full sm:min-w-40 sm:basis-0" />
+					<div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+						<Button type="button" variant="outline" disabled={!shown.length} onClick={download}>{t("bookings.export")}</Button>
+						<Button type="button" onClick={() => setBooking(true)} className="bg-blue-600 text-white hover:bg-blue-500">{t("bookings.forClient")}</Button>
+					</div>
 				</div>
-				<div className="flex flex-wrap items-end gap-2 text-xs text-neutral-600">
-					<label className="flex min-w-40 flex-1 flex-col gap-1">{t("bookings.filter.type")}
+				<div className="grid grid-cols-2 items-end gap-2 text-xs text-neutral-600 sm:flex sm:flex-wrap">
+					<label className="col-span-2 flex min-w-0 flex-col gap-1 sm:min-w-40 sm:flex-1">{t("bookings.filter.type")}
 						<select value={filters.eventId} onChange={(event) => filter({ eventId: event.target.value })} className="h-9 rounded-md border border-neutral-200 bg-white px-2 text-sm text-neutral-900">
 							<option value="">{t("bookings.filter.allTypes")}</option>
 							{bookedTypes(items ?? []).map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
 						</select>
 					</label>
-					<label className="flex flex-col gap-1">{t("bookings.filter.from")}<Input type="date" value={filters.from} max={filters.to || undefined} onChange={(event) => filter({ from: event.target.value })} /></label>
-					<label className="flex flex-col gap-1">{t("bookings.filter.to")}<Input type="date" value={filters.to} min={filters.from || undefined} onChange={(event) => filter({ to: event.target.value })} /></label>
-					{filtered && <Button type="button" variant="outline" onClick={() => setFilters(NO_FILTERS)}>{t("bookings.filter.clear")}</Button>}
+					<label className="flex min-w-0 flex-col gap-1">{t("bookings.filter.from")}<Input type="date" value={filters.from} max={filters.to || undefined} onChange={(event) => filter({ from: event.target.value })} /></label>
+					<label className="flex min-w-0 flex-col gap-1">{t("bookings.filter.to")}<Input type="date" value={filters.to} min={filters.from || undefined} onChange={(event) => filter({ to: event.target.value })} /></label>
+					{filtered && <Button type="button" variant="outline" className="col-span-2 sm:col-auto" onClick={() => setFilters(NO_FILTERS)}>{t("bookings.filter.clear")}</Button>}
 				</div>
 				{booking && <BookForClient onClose={() => setBooking(false)} onBooked={() => { setBooking(false); setView("upcoming"); setVersion((value) => value + 1); }} />}
 				{message && <p role="alert" className="text-sm text-red-600">{message}</p>}

@@ -321,7 +321,7 @@ export default function PublicBookingEventPage() {
 								</section>
 								<section className="flex min-h-0 min-w-0 flex-col rounded-2xl border border-neutral-200 p-4">
 									<h2 className="mb-4 text-center text-sm font-medium">{formatCalendarDate(selectedDate, { weekday: "long", day: "numeric" })}</h2>
-									<div className="max-h-96 min-h-0 flex-1 space-y-2 overflow-y-auto">
+									<div className="min-h-0 flex-1 space-y-2 sm:max-h-96 sm:overflow-y-auto">
 										{(slotsByDate.get(selectedDate) ?? []).length === 0 ? <p className="text-center text-sm text-neutral-500">{t("public.noTimesDate")}</p> : dayTimes(selectedDate, "block w-full")}
 									</div>
 								</section>

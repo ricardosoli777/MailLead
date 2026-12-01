@@ -131,10 +131,10 @@ export function TimeOffCard() {
 					<button type="button" disabled={busy} aria-label={t("booking.timeOff.remove", { date: day(period.from) })} onClick={() => void save(periods.filter((_, position) => position !== index))} className="rounded-full p-2 text-neutral-500 hover:bg-neutral-100"><Trash2 className="h-4 w-4" /></button>
 				</div>
 			))}
-			<div className="flex flex-wrap items-end gap-2">
+			<div className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap">
 				<label className="min-w-0 flex-1 text-xs text-neutral-500">{t("calendar.from")}<Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="mt-1" /></label>
 				<label className="min-w-0 flex-1 text-xs text-neutral-500">{t("calendar.to")}<Input type="date" value={to} min={from} onChange={(event) => setTo(event.target.value)} className="mt-1" /></label>
-				<Button type="button" variant="outline" className="rounded-full" disabled={busy || !periods || !from || (!!to && to < from) || periods.length >= MAX_TIME_OFF} onClick={() => void save([...(periods ?? []), { from, to: to || from }])}><Plus className="mr-1 h-4 w-4" />{t("booking.editor.add")}</Button>
+				<Button type="button" variant="outline" className="col-span-2 w-full rounded-full sm:col-auto sm:w-auto" disabled={busy || !periods || !from || (!!to && to < from) || periods.length >= MAX_TIME_OFF} onClick={() => void save([...(periods ?? []), { from, to: to || from }])}><Plus className="mr-1 h-4 w-4" />{t("booking.editor.add")}</Button>
 			</div>
 			{message && <p role="alert" className="text-xs text-red-600">{message}</p>}
 		</div>

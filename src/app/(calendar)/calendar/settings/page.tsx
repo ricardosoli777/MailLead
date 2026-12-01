@@ -73,10 +73,12 @@ export default function CalendarSettingsPage() {
 				<form onSubmit={(event) => { event.preventDefault(); void save(); }} className={cardClass}>
 					<label htmlFor="booking-address" className="block text-sm font-semibold text-neutral-900">{t("calendar.settings.address")}</label>
 					<p className="text-xs text-neutral-500">{t("calendar.settings.addressHint")}</p>
-					<div className="flex flex-wrap items-center gap-2">
-						<span className="text-sm text-neutral-500">/c/</span>
-						<Input id="booking-address" value={username} maxLength={64} onChange={(event) => setUsername(event.target.value.toLowerCase())} className="min-w-0 flex-1" />
-						<Button type="submit" disabled={busy || !username.trim() || username === saved}>{t("calendar.settings.save")}</Button>
+					<div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+						<div className="flex min-w-0 flex-1 items-center gap-2">
+							<span className="text-sm text-neutral-500">/c/</span>
+							<Input id="booking-address" value={username} maxLength={64} onChange={(event) => setUsername(event.target.value.toLowerCase())} className="min-w-0 flex-1" />
+						</div>
+						<Button type="submit" className="w-full sm:w-auto" disabled={busy || !username.trim() || username === saved}>{t("calendar.settings.save")}</Button>
 					</div>
 					{message && <p role={failed ? "alert" : "status"} className={failed ? "text-sm text-red-600" : "text-sm text-green-700"}>{message}</p>}
 				</form>
