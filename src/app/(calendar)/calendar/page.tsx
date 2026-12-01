@@ -248,7 +248,9 @@ export default function CalendarPage() {
       const note = rangeNoteRef.current;
       const remaining = root.clientHeight - (toolbar?.offsetHeight ?? 0) - (weekHeaderRef.current?.offsetHeight ?? 0) - (note ? note.offsetHeight + 12 : 0) - 20;
       const duration = Math.max(1, hours.end - hours.start);
-      setGridHourHeight(Math.max(10, Math.min(CALENDAR_HOUR_HEIGHT, remaining / duration)));
+      // On a phone the hours keep their full height and the page scrolls, instead of squeezing the day into one screen.
+      const phone = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches;
+      setGridHourHeight(phone ? CALENDAR_HOUR_HEIGHT : Math.max(10, Math.min(CALENDAR_HOUR_HEIGHT, remaining / duration)));
     };
     update();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
@@ -643,7 +645,7 @@ export default function CalendarPage() {
           {externalCalendars.some(calendar=>calendar.reconnect)&&<span role="status" className="text-amber-800">{t('calendar.googleCalendars.reconnect')}</span>}
           {externalFailed && <span role="status" className="text-red-700">{t("calendar.overlay.failed")}</span>}
         </div>}
-        <div ref={calendarScrollRef} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-auto overflow-y-hidden overscroll-contain">
+        <div ref={calendarScrollRef} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-auto overflow-y-hidden overscroll-contain max-md:overflow-y-auto">
           <div className="sticky left-0 shrink-0">
             <CalendarToolbar view={view} onView={chooseView} eventCount={summary.events} freeTime={formatMinutes(summary.free)} hasOpenHours={hasOpenHours}
               showEvents={showEvents} showOpenHours={showOpenHours} onToggleEvents={() => setShowEvents((value) => !value)} onToggleOpenHours={() => setShowOpenHours((value) => !value)}
@@ -708,8 +710,8 @@ export default function CalendarPage() {
               onSelectDay={(day) => openNewEvent(day)} onOpenDay={(day) => { setVisibleDate(day); setView("day"); }} onEdit={onEditEvent} />
             </div>
           ) : (
-          <div className="min-h-0 min-w-0 flex-1 overflow-hidden px-4 pb-4 md:px-6">
-          <div className={clsx("flex h-full min-h-0 w-full flex-col border border-neutral-200", view === "week" ? "min-w-190" : "min-w-90")}>
+          <div className="min-h-0 min-w-0 flex-1 overflow-hidden px-4 pb-4 max-md:flex-none max-md:overflow-visible md:px-6">
+          <div className={clsx("flex h-full min-h-0 w-full flex-col border border-neutral-200 max-md:h-auto", view === "week" ? "min-w-190" : "min-w-90")}>
             <div ref={weekHeaderRef} className="z-30 shrink-0 border-b border-neutral-200 bg-white">
               <div className="grid border-b border-neutral-200" style={{ gridTemplateColumns: `64px repeat(${days.length}, minmax(0, 1fr))` }}>
                 <div />
@@ -731,7 +733,7 @@ export default function CalendarPage() {
                 ))}
               </div>
             </div>
-          <div className="min-h-0 flex-1 overflow-hidden" style={{ height: (hours.end - hours.start) * gridHourHeight }}>
+          <div className="min-h-0 flex-1 overflow-hidden max-md:flex-none" style={{ height: (hours.end - hours.start) * gridHourHeight }}>
           <div className="grid" style={{ gridTemplateColumns: `64px repeat(${days.length}, minmax(0, 1fr))`, height: (CALENDAR_END_HOUR - CALENDAR_START_HOUR) * gridHourHeight, marginTop: -hours.start * gridHourHeight }}>
             <div className="relative">
               {Array.from({ length: CALENDAR_END_HOUR - CALENDAR_START_HOUR }, (_, index) => (
