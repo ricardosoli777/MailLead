@@ -52,7 +52,7 @@ export function TrackingCard() {
 			<label className="block text-sm font-medium text-neutral-900">Meta Pixel (ID)
 				<Input value={form?.metaPixel ?? ""} disabled={!form} maxLength={20} inputMode="numeric" placeholder="1234567890123456" onChange={(event) => setForm((current) => current && { ...current, metaPixel: event.target.value })} className="mt-1" />
 			</label>
-			<Button type="submit" disabled={busy || !form}>{t("calendar.settings.save")}</Button>
+			<Button type="submit" disabled={busy || !form}>{t("common.save")}</Button>
 			{message && <p role={failed ? "alert" : "status"} className={failed ? "text-sm text-red-600" : "text-sm text-green-700"}>{message}</p>}
 		</form>
 	);

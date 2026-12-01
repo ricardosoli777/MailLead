@@ -8,22 +8,36 @@ export const DEFAULT_SMS_CONFIG: SmsConfig = { provider: "off", from: "", accoun
 
 const clean = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
-/** Null when something typed cannot work. The secret travels apart, because it is never read back. */
-export function readSmsConfig(input: unknown): SmsConfig | null {
+export type SmsProblem = "provider" | "from" | "accountSid" | "dailyLimit" | "countries" | "leadMinutes";
+
+function parseSmsConfig(input: unknown): SmsConfig | SmsProblem {
 	const body = (input ?? {}) as Record<string, unknown>;
 	const provider = body.provider as SmsProvider;
-	if (!["off", "twilio", "zernio"].includes(provider)) return null;
+	if (!["off", "twilio", "zernio"].includes(provider)) return "provider";
 	const from = clean(body.from, 40);
 	const accountSid = clean(body.accountSid, 40);
 	const leadMinutes = Number(body.leadMinutes);
 	const dailyLimit = Number(body.dailyLimit);
 	const countries = (Array.isArray(body.countries) ? body.countries : []).map((code) => String(code).replace(/^\+/, "").trim()).filter(Boolean);
-	if (!SMS_LEADS.includes(leadMinutes) || !Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > MAX_DAILY_SMS) return null;
-	if (!countries.length || countries.length > 20 || countries.some((code) => !/^[1-9]\d{0,3}$/.test(code))) return null;
 	// A number, a sender name of up to 11 characters, or a Twilio Messaging Service.
-	if (provider !== "off" && !/^(?:\+\d{7,15}|MG[0-9a-fA-F]{32}|[A-Za-z0-9 ]{3,11})$/.test(from)) return null;
-	if (provider === "twilio" && !/^AC[0-9a-fA-F]{32}$/.test(accountSid)) return null;
+	if (provider !== "off" && !/^(?:\+\d{7,15}|MG[0-9a-fA-F]{32}|[A-Za-z0-9 ]{3,11})$/.test(from)) return "from";
+	if (provider === "twilio" && !/^AC[0-9a-fA-F]{32}$/.test(accountSid)) return "accountSid";
+	if (!SMS_LEADS.includes(leadMinutes)) return "leadMinutes";
+	if (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > MAX_DAILY_SMS) return "dailyLimit";
+	if (!countries.length || countries.length > 20 || countries.some((code) => !/^[1-9]\d{0,3}$/.test(code))) return "countries";
 	return { provider, from, accountSid: provider === "twilio" ? accountSid : "", leadMinutes, dailyLimit, countries: [...new Set(countries)] };
+}
+
+/** Null when something typed cannot work. The secret travels apart, because it is never read back. */
+export function readSmsConfig(input: unknown): SmsConfig | null {
+	const parsed = parseSmsConfig(input);
+	return typeof parsed === "string" ? null : parsed;
+}
+
+/** Which field is wrong, so the screen can say it. */
+export function smsProblem(input: unknown): SmsProblem | null {
+	const parsed = parseSmsConfig(input);
+	return typeof parsed === "string" ? parsed : null;
 }
 
 /** A name as sender: up to 11 characters with at least one letter, so a phone number never passes. */

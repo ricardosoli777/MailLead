@@ -7,9 +7,18 @@ import { Select } from "@/components/ui/select";
 import { useLanguage } from "@/components/language-provider";
 import { authFetch } from "@/lib/auth/client";
 import type { SmsConfig, SmsProvider } from "@/lib/booking/sms-types";
+import type { TranslationKey } from "@/lib/i18n/types";
 import { isSenderName, SMS_LEADS } from "@/lib/booking/sms-utils";
 
 type Shown = SmsConfig & { hasSecret: boolean };
+
+const PROBLEMS: Record<string, TranslationKey> = {
+	from: "sms.badFrom",
+	accountSid: "sms.badSid",
+	secret: "sms.badSecret",
+	dailyLimit: "sms.badLimit",
+	countries: "sms.badCountries",
+};
 
 const labelClass = "block text-sm font-medium text-neutral-900";
 
@@ -50,10 +59,10 @@ export function SmsCard() {
 		setMessage("");
 		try {
 			const response = await authFetch("/api/booking/sms", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-			const data = (await response.json()) as { sms?: Shown; error?: string };
+			const data = (await response.json()) as { sms?: Shown; error?: string; field?: string };
 			setFailed(!response.ok);
 			// The provider's own reason is the useful one when a test is refused.
-			setMessage(response.ok ? t(done) : method === "PUT" ? t("sms.invalid") : data.error ?? t("sms.failed"));
+			setMessage(response.ok ? t(done) : method === "PUT" ? t(PROBLEMS[data.field ?? ""] ?? "sms.invalid") : data.error ?? t("sms.failed"));
 			if (data.sms) show(data.sms);
 		} catch {
 			setFailed(true);
@@ -97,7 +106,7 @@ export function SmsCard() {
 				<label className={labelClass}>{t("sms.dailyLimit")}<Input type="number" min={1} max={500} value={form.dailyLimit} onChange={(event) => change({ dailyLimit: Number(event.target.value) })} className="mt-1 w-32" /></label>
 				<label className={labelClass}>{t("sms.countries")}<Input value={countries} maxLength={120} placeholder="+55" onChange={(event) => setCountries(event.target.value)} className="mt-1" /></label>
 			</>}
-			<Button type="submit" disabled={busy || !form}>{t("calendar.settings.save")}</Button>
+			<Button type="submit" disabled={busy || !form}>{t("common.save")}</Button>
 			{active && form.hasSecret && (
 				<div className="space-y-2 border-t border-neutral-200 pt-3">
 					<label className={labelClass}>{t("sms.testNumber")}<Input type="tel" value={to} maxLength={30} placeholder="+55 11 99999-9999" onChange={(event) => setTo(event.target.value)} className="mt-1" /></label>

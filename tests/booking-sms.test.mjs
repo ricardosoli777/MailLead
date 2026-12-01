@@ -35,6 +35,8 @@ function providerCalls(t, status = 201) {
 
 test("settings need a usable provider, sender, limit and countries", () => {
 	assert.deepEqual(lib.readSmsConfig(base).countries, ["55"]);
+	assert.equal(lib.smsProblem(base), null);
+	assert.deepEqual([{ from: "Ricardo.Soares" }, { countries: ["Brasil"] }, { dailyLimit: 0 }, { accountSid: "x" }].map((bad) => lib.smsProblem({ ...base, ...bad })), ["from", "countries", "dailyLimit", "accountSid"]);
 	for (const bad of [{ provider: "other" }, { from: "" }, { accountSid: "x" }, { dailyLimit: 0 }, { dailyLimit: 10_000 }, { countries: [] }, { countries: ["abc"] }, { leadMinutes: 7 }]) {
 		assert.equal(lib.readSmsConfig({ ...base, ...bad }), null, JSON.stringify(bad));
 	}
@@ -128,4 +130,17 @@ test("a number that stopped, or is past its daily share, gets nothing more", asy
 	await booking("e", 25);
 	assert.equal(await lib.runSmsReminders(env, new Date(now.getTime() + 24 * 3_600_000)), 0);
 	assert.equal(calls.length, 2);
+});
+
+test("simultaneous sends cannot pass the daily limit or the share of one number", async (t) => {
+	const { env, db } = await fixture(t);
+	const calls = providerCalls(t);
+	await lib.saveSmsConfig(env, "owner", lib.readSmsConfig({ ...base, dailyLimit: 3 }), "", "https://mail.example.com.br");
+	const send = (number) => lib.deliverSms(env, "owner", number, "oi", number).then(() => "sent", (error) => error.message);
+	const toOne = await Promise.all([phone, phone, phone, phone].map(send));
+	assert.equal(toOne.filter((result) => result === "sent").length, 2);
+	// What one number was refused is handed back to the day.
+	const others = await Promise.all(["5511999990001", "5511999990002", "5511999990003"].map(send));
+	assert.equal(others.filter((result) => result === "sent").length, 1);
+	assert.equal(calls.length, 3);
 });

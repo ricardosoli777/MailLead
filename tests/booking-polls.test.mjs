@@ -60,6 +60,17 @@ test("votes add up, stop at the limit and when closed, and stay with their owner
 	assert.equal(await lib.findPoll(db, "%"), null);
 });
 
+test("two screens choosing different times leave one meeting; reopening frees the choice", async (t) => {
+	const { db, poll } = await fixture(t);
+	const results = await Promise.all([lib.choosePollTime(db, poll, first), lib.choosePollTime(db, poll, second)]);
+	assert.deepEqual(results.sort(), ["decided", "saved"]);
+	assert.equal((await db.select().from(lib.schema.calendarEvents)).length, 1);
+	const closed = await lib.findPoll(db, poll.id);
+	await lib.setPollClosed(db, closed, false);
+	const other = closed.chosen === first ? second : first;
+	assert.equal(await lib.choosePollTime(db, await lib.findPoll(db, poll.id), other), "saved");
+});
+
 test("choosing a time closes the poll and puts one meeting in the calendar; deleting keeps it", async (t) => {
 	const { db, poll } = await fixture(t);
 	await lib.addVote(db, poll, { name: "Ana", choices: [second] });

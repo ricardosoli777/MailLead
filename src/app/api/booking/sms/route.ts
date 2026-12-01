@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth/cookies";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { deliverSms, getSmsConfig, registerSender, saveSmsConfig } from "@/lib/booking/sms";
 import type { StoredSmsConfig } from "@/lib/booking/sms-types";
-import { readSmsConfig } from "@/lib/booking/sms-utils";
+import { readSmsConfig, smsProblem } from "@/lib/booking/sms-utils";
 import { calendarAccessError } from "@/lib/calendar/api-auth";
 import { getEnv } from "@/lib/cloudflare";
 import { readDialPhone } from "@/lib/forms/countries";
@@ -33,9 +33,9 @@ export async function PUT(request: Request) {
 	const body = (await request.json().catch(() => null)) as { secret?: unknown } | null;
 	const config = readSmsConfig(body);
 	const secret = typeof body?.secret === "string" ? body.secret.trim().slice(0, 200) : "";
-	if (!config) return NextResponse.json({ error: "Check the settings." }, { status: 400 });
+	if (!config) return NextResponse.json({ error: "Check the settings.", field: smsProblem(body) }, { status: 400 });
 	const saved = await saveSmsConfig(access.env, access.user.id, config, secret, access.env.APP_URL?.trim() || new URL(request.url).origin);
-	return saved === "secret" ? NextResponse.json({ error: "Enter the secret." }, { status: 400 }) : NextResponse.json({ sms: shown(saved) });
+	return saved === "secret" ? NextResponse.json({ error: "Enter the secret.", field: "secret" }, { status: 400 }) : NextResponse.json({ sms: shown(saved) });
 }
 
 /** `register` registers the saved sender name; otherwise a test message, billed like any other and counted in the daily limit. */

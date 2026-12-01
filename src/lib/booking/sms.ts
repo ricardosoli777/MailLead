@@ -47,17 +47,29 @@ export async function saveSmsConfig(env: CloudflareEnv, userId: string, input: S
 
 const counterValue = async (db: Db, key: string) => Number((await readValues(db, [key])).get(key) ?? 0);
 
+/**
+ * Moves a counter by one only if nobody moved it since it was read, so simultaneous sends cannot share the
+ * same allowance. False when the limit is reached.
+ */
+async function count(db: Db, key: string, userId: string, step: 1 | -1, limit = Infinity): Promise<boolean> {
+	await db.insert(bookingRules).values({ key, userId, value: "0", updatedAt: new Date() }).onConflictDoNothing();
+	for (;;) {
+		const current = await counterValue(db, key);
+		if (step > 0 ? current >= limit : current <= 0) return false;
+		const moved = await db.update(bookingRules).set({ value: String(current + step), updatedAt: new Date() }).where(and(eq(bookingRules.key, key), eq(bookingRules.value, String(current)))).returning({ key: bookingRules.key });
+		if (moved.length) return true;
+	}
+}
+
 /** Counts before sending, so a failure that was billed still uses up the day's allowance. */
 async function spend(db: Db, config: StoredSmsConfig, userId: string, phone: string, now: Date): Promise<string | null> {
 	const day = now.toISOString().slice(0, 10);
 	const total = `sms-count:${userId}:${day}`;
 	const number = `sms-count:${await sha(`${userId}|${phone}`)}:${day}`;
-	const [sent, toNumber] = [await counterValue(db, total), await counterValue(db, number)];
-	if (sent >= config.dailyLimit) return "Daily SMS limit reached";
-	if (toNumber >= PER_NUMBER) return "This number already had its messages today";
-	await writeValue(db, total, userId, sent + 1);
-	await writeValue(db, number, userId, toNumber + 1);
-	return null;
+	if (!(await count(db, total, userId, 1, config.dailyLimit))) return "Daily SMS limit reached";
+	if (await count(db, number, userId, 1, PER_NUMBER)) return null;
+	await count(db, total, userId, -1);
+	return "This number already had its messages today";
 }
 
 /** Registers the saved sender name with Zernio, using the saved key. */

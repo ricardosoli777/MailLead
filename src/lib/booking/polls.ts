@@ -16,6 +16,8 @@ type Stored = Omit<Poll, "id">;
 
 const pollKey = (id: string) => `poll:${id}`;
 const votePrefix = (id: string) => `poll-vote:${id}:`;
+// One row per decided poll: only whoever creates it may put the meeting in the calendar.
+const choiceKey = (id: string) => `poll-choice:${id}`;
 const startsWith = (prefix: string) => sql`${bookingRules.key} like ${`${escapeLike(prefix)}%`} escape ${sql.raw(`'${LIKE_ESCAPE}'`)}`;
 // The id comes from the address bar: anything else never reaches a query.
 const validId = (id: string) => /^[A-Za-z0-9_-]{21}$/.test(id);
@@ -58,6 +60,8 @@ const savePoll = (db: Db, { id, userId, ...stored }: Poll & { userId: string }) 
 
 export async function setPollClosed(db: Db, poll: Poll & { userId: string }, closed: boolean) {
 	await savePoll(db, { ...poll, closed, chosen: closed ? poll.chosen : null });
+	// Reopening is how the owner takes a decision back.
+	if (!closed) await db.delete(bookingRules).where(eq(bookingRules.key, choiceKey(poll.id)));
 }
 
 export async function addVote(db: Db, poll: Poll & { userId: string }, vote: { name: string; choices: string[] }): Promise<"saved" | "closed" | "full"> {
@@ -76,24 +80,36 @@ export async function removeVote(db: Db, poll: { id: string; userId: string }, v
 /** Calendar events already created from a chosen time stay. */
 export async function removePoll(db: Db, poll: { id: string; userId: string }) {
 	await db.delete(bookingRules).where(and(eq(bookingRules.userId, poll.userId), startsWith(votePrefix(poll.id))));
+	await db.delete(bookingRules).where(eq(bookingRules.key, choiceKey(poll.id)));
 	await db.delete(bookingRules).where(eq(bookingRules.key, pollKey(poll.id)));
 }
 
 /**
  * Closes the poll on one time and puts it in the owner's calendar. Nobody is e-mailed: voters left no address.
- * The event id comes from the poll, so choosing twice cannot leave two meetings.
+ * The first choice is claimed in the database, so two screens cannot leave two meetings at different times.
+ * Choosing the same time again finishes a decision that stopped halfway.
  */
 export async function choosePollTime(db: Db, poll: Poll & { userId: string }, start: string): Promise<"saved" | "unknown" | "decided"> {
 	if (!poll.options.includes(start)) return "unknown";
 	if (poll.chosen) return "decided";
+	const key = choiceKey(poll.id);
+	const claimed = (await db.insert(bookingRules).values({ key, userId: poll.userId, value: JSON.stringify(start), updatedAt: new Date() }).onConflictDoNothing().returning({ key: bookingRules.key })).length > 0;
+	if (!claimed && (await readValues(db, [key])).get(key) !== start) return "decided";
 	const startsAt = new Date(start);
 	const names = (await pollVotes(db, poll)).filter((vote) => vote.choices.includes(start)).map((vote) => vote.name);
-	await db.insert(calendarEvents).values({
+	const meeting = db.insert(calendarEvents).values({
 		id: `evt_poll_${poll.id}_${startsAt.getTime()}`, userId: poll.userId, mailboxId: null, title: poll.title,
 		description: [poll.description, names.join(", ")].filter(Boolean).join("\n\n"), location: "", attendees: "[]", color: "blue",
 		repeat: "none", repeatDays: "[]", repeatAnchorDay: null, repeatInterval: 1, repeatWeekday: null, repeatWeek: null,
 		eventSequence: 0, reminderMinutes: null, startsAt, endsAt: new Date(startsAt.getTime() + poll.durationMinutes * 60_000), timeZone: poll.timeZone,
 	}).onConflictDoNothing();
+	try {
+		await meeting;
+	} catch (error) {
+		// Nothing reached the calendar, so another time may still be chosen.
+		if (claimed) await db.delete(bookingRules).where(eq(bookingRules.key, key));
+		throw error;
+	}
 	await savePoll(db, { ...poll, closed: true, chosen: start });
 	return "saved";
 }
