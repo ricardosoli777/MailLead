@@ -128,7 +128,9 @@ async function freeBookingSlots(env: CloudflareEnv, event: BookingEventRecord, d
 	}
 	const now = new Date();
 	const rules = await getBookingRules(getDb(env), event.id);
-	const { seats } = await getOptions(getDb(env), event.id);
+	const { seats, lunch } = await getOptions(getDb(env), event.id);
+	const lunchFrom = lunch ? timeToMinutes(lunch.start) : 0;
+	const lunchTo = lunch ? timeToMinutes(lunch.end) : 0;
 	const timeOff = await getTimeOff(getDb(env), event.hostIds);
 	const dates = await getDates(getDb(env), event.id);
 	// What the hosts' external calendars have as busy.
@@ -183,6 +185,8 @@ async function freeBookingSlots(env: CloudflareEnv, event: BookingEventRecord, d
 		for (const range of hours) for (let minute = timeToMinutes(range.startTime); minute + event.durationMinutes <= timeToMinutes(range.endTime); minute += rules.stepMinutes) {
 			const time = `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 			const slot = slotFromLocalDate(onThisDay, localDate, time);
+			// No time may touch the break, whatever hours the day has.
+			if (lunch && minute < lunchTo && minute + event.durationMinutes > lunchFrom) continue;
 			if (!slot) continue;
 			times.set(localDate, (times.get(localDate) ?? new Set()).add(slot.startsAt.toISOString()));
 			if (slot.startsAt.getTime() < earliest) continue;

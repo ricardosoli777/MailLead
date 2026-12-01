@@ -8,6 +8,15 @@ export const LOCATION_MAX = 240;
 
 export const DEFAULT_OPTIONS: BookingOptions = { durations: [], locations: [], seats: 1, guests: true, meet: false };
 
+const quarterHour = /^([01]\d|2[0-3]):(00|15|30|45)$/;
+
+/** Null unless both ends are quarter hours and the break ends after it starts. */
+export function readLunch(input: unknown): { start: string; end: string } | null {
+	const value = (input ?? {}) as Record<string, unknown>;
+	const [start, end] = [value.start, value.end];
+	return typeof start === "string" && typeof end === "string" && quarterHour.test(start) && quarterHour.test(end) && start < end ? { start, end } : null;
+}
+
 export function readOptions(input: unknown): BookingOptions {
 	const value = (input ?? {}) as Record<string, unknown>;
 	const durations = Array.isArray(value.durations) ? [...new Set(value.durations.filter((minutes): minutes is number => EXTRA_DURATIONS.includes(minutes as number)))].sort((a, b) => a - b) : [];
@@ -21,6 +30,7 @@ export function readOptions(input: unknown): BookingOptions {
 		// A group time belongs to everyone at once, so it does not rotate.
 		seats: value.rotate !== true && SEAT_OPTIONS.includes(value.seats as number) ? (value.seats as number) : 1,
 		...(value.rotate === true ? { rotate: true } : {}),
+		...(readLunch(value.lunch) ? { lunch: readLunch(value.lunch)! } : {}),
 		guests: value.guests !== false,
 		meet: value.meet === true && value.video !== "teams" && value.video !== "zoom",
 		...(value.video === "teams" || value.video === "zoom" ? { video: value.video } : {}),

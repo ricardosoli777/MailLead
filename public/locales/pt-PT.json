@@ -3633,5 +3633,7 @@
 	"booking.rules.fullDays": "Dias lotados por semana",
 	"booking.rules.sameAsMin": "Igual ao “de”",
 	"booking.rules.busyTitle": "Agenda concorrida",
-	"booking.rules.busyHint": "Quem marca vê estas horas e dias como Agendado. Os seus ecrãs mostram tudo."
+	"booking.rules.busyHint": "Quem marca vê estas horas e dias como Agendado. Os seus ecrãs mostram tudo.",
+	"booking.editor.lunch": "Intervalo de almoço",
+	"booking.editor.lunchHint": "Nenhuma hora é oferecida durante o intervalo, em qualquer dia."
 }

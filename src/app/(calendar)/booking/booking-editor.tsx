@@ -158,6 +158,14 @@ export function BookingEditor({ form, open, editingId, username, hosts, canManag
 						<button type="button" disabled={form.timeRanges.length >= 12} onClick={() => onChange({ ...form, timeRanges: [...form.timeRanges, nextBookingTimeRange(form.timeRanges, form.durationMinutes)] })} className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-blue-700 hover:text-blue-600 disabled:opacity-50"><Plus className="h-4 w-4" />{t("booking.editor.addTime")}</button>
 					</div>
 								<p className="text-xs text-neutral-500">{t("booking.editor.timesUse", { zone: form.timeZone })}</p>
+								<div className="space-y-2 border-t border-neutral-200 pt-3">
+									<label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-neutral-900"><input type="checkbox" checked={!!form.options.lunch} onChange={(event) => onChange({ ...form, options: { ...form.options, lunch: event.target.checked ? { start: "12:00", end: "13:00" } : undefined } })} className="h-4 w-4 accent-blue-600" />{t("booking.editor.lunch")}</label>
+									{form.options.lunch && <div className="flex items-end gap-2">
+										<label className="min-w-0 flex-1 text-xs text-neutral-500">{t("calendar.from")}<Input type="time" step={900} value={form.options.lunch.start} onChange={(event) => onChange({ ...form, options: { ...form.options, lunch: { start: event.target.value, end: form.options.lunch?.end ?? "13:00" } } })} className="mt-1 min-w-0" /></label>
+										<label className="min-w-0 flex-1 text-xs text-neutral-500">{t("calendar.to")}<Input type="time" step={900} value={form.options.lunch.end} onChange={(event) => onChange({ ...form, options: { ...form.options, lunch: { start: form.options.lunch?.start ?? "12:00", end: event.target.value } } })} className="mt-1 min-w-0" /></label>
+									</div>}
+									<p className="text-xs text-neutral-500">{t("booking.editor.lunchHint")}</p>
+								</div>
 							</div>
 							<SpecificDatesCard dates={form.dates} onChange={(dates) => onChange({ ...form, dates })} />
 							<BookingRulesCard rules={form.rules} onChange={(rules) => onChange({ ...form, rules })} />

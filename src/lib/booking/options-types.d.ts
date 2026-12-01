@@ -16,5 +16,7 @@ export type BookingOptions = {
 	meet: boolean;
 	/** Other generated video links; mutually exclusive with Meet. */
 	video?: "teams" | "zoom";
+	/** A break inside the working hours, in the type's own time zone: no time is offered while it lasts. */
+	lunch?: { start: string; end: string };
 	payment?: import("./payments/types").BookingPrice;
 };

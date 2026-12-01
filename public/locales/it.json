@@ -3633,5 +3633,7 @@
 	"booking.rules.fullDays": "Full days per week",
 	"booking.rules.sameAsMin": "Same as “from”",
 	"booking.rules.busyTitle": "Look busy",
-	"booking.rules.busyHint": "Visitors see these times and days as booked. Your own screens show everything."
+	"booking.rules.busyHint": "Visitors see these times and days as booked. Your own screens show everything.",
+	"booking.editor.lunch": "Lunch break",
+	"booking.editor.lunchHint": "No time is offered during the break, on any day."
 }

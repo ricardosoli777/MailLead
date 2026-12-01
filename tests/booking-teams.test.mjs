@@ -44,6 +44,17 @@ async function fixture(t, options) {
 	return { env, db, event, slots, book };
 }
 
+test("a lunch break takes out every time that touches it", async (t) => {
+	const { env, event } = await fixture(t, { lunch: { start: "11:00", end: "12:00" } });
+	const offered = (await lib.availableBookingSlots(env, { ...event, hostIds: ["ana"], timeRanges: [{ startTime: "09:00", endTime: "14:00" }] }, 3)).filter((slot) => slot.localDate === (event.day ?? slot.localDate));
+	const times = [...new Set(offered.map((slot) => slot.time))];
+	for (const time of ["10:30", "12:00", "13:30"]) assert.ok(times.includes(time), time);
+	for (const time of ["10:45", "11:00", "11:30", "11:45"]) assert.ok(!times.includes(time), time);
+	assert.equal(lib.readOptions({ lunch: { start: "12:00", end: "11:00" } }).lunch, undefined);
+	assert.equal(lib.readOptions({ lunch: { start: "12:10", end: "13:00" } }).lunch, undefined);
+	assert.deepEqual(lib.readOptions({ lunch: { start: "12:00", end: "13:00" } }).lunch, { start: "12:00", end: "13:00" });
+});
+
 test("rotating, each booking goes to one free host and the time stays open while someone is free", async (t) => {
 	const { db, slots, book } = await fixture(t, { rotate: true, seats: 5 });
 	const [first, , , other] = await slots();
