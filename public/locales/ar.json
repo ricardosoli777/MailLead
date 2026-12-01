@@ -3182,8 +3182,6 @@
 	"booking.rules.weekly": "Limit per week",
 	"booking.rules.monthly": "Limit per month",
 	"booking.rules.client": "Upcoming per client",
-	"booking.rules.busy": "Look busy",
-	"booking.rules.busyShare": "Hide {count}% of the times",
 	"booking.rules.access": "Who can book",
 	"booking.rules.accessOpen": "Anyone with the link",
 	"booking.rules.accessLink": "Only with a single-use link",
@@ -3692,7 +3690,9 @@
 	"sms.badSecret": "Paste the provider's key before saving.",
 	"sms.badLimit": "Check the daily limit: a whole number from 1 to 500.",
 	"sms.badCountries": "Check the country codes, for example +55.",
-	"booking.rules.busyDays": "Look busy (days)",
-	"booking.rules.busyDaysShare": "Close {count}% of the days",
-	"public.dayBooked": "Booked"
+	"public.dayBooked": "Booked",
+	"booking.rules.bookedMin": "Booked per day: from",
+	"booking.rules.bookedMax": "Booked per day: up to",
+	"booking.rules.fullDays": "Full days per week",
+	"booking.rules.sameAsMin": "Same as “from”"
 }

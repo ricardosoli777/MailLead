@@ -24,8 +24,9 @@ const FIELDS: { key: keyof BookingRules; label: TranslationKey; options: number[
 	{ key: "weeklyLimit", label: "booking.rules.weekly", options: [0, 1, 2, 3, 5, 10, 15, 20, 30, 50] },
 	{ key: "monthlyLimit", label: "booking.rules.monthly", options: [0, 1, 2, 4, 5, 10, 20, 30, 50, 100] },
 	{ key: "clientLimit", label: "booking.rules.client", options: [0, 1, 2, 3, 5, 10] },
-	{ key: "lookBusy", label: "booking.rules.busy", options: [0, 10, 25, 40, 50, 60, 75] },
-	{ key: "lookBusyDays", label: "booking.rules.busyDays", options: [0, 10, 25, 40, 50, 60, 75] },
+	{ key: "bookedMin", label: "booking.rules.bookedMin", options: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+	{ key: "bookedMax", label: "booking.rules.bookedMax", options: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+	{ key: "fullDays", label: "booking.rules.fullDays", options: [0, 1, 2, 3, 4] },
 	{ key: "changeNoticeMinutes", label: "booking.rules.change", options: [0, 60, 120, 240, 720, 1440, 2880, 10080] },
 	{ key: "requireApproval", label: "booking.rules.approval", options: [0, 1] },
 	{ key: "verifyEmail", label: "booking.rules.verify", options: [0, 1] },
@@ -40,8 +41,8 @@ export function BookingRulesCard({ rules, onChange }: BookingRulesCardProps) {
 		if (key === "dailyLimit" || key === "weeklyLimit" || key === "monthlyLimit" || key === "clientLimit") return value ? String(value) : t("booking.rules.noLimit");
 		if (key === "requireApproval" || key === "verifyEmail" || key === "waitlist") return t(value ? "booking.rules.yes" : "booking.rules.no");
 		if (key === "inviteOnly") return t(value ? "booking.rules.accessLink" : "booking.rules.accessOpen");
-		if (key === "lookBusy") return value ? t("booking.rules.busyShare", { count: value }) : t("booking.rules.none");
-		if (key === "lookBusyDays") return value ? t("booking.rules.busyDaysShare", { count: value }) : t("booking.rules.none");
+		if (key === "bookedMin" || key === "fullDays") return value ? String(value) : t("booking.rules.none");
+		if (key === "bookedMax") return value ? String(value) : t("booking.rules.sameAsMin");
 		if (key === "windowDays") return t("booking.rules.days", { count: value });
 		const notice = key === "noticeMinutes" || key === "changeNoticeMinutes";
 		if (notice && value >= 1440 && value % 1440 === 0) return t("booking.rules.days", { count: value / 1440 });

@@ -70,9 +70,11 @@ export async function GET(request: Request, { params }: PublicBookingRouteContex
 	const asked = Number(new URL(request.url).searchParams.get("duracao"));
 	const durationMinutes = durations.includes(asked) ? asked : found.event.durationMinutes;
 	await expireBookingPayments(getEnv());
-	const slots = (await availableBookingSlots(getEnv(), { ...found.event, durationMinutes })).filter((slot) => !choices.payment || Date.parse(slot.startsAt) > Date.now() + 32 * 60_000);
+	const booked: { startsAt: string; endsAt: string; localDate: string; time: string }[] = [];
+	const payable = (slot: { startsAt: string }) => !choices.payment || Date.parse(slot.startsAt) > Date.now() + 32 * 60_000;
+	const slots = (await availableBookingSlots(getEnv(), { ...found.event, durationMinutes }, undefined, [], false, booked)).filter(payable);
 	const rules = await getBookingRules(getDb(getEnv()), found.event.id);
-	return NextResponse.json({ options: { sms: smsActive(await getSmsConfig(getDb(getEnv()), found.event.userId)), verifyEmail: !!rules.verifyEmail, waitlist: !!rules.waitlist, approval: !!rules.requireApproval, durations, durationMinutes, locations: locationChoices(found.event.location, choices), guests: choices.guests, ...(choices.payment ? { payment: choices.payment } : {}) }, event: found.event, intake: await publicIntake(found), hostName: found.hostName, slots, notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null, tracking: await publicTracking(getDb(getEnv()), found.event.userId, request) });
+	return NextResponse.json({ options: { sms: smsActive(await getSmsConfig(getDb(getEnv()), found.event.userId)), verifyEmail: !!rules.verifyEmail, waitlist: !!rules.waitlist, approval: !!rules.requireApproval, durations, durationMinutes, locations: locationChoices(found.event.location, choices), guests: choices.guests, ...(choices.payment ? { payment: choices.payment } : {}) }, event: found.event, intake: await publicIntake(found), hostName: found.hostName, slots, booked: booked.filter(payable), notice: await marketingNotice(found, pageLocale(request)), turnstileSiteKey: botCheckKey() ?? null, tracking: await publicTracking(getDb(getEnv()), found.event.userId, request) });
 }
 
 export async function POST(request: Request, { params }: PublicBookingRouteContext) {

@@ -10,7 +10,7 @@ import { getDates } from "./hours";
 import { getOptions } from "./options";
 import { hoursForDate } from "./hours-utils";
 import { getBookingRules, getTimeOff } from "./rules";
-import { dayHiddenToLookBusy, hiddenToLookBusy, isDayOff, periodBounds } from "./rules-utils";
+import { isDayOff, lookBusy, periodBounds } from "./rules-utils";
 import { slotFromLocalDate, timeToMinutes } from "./utils";
 import type { BookingEventRecord, ExistingCalendarEvent } from "./types";
 import { hostsOfMeetings, isRotating } from "./teams";
@@ -104,12 +104,25 @@ function repeatsDuring(event: ExistingCalendarEvent, start: Date, end: Date, ove
 
 type BookingSlotOffer = { startsAt: string; endsAt: string; localDate: string; time: string; seatsLeft?: number };
 
-/** Offers the times of the type's rules; `days` may shorten how far ahead they go. */
-export async function availableBookingSlots(env: CloudflareEnv, event: BookingEventRecord, days?: number, ignoreIds: string[] = [], forOwner = false): Promise<BookingSlotOffer[]> {
+/**
+ * Offers the times of the type's rules; `days` may shorten how far ahead they go. The owner sees every free
+ * time; the public may see some as booked, which are collected in `booked` and never offered.
+ */
+export async function availableBookingSlots(env: CloudflareEnv, event: BookingEventRecord, days?: number, ignoreIds: string[] = [], forOwner = false, booked?: BookingSlotOffer[]): Promise<BookingSlotOffer[]> {
+	const times = new Map<string, Set<string>>();
+	const free = await freeBookingSlots(env, event, days, ignoreIds, times);
+	if (forOwner) return free;
+	const split = lookBusy(event.id, event.weekdays, await getBookingRules(getDb(env), event.id), free, times);
+	booked?.push(...split.booked);
+	return split.open;
+}
+
+/** What is really free. `times` receives every time the rules allow on each date, free or not. */
+async function freeBookingSlots(env: CloudflareEnv, event: BookingEventRecord, days: number | undefined, ignoreIds: string[], times: Map<string, Set<string>>): Promise<BookingSlotOffer[]> {
 	if (await isRotating(getDb(env), event)) {
 		// Moving a meeting keeps its host; a new one may go to whoever is free.
 		const holders = await hostsOfMeetings(getDb(env), ignoreIds);
-		const lists = await Promise.all((holders.length ? holders : event.hostIds).map((hostId) => availableBookingSlots(env, { ...event, hostIds: [hostId] }, days, ignoreIds, forOwner)));
+		const lists = await Promise.all((holders.length ? holders : event.hostIds).map((hostId) => freeBookingSlots(env, { ...event, hostIds: [hostId] }, days, ignoreIds, times)));
 		const offers = new Map(lists.flat().map((slot) => [slot.startsAt, slot]));
 		return [...offers.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 	}
@@ -163,14 +176,16 @@ export async function availableBookingSlots(env: CloudflareEnv, event: BookingEv
 		day.setUTCDate(day.getUTCDate() + offset);
 		const localDate = day.toISOString().slice(0, 10);
 		const hours = hoursForDate(localDate, event.weekdays, event.timeRanges, dates);
-		if (!hours.length || (!forOwner && dayHiddenToLookBusy(event.id, localDate, event.weekdays, rules.lookBusyDays))) continue;
+		if (!hours.length) continue;
 		// A date with its own hours is judged by them, whatever its weekday.
 		const onThisDay = { ...event, weekdays: [day.getUTCDay()], timeRanges: hours };
 		if (isDayOff(localDate, timeOff) || limits.some(([period, limit]) => (booked.get(countKey(period, localDate)) ?? 0) >= limit)) continue;
 		for (const range of hours) for (let minute = timeToMinutes(range.startTime); minute + event.durationMinutes <= timeToMinutes(range.endTime); minute += rules.stepMinutes) {
 			const time = `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 			const slot = slotFromLocalDate(onThisDay, localDate, time);
-			if (!slot || slot.startsAt.getTime() < earliest || (!forOwner && hiddenToLookBusy(`${event.id}:${slot.startsAt.toISOString()}`, rules.lookBusy))) continue;
+			if (!slot) continue;
+			times.set(localDate, (times.get(localDate) ?? new Set()).add(slot.startsAt.toISOString()));
+			if (slot.startsAt.getTime() < earliest) continue;
 			if (external.busy.some(([from, to]) => from * 1000 < slot.endsAt.getTime() + after && to * 1000 > slot.startsAt.getTime() - before)) continue;
 			// People already in this very group time do not block it until every seat is taken.
 			const sameTime = seats > 1 ? existing.filter((row) => ofThisType(row) && row.startsAt.getTime() === slot.startsAt.getTime() && row.endsAt.getTime() === slot.endsAt.getTime()) : [];

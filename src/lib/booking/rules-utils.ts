@@ -1,6 +1,6 @@
 import type { BookingRules, TimeOff } from "./rules-types";
 
-export const DEFAULT_BOOKING_RULES: BookingRules = { noticeMinutes: 60, windowDays: 60, stepMinutes: 15, bufferBefore: 0, bufferAfter: 0, dailyLimit: 0, weeklyLimit: 0, monthlyLimit: 0, clientLimit: 0, lookBusy: 0, lookBusyDays: 0, changeNoticeMinutes: 0, requireApproval: 0, verifyEmail: 0, waitlist: 0, inviteOnly: 0 };
+export const DEFAULT_BOOKING_RULES: BookingRules = { noticeMinutes: 60, windowDays: 60, stepMinutes: 15, bufferBefore: 0, bufferAfter: 0, dailyLimit: 0, weeklyLimit: 0, monthlyLimit: 0, clientLimit: 0, bookedMin: 0, bookedMax: 0, fullDays: 0, changeNoticeMinutes: 0, requireApproval: 0, verifyEmail: 0, waitlist: 0, inviteOnly: 0 };
 export const MAX_TIME_OFF = 100;
 
 const LIMITS: Record<keyof BookingRules, [min: number, max: number]> = {
@@ -13,8 +13,9 @@ const LIMITS: Record<keyof BookingRules, [min: number, max: number]> = {
 	weeklyLimit: [0, 500],
 	monthlyLimit: [0, 2000],
 	clientLimit: [0, 20],
-	lookBusy: [0, 80],
-	lookBusyDays: [0, 80],
+	bookedMin: [0, 8],
+	bookedMax: [0, 8],
+	fullDays: [0, 6],
 	changeNoticeMinutes: [0, 30 * 24 * 60],
 	requireApproval: [0, 1],
 	verifyEmail: [0, 1],
@@ -59,15 +60,10 @@ export function periodBounds(localDate: string, period: "day" | "week" | "month"
 	return [iso(new Date(start)), iso(new Date(start + (period === "week" ? 7 : 1) * DAY_MS))];
 }
 
-/**
- * Whether "look busy" hides this time. The same time always gets the same answer, so what the page
- * showed is still there when the person books it.
+/*
+ * Looking busy. Every choice comes from the type and the date, so the page shows the same thing each time it is
+ * opened and what it offered is still there when the person books.
  */
-export function hiddenToLookBusy(key: string, percent: number): boolean {
-	return percent > 0 && spread(key) % 100 < percent;
-}
-
-/** The same key always gives the same number, and similar keys give unrelated ones. */
 function spread(key: string): number {
 	let hash = 2166136261;
 	for (let index = 0; index < key.length; index++) hash = Math.imul(hash ^ key.charCodeAt(index), 16777619);
@@ -77,21 +73,41 @@ function spread(key: string): number {
 	return (hash ^ (hash >>> 13)) >>> 0;
 }
 
-/**
- * Whether "look busy" closes this whole date. The share is taken week by week, among the weekdays the type offers.
- * What does not divide into whole days carries to the following weeks, so 10% of five days closes one day every
- * other week and 50% alternates two and three: over time the share closed is the one chosen.
- */
-export function dayHiddenToLookBusy(eventId: string, localDate: string, weekdays: number[], percent: number): boolean {
-	if (percent <= 0) return false;
+const ranked = (eventId: string, items: string[]) => items.map((item) => ({ item, rank: spread(`${eventId}:${item}`) })).sort((a, b) => a.rank - b.rank).map((entry) => entry.item);
+
+/** How many times of a date show as booked: `min`, or a number between the two when `max` is higher. */
+export function bookedCount(eventId: string, localDate: string, min: number, max: number): number {
+	return min + (spread(`${eventId}:count:${localDate}`) % (Math.max(min, max) - min + 1));
+}
+
+/** Whether the whole date is one of the week's full days. One offered weekday always stays open. */
+export function isFullDay(eventId: string, localDate: string, weekdays: number[], perWeek: number): boolean {
+	if (perWeek <= 0) return false;
 	const monday = Date.parse(`${periodBounds(localDate, "week")[0]}T00:00:00Z`);
 	const week = Array.from({ length: 7 }, (_, index) => new Date(monday + index * DAY_MS))
 		.filter((day) => weekdays.includes(day.getUTCDay()))
 		.map((day) => day.toISOString().slice(0, 10));
-	const order = week.map((date) => ({ date, rank: spread(`${eventId}:day:${date}`) })).sort((a, b) => a.rank - b.rank);
-	const number = Math.floor(monday / (7 * DAY_MS));
-	const closedBefore = (weeks: number) => Math.floor((weeks * week.length * percent + 50) / 100);
-	return order.slice(0, closedBefore(number + 1) - closedBefore(number)).some((day) => day.date === localDate);
+	return ranked(eventId, week).slice(0, Math.min(perWeek, week.length - 1)).includes(localDate);
+}
+
+/**
+ * Splits the free times into the ones offered and the ones shown as booked. `times` has every time the rules
+ * allow on each date, free or not, so a real booking never moves the others around.
+ */
+export function lookBusy<Slot extends { startsAt: string; localDate: string }>(eventId: string, weekdays: number[], rules: Pick<BookingRules, "bookedMin" | "bookedMax" | "fullDays">, free: Slot[], times: Map<string, Set<string>>): { open: Slot[]; booked: Slot[] } {
+	const open: Slot[] = [];
+	const booked: Slot[] = [];
+	const dates = new Map<string, Slot[]>();
+	for (const slot of free) dates.set(slot.localDate, [...(dates.get(slot.localDate) ?? []), slot]);
+	for (const [date, slots] of dates) {
+		if (isFullDay(eventId, date, weekdays, rules.fullDays)) continue;
+		const order = ranked(eventId, [...(times.get(date) ?? [])]);
+		const chosen = order.slice(0, bookedCount(eventId, date, rules.bookedMin, rules.bookedMax));
+		// A day that is not full always keeps one time to pick.
+		if (slots.every((slot) => chosen.includes(slot.startsAt))) chosen.splice(chosen.indexOf(order.filter((time) => slots.some((slot) => slot.startsAt === time)).at(-1) ?? ""), 1);
+		for (const slot of slots) (chosen.includes(slot.startsAt) ? booked : open).push(slot);
+	}
+	return { open, booked };
 }
 
 export const isDayOff = (localDate: string, periods: TimeOff[]) => periods.some((period) => localDate >= period.from && localDate <= period.to);

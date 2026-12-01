@@ -50,6 +50,8 @@ export default function PublicBookingEventPage() {
 	const [attempt, setAttempt] = useState(0);
 	const [askedToConfirm, setAskedToConfirm] = useState(false);
 	const [slots, setSlots] = useState<BookingSlot[]>([]);
+	// Shown as booked and never selectable.
+	const [booked, setBooked] = useState<BookingSlot[]>([]);
 	const [timeZone, setTimeZone] = useState("UTC");
 	const [month, setMonth] = useState("");
 	const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -135,13 +137,14 @@ export default function PublicBookingEventPage() {
 		let active = true;
 		void fetch(slotsEndpoint).then(async (response) => {
 			if (!response.ok) throw new Error();
-			return response.json() as Promise<{ event: PublicBookingEvent; hostName: string; slots: BookingSlot[]; notice: string | null; turnstileSiteKey: string | null; intake?: BookingIntake; options?: PageOptions; tracking?: BookingTracking | null }>;
+			return response.json() as Promise<{ event: PublicBookingEvent; hostName: string; slots: BookingSlot[]; booked?: BookingSlot[]; notice: string | null; turnstileSiteKey: string | null; intake?: BookingIntake; options?: PageOptions; tracking?: BookingTracking | null }>;
 		}).then((data) => {
 			if (!active) return;
 			if (userId && data.event.userId !== userId) throw new Error();
 			setEvent(data.event);
 			setHostName(data.hostName);
 			setSlots(data.slots);
+			setBooked(data.booked ?? []);
 			setIntake(data.intake ?? null);
 			setNotice(data.notice);
 			setSiteKey(data.turnstileSiteKey);
@@ -231,6 +234,15 @@ export default function PublicBookingEventPage() {
 			{formatUserDate(slot.startsAt, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone })}
 		</button>
 	);
+	const dayTimes = (date: string, className: string) => [
+		...(slotsByDate.get(date) ?? []).map((slot) => ({ slot, taken: false })),
+		...booked.filter((slot) => localDateForSlot(slot, timeZone) === date).map((slot) => ({ slot, taken: true })),
+	].sort((a, b) => a.slot.startsAt.localeCompare(b.slot.startsAt)).map(({ slot, taken }) => taken
+		? <span key={slot.startsAt} className={clsx("cursor-not-allowed rounded-xl bg-red-50 px-4 py-1.5 text-center text-sm text-red-600", className)}>
+			<span className="block line-through">{formatUserDate(slot.startsAt, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone })}</span>
+			<span className="block text-[11px] font-medium">{t("public.dayBooked")}</span>
+		</span>
+		: slotButton(date, slot, className));
 	const row = (icon: ReactNode, label: string, value: string) => (
 		<p className="flex items-start gap-3 rounded-lg bg-neutral-100 px-3 py-2 text-sm">
 			<span className="mt-0.5 shrink-0 text-neutral-500">{icon}</span>
@@ -281,7 +293,7 @@ export default function PublicBookingEventPage() {
 							<div className="max-h-[60dvh] space-y-5 overflow-y-auto rounded-2xl border border-neutral-200 p-4">
 								{availableDates.map((date) => <section key={date}>
 									<h2 className="mb-2 text-sm font-semibold">{formatCalendarDate(date, { weekday: "long", month: "long", day: "numeric" })}</h2>
-									<div className="flex flex-wrap gap-2">{(slotsByDate.get(date) ?? []).map((slot) => slotButton(date, slot, "w-24"))}</div>
+									<div className="flex flex-wrap gap-2">{dayTimes(date, "w-24")}</div>
 								</section>)}
 							</div>
 						) : (
@@ -310,7 +322,7 @@ export default function PublicBookingEventPage() {
 								<section className="flex min-h-0 min-w-0 flex-col rounded-2xl border border-neutral-200 p-4">
 									<h2 className="mb-4 text-center text-sm font-medium">{formatCalendarDate(selectedDate, { weekday: "long", day: "numeric" })}</h2>
 									<div className="max-h-96 min-h-0 flex-1 space-y-2 overflow-y-auto">
-										{(slotsByDate.get(selectedDate) ?? []).length === 0 ? <p className="text-center text-sm text-neutral-500">{t("public.noTimesDate")}</p> : (slotsByDate.get(selectedDate) ?? []).map((slot) => slotButton(selectedDate, slot, "w-full"))}
+										{(slotsByDate.get(selectedDate) ?? []).length === 0 ? <p className="text-center text-sm text-neutral-500">{t("public.noTimesDate")}</p> : dayTimes(selectedDate, "block w-full")}
 									</div>
 								</section>
 							</div>

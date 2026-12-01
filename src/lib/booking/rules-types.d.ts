@@ -14,8 +14,10 @@ export type BookingRules = {
 	/** Meetings of this type one e-mail may have ahead; 0 has no limit. */
 	clientLimit: number;
 	/** Percentage of the free times left out of the page, so the agenda looks fuller. */
-	lookBusy: number;
-	lookBusyDays: number;
+	/** Look busy: times shown as booked each day, from `bookedMin` to `bookedMax`, and whole days closed per week. */
+	bookedMin: number;
+	bookedMax: number;
+	fullDays: number;
 	/** How long before the meeting the person who booked can still move or cancel it by their link. */
 	changeNoticeMinutes: number;
 	/** 1: a booking waits for the owner to approve it. */

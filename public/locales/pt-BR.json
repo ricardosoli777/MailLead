@@ -3176,8 +3176,6 @@
 	"booking.rules.weekly": "Limite por semana",
 	"booking.rules.monthly": "Limite por mês",
 	"booking.rules.client": "Marcadas por cliente",
-	"booking.rules.busy": "Parecer ocupado (horários)",
-	"booking.rules.busyShare": "Esconder {count}% dos horários",
 	"booking.rules.access": "Quem pode agendar",
 	"booking.rules.accessOpen": "Qualquer pessoa com o link",
 	"booking.rules.accessLink": "Só com link de uso único",
@@ -3629,7 +3627,9 @@
 	"sms.badSecret": "Cole a chave do provedor antes de salvar.",
 	"sms.badLimit": "Confira o limite por dia: número inteiro de 1 a 500.",
 	"sms.badCountries": "Confira os códigos de país, por exemplo +55.",
-	"booking.rules.busyDays": "Parecer ocupado (dias)",
-	"booking.rules.busyDaysShare": "Fechar {count}% dos dias",
-	"public.dayBooked": "Agendado"
+	"public.dayBooked": "Agendado",
+	"booking.rules.bookedMin": "Agendados por dia: de",
+	"booking.rules.bookedMax": "Agendados por dia: até",
+	"booking.rules.fullDays": "Dias lotados por semana",
+	"booking.rules.sameAsMin": "Igual ao “de”"
 }

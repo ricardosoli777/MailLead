@@ -27,26 +27,35 @@ test("days off must be real dates in order, and both ends are closed", () => {
 	for (const day of ["2030-03-02", "2030-12-23", "2031-01-03"]) assert.ok(!rules.isDayOff(day, periods), day);
 });
 
-test("looking busy by days closes the chosen share of the days", () => {
-	const weekdays = [1, 2, 3, 4, 5];
-	const dates = Array.from({ length: 28 }, (_, index) => new Date(Date.UTC(2030, 2, 4 + index))).filter((day) => weekdays.includes(day.getUTCDay())).map((day) => day.toISOString().slice(0, 10));
-	for (const percent of [0, 10, 25, 40, 50, 60, 75]) {
-		const perWeek = [0, 1, 2, 3].map((week) => dates.slice(week * 5, week * 5 + 5).filter((date) => rules.dayHiddenToLookBusy("type", date, weekdays, percent)).length);
-		// Twenty weekdays: the total is the chosen share, and no week differs from the exact figure by a whole day.
-		assert.equal(perWeek.reduce((total, count) => total + count, 0), Math.round((20 * percent) / 100), `${percent}%`);
-		assert.ok(perWeek.every((count) => Math.abs(count - (5 * percent) / 100) < 1), `${percent}%: ${perWeek}`);
+test("looking busy shows the chosen number of times as booked and keeps one free", () => {
+	const dates = Array.from({ length: 28 }, (_, index) => new Date(Date.UTC(2030, 2, 4 + index))).filter((day) => day.getUTCDay() % 6).map((day) => day.toISOString().slice(0, 10));
+	const times = new Map(dates.map((date) => [date, new Set(["09", "10", "11", "12", "13", "14"].map((hour) => `${date}T${hour}:00:00.000Z`))]));
+	const free = dates.flatMap((localDate) => [...times.get(localDate)].map((startsAt) => ({ localDate, startsAt })));
+	const split = (bookedMin, bookedMax, fullDays, slots = free) => rules.lookBusy("type", [1, 2, 3, 4, 5], { bookedMin, bookedMax, fullDays }, slots, times);
+	const perDay = (list, date) => list.filter((slot) => slot.localDate === date).length;
+	assert.equal(split(0, 0, 0).booked.length, 0);
+	for (const date of dates) assert.equal(perDay(split(2, 0, 0).booked, date), 2);
+	const varied = split(1, 4, 0);
+	const counts = new Set(dates.map((date) => perDay(varied.booked, date)));
+	assert.ok(counts.size > 1 && [...counts].every((count) => count >= 1 && count <= 4), [...counts].join());
+	assert.deepEqual(split(1, 4, 0), varied);
+	// More than the day has still leaves one time to pick, even after real bookings.
+	for (const date of dates) assert.equal(perDay(split(8, 8, 0).open, date), 1);
+	const one = split(2, 0, 0).booked.filter((slot) => slot.localDate === dates[0]);
+	assert.equal(split(2, 0, 0, one).open.length, 1);
+	// A real booking leaves the other times as they were.
+	const without = free.filter((slot) => slot.startsAt !== split(2, 0, 0).open[0].startsAt);
+	assert.deepEqual(split(2, 0, 0, without).booked, split(2, 0, 0).booked);
+	for (let week = 0; week < 4; week++) {
+		assert.equal(dates.slice(week * 5, week * 5 + 5).filter((date) => rules.isFullDay("type", date, [1, 2, 3, 4, 5], 2)).length, 2);
 	}
-	assert.equal(rules.readRules({ lookBusyDays: 40 }).lookBusyDays, 40);
-	assert.equal(rules.readRules({ lookBusyDays: 100 }).lookBusyDays, 0);
+	assert.equal(rules.isFullDay("type", dates[0], [1], 3), false);
+	assert.equal(rules.readRules({ bookedMin: 3, bookedMax: 9 }).bookedMin, 3);
+	assert.equal(rules.readRules({ bookedMin: 3, bookedMax: 9 }).bookedMax, 0);
 });
 
-test("periods and the share hidden to look busy", () => {
+test("periods start on Monday and on the first of the month", () => {
 	assert.deepEqual(rules.periodBounds("2030-03-10", "week"), ["2030-03-04", "2030-03-11"]);
 	assert.deepEqual(rules.periodBounds("2030-12-31", "month"), ["2030-12-01", "2031-01-01"]);
 	assert.deepEqual(rules.periodBounds("2030-02-28", "day"), ["2030-02-28", "2030-03-01"]);
-	const keys = Array.from({ length: 1000 }, (_, index) => `book_1:${new Date(index * 900_000).toISOString()}`);
-	const hidden = keys.filter((key) => rules.hiddenToLookBusy(key, 40)).length;
-	assert.ok(hidden > 320 && hidden < 480, String(hidden));
-	assert.equal(keys.filter((key) => rules.hiddenToLookBusy(key, 0)).length, 0);
-	assert.equal(rules.hiddenToLookBusy(keys[1], 40), rules.hiddenToLookBusy(keys[1], 40));
 });
