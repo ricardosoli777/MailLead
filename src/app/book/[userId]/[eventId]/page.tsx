@@ -230,7 +230,7 @@ export default function PublicBookingEventPage() {
 		writeBookingPageSelection(date, slot.startsAt, timeZone);
 	};
 	const slotButton = (date: string, slot: BookingSlot, className: string) => (
-		<button type="button" key={slot.startsAt} onClick={() => pickSlot(date, slot)} className={clsx("rounded-xl bg-neutral-100 px-4 py-3 text-center text-sm font-medium text-neutral-900 hover:bg-neutral-200", className)}>
+		<button type="button" key={slot.startsAt} onClick={() => pickSlot(date, slot)} className={clsx("rounded-xl border border-neutral-300 bg-white px-4 py-3 text-center text-sm font-medium text-neutral-900 hover:border-blue-600 hover:bg-blue-50", className)}>
 			{formatUserDate(slot.startsAt, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone })}
 		</button>
 	);
@@ -238,7 +238,7 @@ export default function PublicBookingEventPage() {
 		...(slotsByDate.get(date) ?? []).map((slot) => ({ slot, taken: false })),
 		...booked.filter((slot) => localDateForSlot(slot, timeZone) === date).map((slot) => ({ slot, taken: true })),
 	].sort((a, b) => a.slot.startsAt.localeCompare(b.slot.startsAt)).map(({ slot, taken }) => taken
-		? <span key={slot.startsAt} className={clsx("cursor-not-allowed rounded-xl bg-red-50 px-4 py-1.5 text-center text-sm text-red-600", className)}>
+		? <span key={slot.startsAt} className={clsx("cursor-not-allowed rounded-xl border border-red-200 bg-red-50 px-4 py-1.5 text-center text-sm text-red-600", className)}>
 			<span className="block line-through">{formatUserDate(slot.startsAt, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone })}</span>
 			<span className="block text-[11px] font-medium">{t("public.dayBooked")}</span>
 		</span>
@@ -321,8 +321,8 @@ export default function PublicBookingEventPage() {
 								</section>
 								<section className="flex min-h-0 min-w-0 flex-col rounded-2xl border border-neutral-200 p-4">
 									<h2 className="mb-4 text-center text-sm font-medium">{formatCalendarDate(selectedDate, { weekday: "long", day: "numeric" })}</h2>
-									<div className="min-h-0 flex-1 space-y-2 sm:max-h-96 sm:overflow-y-auto">
-										{(slotsByDate.get(selectedDate) ?? []).length === 0 ? <p className="text-center text-sm text-neutral-500">{t("public.noTimesDate")}</p> : dayTimes(selectedDate, "block w-full")}
+									<div className="grid max-h-80 min-h-0 flex-1 grid-cols-2 content-start gap-2 overflow-y-auto sm:max-h-96 sm:grid-cols-1">
+										{(slotsByDate.get(selectedDate) ?? []).length === 0 ? <p className="col-span-2 text-center text-sm text-neutral-500 sm:col-span-1">{t("public.noTimesDate")}</p> : dayTimes(selectedDate, "block w-full")}
 									</div>
 								</section>
 							</div>
