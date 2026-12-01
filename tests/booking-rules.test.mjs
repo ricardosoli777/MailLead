@@ -27,13 +27,14 @@ test("days off must be real dates in order, and both ends are closed", () => {
 	for (const day of ["2030-03-02", "2030-12-23", "2031-01-03"]) assert.ok(!rules.isDayOff(day, periods), day);
 });
 
-test("looking busy by days closes the same number of days every week", () => {
+test("looking busy by days closes the chosen share of the days", () => {
 	const weekdays = [1, 2, 3, 4, 5];
 	const dates = Array.from({ length: 28 }, (_, index) => new Date(Date.UTC(2030, 2, 4 + index))).filter((day) => weekdays.includes(day.getUTCDay())).map((day) => day.toISOString().slice(0, 10));
-	for (const [percent, perWeek] of [[0, 0], [40, 2], [75, 4]]) {
-		for (let week = 0; week < 4; week++) {
-			assert.equal(dates.slice(week * 5, week * 5 + 5).filter((date) => rules.dayHiddenToLookBusy("type", date, weekdays, percent)).length, perWeek);
-		}
+	for (const percent of [0, 10, 25, 40, 50, 60, 75]) {
+		const perWeek = [0, 1, 2, 3].map((week) => dates.slice(week * 5, week * 5 + 5).filter((date) => rules.dayHiddenToLookBusy("type", date, weekdays, percent)).length);
+		// Twenty weekdays: the total is the chosen share, and no week differs from the exact figure by a whole day.
+		assert.equal(perWeek.reduce((total, count) => total + count, 0), Math.round((20 * percent) / 100), `${percent}%`);
+		assert.ok(perWeek.every((count) => Math.abs(count - (5 * percent) / 100) < 1), `${percent}%: ${perWeek}`);
 	}
 	assert.equal(rules.readRules({ lookBusyDays: 40 }).lookBusyDays, 40);
 	assert.equal(rules.readRules({ lookBusyDays: 100 }).lookBusyDays, 0);

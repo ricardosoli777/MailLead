@@ -78,8 +78,9 @@ function spread(key: string): number {
 }
 
 /**
- * Whether "look busy" closes this whole date. The share is taken inside each week, among the weekdays the type
- * offers, so every week loses the same number of days instead of some losing all and others none.
+ * Whether "look busy" closes this whole date. The share is taken week by week, among the weekdays the type offers.
+ * What does not divide into whole days carries to the following weeks, so 10% of five days closes one day every
+ * other week and 50% alternates two and three: over time the share closed is the one chosen.
  */
 export function dayHiddenToLookBusy(eventId: string, localDate: string, weekdays: number[], percent: number): boolean {
 	if (percent <= 0) return false;
@@ -88,7 +89,9 @@ export function dayHiddenToLookBusy(eventId: string, localDate: string, weekdays
 		.filter((day) => weekdays.includes(day.getUTCDay()))
 		.map((day) => day.toISOString().slice(0, 10));
 	const order = week.map((date) => ({ date, rank: spread(`${eventId}:day:${date}`) })).sort((a, b) => a.rank - b.rank);
-	return order.slice(0, Math.round((week.length * percent) / 100)).some((day) => day.date === localDate);
+	const number = Math.floor(monday / (7 * DAY_MS));
+	const closedBefore = (weeks: number) => Math.floor((weeks * week.length * percent + 50) / 100);
+	return order.slice(0, closedBefore(number + 1) - closedBefore(number)).some((day) => day.date === localDate);
 }
 
 export const isDayOff = (localDate: string, periods: TimeOff[]) => periods.some((period) => localDate >= period.from && localDate <= period.to);
