@@ -33,7 +33,7 @@ export function BookingNotifyCard({ notify, onChange }: BookingNotifyCardProps) 
 			</div>
 			<label className="block text-sm font-medium text-neutral-700">
 				{t("booking.notify.followUp")}
-				<Select value={String(notify.followUpHours)} onChange={(event) => onChange({ ...notify, followUpHours: Number(event.target.value) })} containerClassName="mt-1" className="w-full">
+				<Select value={String(notify.followUpHours)} onChange={(event) => onChange({ ...notify, followUpHours: Number(event.target.value) })} containerClassName="mt-1 flex w-full" className="w-full">
 					{FOLLOW_UP_OPTIONS.map((hours) => <option key={hours} value={hours}>{hours ? t("booking.notify.after", { time: span(hours * 60) }) : t("booking.notify.noFollowUp")}</option>)}
 				</Select>
 			</label>

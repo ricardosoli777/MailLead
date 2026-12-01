@@ -82,7 +82,7 @@ export function SmsCard() {
 			<h2 className="text-sm font-semibold text-neutral-900">{t("sms.title")}</h2>
 			<p className="text-xs text-neutral-500">{t("sms.hint")}</p>
 			<label className={labelClass}>{t("sms.provider")}
-				<Select value={form?.provider ?? "off"} disabled={!form} containerClassName="mt-1" className="w-full" onChange={(event) => change({ provider: event.target.value as SmsProvider, hasSecret: false })}>
+				<Select value={form?.provider ?? "off"} disabled={!form} containerClassName="mt-1 flex w-full" className="w-full" onChange={(event) => change({ provider: event.target.value as SmsProvider, hasSecret: false })}>
 					<option value="off">{t("sms.off")}</option>
 					<option value="twilio">Twilio</option>
 					<option value="zernio">Zernio</option>
@@ -99,7 +99,7 @@ export function SmsCard() {
 					<Button type="button" variant="outline" disabled={busy || !canRegister} onClick={() => void call("POST", { register: true }, "sms.registered")}>{t("sms.register")}</Button>
 				</div>}
 				<label className={labelClass}>{t("sms.lead")}
-					<Select value={String(form.leadMinutes)} containerClassName="mt-1" className="w-full" onChange={(event) => change({ leadMinutes: Number(event.target.value) })}>
+					<Select value={String(form.leadMinutes)} containerClassName="mt-1 flex w-full" className="w-full" onChange={(event) => change({ leadMinutes: Number(event.target.value) })}>
 						{SMS_LEADS.map((minutes) => <option key={minutes} value={minutes}>{t("sms.hoursBefore", { count: minutes / 60 })}</option>)}
 					</Select>
 				</label>

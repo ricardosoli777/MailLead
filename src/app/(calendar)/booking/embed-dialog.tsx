@@ -25,7 +25,7 @@ export function EmbedDialog({ username, slug, title, onClose }: EmbedDialogProps
 					<button type="button" aria-label={t("public.close")} onClick={onClose} className="rounded-lg p-1 text-neutral-500 hover:bg-neutral-100"><X className="h-5 w-5" /></button>
 				</div>
 				<p className="mt-2 text-sm text-neutral-600">{t("booking.embed.hint")}</p>
-				<Select aria-label={t("booking.embed.variant")} value={variant} onChange={(change) => { setVariant(change.target.value as EmbedVariant); setCopied(false); }} containerClassName="mt-3" className="w-full">
+				<Select aria-label={t("booking.embed.variant")} value={variant} onChange={(change) => { setVariant(change.target.value as EmbedVariant); setCopied(false); }} containerClassName="mt-3 flex w-full" className="w-full">
 					<option value="inline">{t("booking.embed.inline")}</option>
 					<option value="button">{t("booking.embed.button")}</option>
 					<option value="floating">{t("booking.embed.floating")}</option>

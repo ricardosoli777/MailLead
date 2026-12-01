@@ -34,6 +34,8 @@ const FIELDS: { key: keyof BookingRules; label: TranslationKey; options: number[
 	{ key: "inviteOnly", label: "booking.rules.access", options: [0, 1] },
 ];
 
+const BUSY: (keyof BookingRules)[] = ["bookedMin", "bookedMax", "fullDays"];
+
 export function BookingRulesCard({ rules, onChange }: BookingRulesCardProps) {
 	const { t } = useLanguage();
 
@@ -50,21 +52,33 @@ export function BookingRulesCard({ rules, onChange }: BookingRulesCardProps) {
 		return value ? t("booking.duration.min", { count: value }) : t("booking.rules.none");
 	}
 
-	return (
-		<div className={cardClass}>
-			<p className="block text-sm font-semibold text-neutral-900">{t("booking.rules.title")}</p>
-			<div className="grid gap-3 sm:grid-cols-2">
-				{FIELDS.map((field) => (
-					<label key={field.key} className="block text-sm font-medium text-neutral-700">
-						{t(field.label)}
-						<Select value={String(rules[field.key])} onChange={(event) => onChange({ ...rules, [field.key]: Number(event.target.value) })} containerClassName="mt-1" className="w-full">
-							{/* A value saved by another client stays selectable. */}
-							{[...new Set([...field.options, rules[field.key]])].sort((a, b) => a - b).map((value) => <option key={value} value={value}>{label(field.key, value)}</option>)}
-						</Select>
-					</label>
-				))}
-			</div>
+	// Labels of one or two lines still leave the lists of a row aligned.
+	const grid = (fields: typeof FIELDS) => (
+		<div className="grid gap-3 sm:grid-cols-2">
+			{fields.map((field) => (
+				<label key={field.key} className="flex flex-col justify-end text-sm font-medium text-neutral-700">
+					{t(field.label)}
+					<Select value={String(rules[field.key])} onChange={(event) => onChange({ ...rules, [field.key]: Number(event.target.value) })} containerClassName="mt-1 flex w-full" className="w-full">
+						{/* A value saved by another client stays selectable. */}
+						{[...new Set([...field.options, rules[field.key]])].sort((a, b) => a - b).map((value) => <option key={value} value={value}>{label(field.key, value)}</option>)}
+					</Select>
+				</label>
+			))}
 		</div>
+	);
+
+	return (
+		<>
+			<div className={cardClass}>
+				<p className="block text-sm font-semibold text-neutral-900">{t("booking.rules.title")}</p>
+				{grid(FIELDS.filter((field) => !BUSY.includes(field.key)))}
+			</div>
+			<div className={cardClass}>
+				<p className="block text-sm font-semibold text-neutral-900">{t("booking.rules.busyTitle")}</p>
+				<p className="text-xs text-neutral-500">{t("booking.rules.busyHint")}</p>
+				{grid(FIELDS.filter((field) => BUSY.includes(field.key)))}
+			</div>
+		</>
 	);
 }
 

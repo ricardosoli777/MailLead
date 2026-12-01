@@ -3694,5 +3694,7 @@
 	"booking.rules.bookedMin": "Booked per day: from",
 	"booking.rules.bookedMax": "Booked per day: up to",
 	"booking.rules.fullDays": "Full days per week",
-	"booking.rules.sameAsMin": "Same as “from”"
+	"booking.rules.sameAsMin": "Same as “from”",
+	"booking.rules.busyTitle": "Look busy",
+	"booking.rules.busyHint": "Visitors see these times and days as booked. Your own screens show everything."
 }

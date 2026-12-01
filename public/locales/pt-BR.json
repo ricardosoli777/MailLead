@@ -3631,5 +3631,7 @@
 	"booking.rules.bookedMin": "Agendados por dia: de",
 	"booking.rules.bookedMax": "Agendados por dia: até",
 	"booking.rules.fullDays": "Dias lotados por semana",
-	"booking.rules.sameAsMin": "Igual ao “de”"
+	"booking.rules.sameAsMin": "Igual ao “de”",
+	"booking.rules.busyTitle": "Agenda concorrida",
+	"booking.rules.busyHint": "Quem agenda vê esses horários e dias como Agendado. Suas telas mostram tudo."
 }
