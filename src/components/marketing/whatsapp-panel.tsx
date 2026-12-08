@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { WHATSAPP_SERVER_URL } from "@/lib/marketing/whatsapp";
 import { AudioRecorder } from "./audio-recorder";
 import { LeadAlertPanel } from "./lead-alert-panel";
 import { marketingRequest } from "./marketing-request";
@@ -12,7 +13,6 @@ type State = { url: string; saved: boolean; status: { connected: boolean; name: 
 
 export function WhatsAppPanel() {
 	const [state, setState] = useState<State | null>(null);
-	const [url, setUrl] = useState("");
 	const [token, setToken] = useState("");
 	const [phone, setPhone] = useState("");
 	const [audio, setAudio] = useState<File | null>(null);
@@ -22,7 +22,6 @@ export function WhatsAppPanel() {
 	const load = useCallback(async () => {
 		const data = await marketingRequest<State>("/api/marketing/whatsapp");
 		setState(data);
-		setUrl(data.url);
 	}, []);
 	useEffect(() => {
 		void load().catch((error: Error) => setMessage({ error: true, text: error.message }));
@@ -59,7 +58,7 @@ export function WhatsAppPanel() {
 			<form className="space-y-3 rounded-3xl bg-white p-6" onSubmit={(event) => {
 				event.preventDefault();
 				void run(async () => {
-					await marketingRequest("/api/marketing/whatsapp", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, token }) });
+					await marketingRequest("/api/marketing/whatsapp", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
 					setToken("");
 					await load();
 					return "Conexão salva.";
@@ -77,7 +76,8 @@ export function WhatsAppPanel() {
 				{state?.problem && <p className="text-sm text-red-700">{state.problem}</p>}
 				<label className="block space-y-1">
 					<span className="block text-xs font-medium text-neutral-600">Endereço do servidor</span>
-					<Input type="url" required value={url} placeholder="https://go.seudominio.com.br" onChange={(event) => setUrl(event.target.value)} />
+					<Input type="url" readOnly value={WHATSAPP_SERVER_URL} />
+					<span className="block text-xs text-neutral-500">Endereço fixo. Informe apenas o token da instância.</span>
 				</label>
 				<label className="block space-y-1">
 					<span className="block text-xs font-medium text-neutral-600">Token da instância</span>
@@ -93,7 +93,7 @@ export function WhatsAppPanel() {
 								return "Situação atualizada.";
 							})}>Verificar de novo</Button>
 							<Button type="button" variant="ghost" className="text-red-600" disabled={busy} onClick={async () => {
-								if (!(await confirmDialog("Remover o endereço e o token do MailLead? O Evolution Go continua como está."))) return;
+								if (!(await confirmDialog("Remover o token da conexão do MailLead? O Evolution Go continua como está."))) return;
 								void run(async () => {
 									await marketingRequest("/api/marketing/whatsapp", { method: "DELETE" });
 									await load();

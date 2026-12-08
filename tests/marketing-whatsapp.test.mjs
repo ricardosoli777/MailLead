@@ -13,7 +13,7 @@ after(() => rmSync(outDir, { recursive: true, force: true }));
 await build({ entryPoints: [join(root, "src/lib/marketing/whatsapp.ts")], outfile: join(outDir, "whatsapp.mjs"), bundle: true, platform: "node", format: "esm", target: "node22", logLevel: "silent" });
 const wa = await import(pathToFileURL(join(outDir, "whatsapp.mjs")).href);
 
-const config = { url: "https://go.example.test", token: "token-da-instancia" };
+const config = { url: "https://go.klead.com.br", token: "token-da-instancia" };
 
 function server(status = 200, body = { message: "success" }) {
 	const calls = [];
@@ -58,4 +58,10 @@ test("failures are explained without leaking the token", async () => {
 	await assert.rejects(wa.sendWhatsAppText(config, "5511999999999", "oi", server(500, { error: "client disconnected" }).request), /client disconnected/);
 	await assert.rejects(wa.sendWhatsAppText(config, "5511999999999", "oi", server(302, null).request), /resposta 302/);
 	await assert.rejects(wa.whatsAppStatus(config, async () => { throw new Error(config.token); }), (error) => !error.message.includes(config.token));
+});
+
+test("a different server is refused before sending its token", async () => {
+ const { calls, request } = server();
+ await assert.rejects(wa.whatsAppStatus({ ...config, url: "https://other.example" }, request), /servidor fixo/);
+ assert.equal(calls.length, 0);
 });

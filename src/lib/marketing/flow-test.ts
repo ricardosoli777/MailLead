@@ -105,7 +105,7 @@ export async function flowTestStatus(db: D1Database, flowId: string, address: st
 	if (run.status === "active") {
 		const at = readGraph(flow.steps).nodes.find((node) => node.id === run.step_id);
 		if (at?.type === "wait" && run.wake_at) now = `Esperando até ${new Date(run.wake_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}.`;
-		else if (at?.type === "whatsapp") now = "Esperando para mandar no WhatsApp. Ele sai das 8h às 20h, com o WhatsApp conectado.";
+		else if (at?.type === "whatsapp") now = "Esperando para mandar no WhatsApp. Ele sai em qualquer horário, com o WhatsApp conectado.";
 		else if (at?.type === "email") now = "Esperando o e-mail sair.";
 	}
 	return { now, done: run.status !== "active", steps };

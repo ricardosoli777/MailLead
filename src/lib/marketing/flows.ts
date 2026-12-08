@@ -17,7 +17,7 @@ const HOUR = 60 * 60 * 1000;
 const INLINE_WAIT_MS = 45_000;
 type Sleeper = { sleep: ((ms: number) => Promise<unknown>) | null; left: number };
 
-// A number that sends in bursts gets blocked by WhatsApp, so audio leaves slowly and in daytime.
+// A number that sends in bursts gets blocked by WhatsApp, so audio leaves slowly.
 export const WHATSAPP_PER_5_MINUTES = 5;
 export const WHATSAPP_PER_DAY = 100;
 const STALE_CLAIM_MS = 15 * 60 * 1000;
@@ -25,12 +25,6 @@ const STALE_CLAIM_MS = 15 * 60 * 1000;
 /** What the funnel needs for WhatsApp: `send` is an audio. Without it, people wait at the step. */
 export type WhatsAppSender = { connected: () => Promise<boolean>; send: (phone: string, audioId: string) => Promise<void>; text: (phone: string, message: string) => Promise<void> };
 type WhatsAppStep = Extract<FlowStep, { type: "whatsapp" }>;
-
-/** 8h to 20h in Brasília (UTC-3, no daylight saving). */
-const daytime = (now: number) => {
-	const hour = new Date(now - 3 * HOUR).getUTCHours();
-	return hour >= 8 && hour < 20;
-};
 
 type Audio = { sender: WhatsAppSender | null; left: number; connected?: boolean };
 
@@ -190,7 +184,7 @@ async function sendWhatsApp(db: D1Database, run: Run, step: WhatsAppStep, audio:
 		await claim("skipped", "sem autorização de WhatsApp");
 		return true;
 	}
-	if (!audio.sender || audio.left <= 0 || !daytime(now)) return false;
+	if (!audio.sender || audio.left <= 0) return false;
 	audio.connected ??= await audio.sender.connected().catch(() => false);
 	if (!audio.connected) return false;
 	if (!(await claim("sending")).meta.changes) return false;

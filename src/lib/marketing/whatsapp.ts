@@ -2,6 +2,8 @@
  * Sending through the owner's own Evolution Go server. Only the token of one instance is used, and
  * only to ask its status and to send: nothing here creates, connects or changes an instance.
  */
+export const WHATSAPP_SERVER_URL = "https://go.klead.com.br";
+
 export type WhatsAppConfig = { url: string; token: string };
 
 export class WhatsAppError extends Error {}
@@ -28,10 +30,11 @@ export function readPhone(value: unknown): string | null {
 }
 
 async function call(config: WhatsAppConfig, path: string, init: RequestInit, request: typeof fetch): Promise<unknown> {
+	if (config.url !== WHATSAPP_SERVER_URL) throw new WhatsAppError("Salve novamente a conexão com o token da instância do servidor fixo.");
 	let response: Response;
 	try {
 		// A redirect is refused so the token never follows it to another address.
-		response = await request(`${config.url}${path}`, { ...init, headers: { ...init.headers, apikey: config.token }, redirect: "manual", signal: AbortSignal.timeout(180_000) });
+		response = await request(`${WHATSAPP_SERVER_URL}${path}`, { ...init, headers: { ...init.headers, apikey: config.token }, redirect: "manual", signal: AbortSignal.timeout(180_000) });
 	} catch {
 		throw new WhatsAppError("O servidor do WhatsApp não respondeu. Confira o endereço.");
 	}

@@ -341,7 +341,7 @@ test("an audio step reaches only who authorised WhatsApp, once, and the others w
 	assert.equal(tagged(), 2);
 });
 
-test("audio waits outside daytime, while disconnected and beyond five in five minutes", async () => {
+test("audio sends at night, waits while disconnected and beyond five in five minutes", async () => {
 	const { db, join_, sender, heard, allow, tagged } = await whatsAppSetup();
 	for (let index = 0; index < 7; index++) {
 		await join_(`p${index}@gmail.com`, NOW);
@@ -349,15 +349,14 @@ test("audio waits outside daytime, while disconnected and beyond five in five mi
 	}
 	await flows.runFlows(db, NOW + 1, 100, { ...sender, connected: async () => false });
 	await flows.runFlows(db, NOW + 2, 100, null);
-	// 12h UTC is 9h in Brasilia; fourteen hours later it is 23h.
-	await flows.runFlows(db, NOW + 14 * HOUR, 100, sender);
 	assert.equal(heard.length, 0);
 	assert.equal(tagged(), 0);
-	await flows.runFlows(db, NOW + DAY, 100, sender);
+	// 23h in Brasilia: sending is allowed, with the same pace limits.
+	await flows.runFlows(db, NOW + 14 * HOUR, 100, sender);
 	assert.equal(heard.length, 5);
-	await flows.runFlows(db, NOW + DAY + 60_000, 100, sender);
+	await flows.runFlows(db, NOW + 14 * HOUR + 60_000, 100, sender);
 	assert.equal(heard.length, 5, "the next minute is still inside the window");
-	await flows.runFlows(db, NOW + DAY + 6 * 60_000, 100, sender);
+	await flows.runFlows(db, NOW + 14 * HOUR + 6 * 60_000, 100, sender);
 	assert.equal(heard.length, 7);
 	assert.equal(tagged(), 7);
 });

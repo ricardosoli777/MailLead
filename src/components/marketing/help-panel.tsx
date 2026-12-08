@@ -80,14 +80,14 @@ const TOPICS: Topic[] = [
 	{
 		title: "WhatsApp no funil",
 		steps: [
-			"Em WhatsApp, salve o endereço e o token da instância e envie um teste.",
+			"Em WhatsApp, salve o token da instância no servidor fixo https://go.klead.com.br e envie um teste.",
 			"Em Captura, ligue \"Pedir WhatsApp\" no formulário e salve. Se já colou o código no site, copie de novo.",
 			"Em Funis, adicione o bloco \"WhatsApp\". Nele há um campo de texto (com variáveis como {{nome}}) e um de áudio: preencha um ou os dois.",
 			"Salve e ative o funil. Depois clique em Testar, dentro do funil, e cadastre-se com os seus dados.",
 		],
 		tips: [
 			"Só recebe quem informou o WhatsApp e enviou o formulário com o aviso de autorização visível, ou marcou a autorização em um formulário antigo. Os outros seguem o funil sem o áudio.",
-			"Os envios saem devagar: no máximo 5 a cada 5 minutos e 100 por dia, das 8h às 20h.",
+			"Os envios saem devagar: no máximo 5 a cada 5 minutos e 100 por dia, em qualquer horário.",
 			"Se a pessoa pedir para parar, abra o contato em Contatos e clique em Parar WhatsApp. A resposta \"SAIR\" ainda não é lida automaticamente.",
 			"Quem se descadastra do e-mail sai do funil e também deixa de receber os áudios.",
 		],

@@ -162,7 +162,7 @@ function EmailFields({ step, templates, readOnly, onChange, onCreateContent, onE
 	);
 }
 
-const PACE = "Só recebe quem informou o WhatsApp e enviou o formulário com o aviso de autorização visível, ou marcou a autorização em um formulário antigo; os demais seguem o funil sem receber. Os envios saem devagar: no máximo 5 pessoas a cada 5 minutos e 100 por dia, das 8h às 20h. A saída automática por SAIR ainda não existe: se alguém pedir para parar, pare o WhatsApp na ficha do contato.";
+const PACE = "Só recebe quem informou o WhatsApp e enviou o formulário com o aviso de autorização visível, ou marcou a autorização em um formulário antigo; os demais seguem o funil sem receber. Os envios saem devagar: no máximo 5 pessoas a cada 5 minutos e 100 por dia, em qualquer horário. A saída automática por SAIR ainda não existe: se alguém pedir para parar, pare o WhatsApp na ficha do contato.";
 
 function MessageField({ label, value, readOnly, onChange }: { label: string; value: string; readOnly: boolean; onChange: (message: string) => void }) {
 	const cursor = useRef<number | null>(null);
