@@ -22,7 +22,7 @@ export async function LegalPage({ title, intro, sections }: { title: string; int
 					<article className="space-y-9 rounded-3xl border border-neutral-200 bg-white p-6 sm:p-10">{sections.map((section, index) => <section key={section.id} id={section.id} className="scroll-mt-6"><h2 className="mb-4 text-xl font-semibold">{index + 1}. {section.title}</h2><div className="space-y-4 text-base leading-7 text-neutral-600">{section.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}</div></section>)}</article>
 				</div>
 			</main>
-			<footer className="mx-auto max-w-6xl px-5 py-8"><LegalLinks /></footer>
+			<footer className="mx-auto max-w-6xl space-y-4 px-5 py-8"><p className="text-center text-sm text-neutral-600">Contato: <a href="mailto:suporte@ricardosoares.ia.br" className="text-blue-700 underline underline-offset-4">suporte@ricardosoares.ia.br</a></p><LegalLinks /></footer>
 		</div>
 	);
 }
