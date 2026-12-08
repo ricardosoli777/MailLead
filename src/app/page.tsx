@@ -11,6 +11,7 @@ import { getHomeBranding } from "./home-server-utils";
 import { HomeAuthProvider } from "./home-auth";
 import { HomeHeaderActions } from "./home-header-actions";
 import { HomeHeroActions } from "./home-hero-actions";
+import { LegalLinks } from "@/components/legal-links";
 
 export const dynamic = "force-dynamic";
 
@@ -217,6 +218,7 @@ export default async function HomePage() {
 					</div>
 				</section> */}
       </main>
+      <footer className="mx-auto max-w-7xl px-4 py-8"><LegalLinks /></footer>
     </div>
     </HomeAuthProvider>
   );

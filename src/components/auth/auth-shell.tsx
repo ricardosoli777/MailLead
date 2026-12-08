@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LegalLinks } from "@/components/legal-links";
 import { useBranding } from "@/components/branding-provider";
 import { LanguageSelector } from "@/components/language-selector";
 import type { AuthShellProps } from "./types";
@@ -86,6 +87,7 @@ export function AuthShell({
             </div>
           )}
           <div className="w-full">{children}</div>
+          <div className="mt-8"><LegalLinks /></div>
           {footer && (
             <div className="mt-8 text-sm font-medium text-blue-700">
               {footer}
