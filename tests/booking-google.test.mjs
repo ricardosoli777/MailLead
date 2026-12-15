@@ -17,12 +17,16 @@ await build({
 			export * from "./src/lib/booking/external-display.ts";
 			export * from "./src/lib/booking/google-calendars.ts";
 			export * from "./src/lib/booking/google-calendar-settings.ts";
+			export * from "./src/lib/booking/google-calendar-settings-utils.ts";
 			export { syncBookingToGoogle, syncNewBooking } from "./src/lib/booking/google-sync.ts";
 			export * from "./src/lib/booking/external.ts";
 			export { recordBooking } from "./src/lib/booking/bookings.ts";
 			export { saveOptions } from "./src/lib/booking/options.ts";
 			export { readOptions } from "./src/lib/booking/options-utils.ts";
 			export { getDb } from "./src/db/index.ts";
+			export * as googleCalendarApi from "./src/app/api/booking/google/calendars/route.ts";
+			export { GET as googleCallback } from "./src/app/api/booking/google/callback/route.ts";
+			export { setTestEnv } from "@/lib/cloudflare";
 		`,
 		resolveDir: root,
 		sourcefile: "booking-google-entry.ts",
@@ -35,6 +39,14 @@ await build({
 	tsconfig: join(root, "tsconfig.json"),
 	packages: "external",
 	logLevel: "silent",
+	plugins: [{ name: "google-api-fixture", setup(builder) {
+		builder.onResolve({ filter: /^(@\/lib\/cloudflare|@\/lib\/auth\/cookies|next\/server)$/ }, args => ({ path: args.path, namespace: "fixture" }));
+		builder.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({ contents: path === "@/lib/cloudflare"
+			? "let env; export function setTestEnv(value){env=value;} export function getEnv(){return env;}"
+			: path === "@/lib/auth/cookies"
+				? "export async function getCurrentUser(env){return env.testUser??null;}"
+				: "export const NextResponse={json:(data,init)=>Response.json(data,init),redirect:url=>new Response(null,{status:307,headers:{Location:String(url)}})};", loader: "js" }));
+	} }],
 });
 const lib = await import(pathToFileURL(join(directory, "entry.mjs")).href);
 
@@ -58,6 +70,7 @@ function google({ busy = [], scope = lib.GOOGLE_SCOPES.join(" "), grantError = "
 			calls.push({ url, method, body: String(init.body ?? "") });
 			if (url.endsWith("/token")) return grantError ? json({ error: grantError }, 400) : json({ access_token: "access", refresh_token: "refresh-token-secret", scope });
 			if (url.endsWith("/revoke")) return json({});
+			if (url.includes("/calendarList?")) return json({ items: [{ id: "owner@example.com", summary: "Primary", primary: true, accessRole: "owner" }] });
 			if (url.endsWith("/freeBusy")) return json({ calendars: { primary: { busy: busy.map(([start, end]) => ({ start: at(start), end: at(end) })) } } });
 			if (status[method]) return json({}, status[method]);
 			return json(method === "POST" ? { hangoutLink: MEET } : {});
@@ -177,6 +190,161 @@ test("creating a Google calendar is idempotent and unknown outcomes are never re
 	await assert.rejects(lib.createGoogleCalendar(env,'host','Nova agenda',unknown,'UTC',{fetch:async(url)=>{if(url.endsWith('/token'))return Response.json({access_token:'access'});throw new Error('lost response');}}));
 	await assert.rejects(lib.createGoogleCalendar(env,'host','Nova agenda',unknown,'UTC',net),code('expired'));
 	assert.equal(creates,1);
+});
+
+test("renewed authorization survives unavailable old calendars and only explicit valid choices reopen bookings", async (t) => {
+	const { env, database } = await fixture(t);
+	await connect(env, google({ busy: [["14:00", "15:00"]] }));
+	const stale = { hidden: ["primary", "deleted"], blocking: ["primary", "deleted"], destination: "deleted" };
+	database.db.prepare("INSERT INTO booking_rules (key,user_id,value,updated_at) VALUES (?,?,?,?)")
+		.run(lib.googleCalendarSettingsKey("host"), "host", JSON.stringify(stale), 1);
+	// Existing reservations retain their original Google destination even after reviewing choices.
+	assert.equal(await lib.googleBookingDestination(env, "host", "existing", true), "deleted");
+	const fresh = google();
+	assert.equal(await lib.saveGoogleCalendar(env, "host", "new-refresh-token", "UTC", fresh), false);
+	assert.equal(await lib.googleRefreshToken(env, "host"), "new-refresh-token");
+	assert.ok(!JSON.stringify(database.db.prepare("SELECT value FROM booking_rules").all()).includes("new-refresh-token"));
+	assert.deepEqual(await lib.googleCalendarSettings(env, "host"), stale, "no calendar is silently dropped or replaced");
+	assert.equal((await lib.getExternalBusy(env, ["host"])).closed, true);
+	assert.equal(await lib.googleCalendarReviewRequired(env, "host"), true);
+	const [connection] = await lib.listExternalCalendars(env, "host");
+	assert.equal(connection.error, "calendar_unavailable");
+	assert.equal(connection.times, 1, "old busy intervals are retained while bookings are paused");
+	const calendars = await lib.listGoogleCalendars(env, "host", fresh);
+	assert.deepEqual(lib.unavailableGoogleCalendarIds(stale, calendars), ["deleted"]);
+	assert.equal(await lib.saveGoogleCalendarSettings(env, "host", stale, fresh), false);
+	assert.equal(await lib.saveGoogleCalendarSettings(env, "host", { hidden: [], blocking: ["primary"], destination: "" }, fresh), false);
+	assert.equal(await lib.saveGoogleCalendarSettings(env, "host", { hidden: [], blocking: ["primary"], destination: "primary" }, fresh), true);
+	assert.equal(await lib.googleCalendarReviewRequired(env, "host"), false);
+	assert.equal((await lib.getExternalBusy(env, ["host"])).closed, false);
+	assert.equal(await lib.googleBookingDestination(env, "host", "existing", false), "deleted");
+	assert.equal(await lib.googleBookingDestination(env, "host", "new", true), "primary");
+});
+
+test("first authorization is retained during an outage and stays closed until a successful reread", async (t) => {
+	const { env } = await fixture(t);
+	const net = { fetch: async () => Response.json({}, { status: 503 }) };
+	assert.equal(await lib.saveGoogleCalendar(env, "host", "fresh-token", "UTC", net), false);
+	assert.equal(await lib.googleRefreshToken(env, "host"), "fresh-token");
+	assert.equal((await lib.getExternalBusy(env, ["host"])).closed, true);
+	assert.equal(await lib.googleRefreshToken(env, "other"), null);
+	await lib.refreshGoogleCalendar(env, "host", google());
+	assert.equal((await lib.getExternalBusy(env, ["host"])).closed, false);
+	assert.equal(await lib.googleCalendarReviewRequired(env, "host"), false);
+});
+
+test("deleted destinations pause immediately even without blocking calendars or a pause-on-error policy", async (t) => {
+	const { env, database } = await fixture(t);
+	await connect(env);
+	database.db.prepare("INSERT INTO booking_rules (key,user_id,value,updated_at) VALUES (?,?,?,?)")
+		.run(lib.googleCalendarSettingsKey("host"), "host", JSON.stringify({ hidden: [], blocking: [], destination: "deleted" }), 1);
+	const view = await lib.updateExternalCalendar(env, "host", "google", { refresh: true }, google());
+	assert.equal(view.onError, "keep");
+	assert.equal(view.error, "calendar_unavailable");
+	assert.equal(view.fails, 1);
+	assert.equal(view.reviewRequired, true);
+	assert.equal((await lib.getExternalBusy(env, ["host"])).closed, true);
+});
+
+test("freeBusy per-calendar refusal is distinguished from a transient failure and never treated as free", async (t) => {
+	const { env } = await fixture(t);
+	await connect(env, google({ busy: [["14:00", "15:00"]] }));
+	const healthy = google();
+	const refused = { fetch: async (url, init) => url.endsWith("/freeBusy")
+		? Response.json({ calendars: { primary: { errors: [{ reason: "notFound" }], busy: [] } } })
+		: healthy.fetch(url, init) };
+	const view = await lib.updateExternalCalendar(env, "host", "google", { refresh: true }, refused);
+	assert.equal(view.error, "calendar_unavailable");
+	assert.equal(view.times, 1);
+	assert.equal((await lib.getExternalBusy(env, ["host"])).closed, true);
+	await lib.refreshGoogleCalendar(env, "host", healthy);
+	assert.equal((await lib.getExternalBusy(env, ["host"])).closed, false);
+	const outage = { fetch: async (url, init) => url.endsWith("/freeBusy") ? Response.json({}, { status: 503 }) : healthy.fetch(url, init) };
+	await lib.refreshGoogleCalendar(env, "host", outage);
+	assert.equal((await lib.getExternalBusy(env, ["host"])).closed, false, "normal keep-last-reading policy is preserved outside reconnection/review");
+});
+
+test("a read started before reconnection cannot overwrite the renewed token or busy cache", async (t) => {
+	const { env } = await fixture(t);
+	await connect(env);
+	let release, began;
+	const paused = new Promise(resolve => { release = resolve; });
+	const started = new Promise(resolve => { began = resolve; });
+	const old = google({ busy: [["10:00", "11:00"]] });
+	const slow = { fetch: async (url, init) => {
+		if (url.includes("/calendarList?")) { began(); await paused; }
+		return old.fetch(url, init);
+	} };
+	const reading = lib.refreshGoogleCalendar(env, "host", slow);
+	await started;
+	assert.equal(await lib.saveGoogleCalendar(env, "host", "renewed-token", "UTC", google({ busy: [["14:00", "15:00"]] })), true);
+	release(); await reading;
+	assert.equal(await lib.googleRefreshToken(env, "host"), "renewed-token");
+	assert.deepEqual((await lib.getExternalBusy(env, ["host"])).busy, [[seconds("14:00"), seconds("15:00")]]);
+});
+
+test("stale reads and same-millisecond saves cannot reopen bookings after a failed choices reread", async (t) => {
+	const { env } = await fixture(t);
+	const now = Date.now();
+	t.mock.method(Date, "now", () => now);
+	await connect(env);
+	let release, began;
+	const paused = new Promise(resolve => { release = resolve; });
+	const started = new Promise(resolve => { began = resolve; });
+	const healthy = google();
+	const slow = { fetch: async (url, init) => {
+		if (url.includes("/calendarList?")) { began(); await paused; }
+		return healthy.fetch(url, init);
+	} };
+	const reading = lib.refreshGoogleCalendar(env, "host", slow);
+	await started;
+	const failing = { fetch: async (url, init) => url.endsWith("/freeBusy") ? Response.json({}, { status: 503 }) : healthy.fetch(url, init) };
+	assert.equal(await lib.saveGoogleCalendarSettings(env, "host", { hidden: [], blocking: ["primary"], destination: "primary" }, failing), true);
+	release(); await reading;
+	assert.equal((await lib.getExternalBusy(env, ["host"])).closed, true);
+	assert.equal(await lib.googleCalendarReviewRequired(env, "host"), true);
+	await lib.refreshGoogleCalendar(env, "host", healthy);
+	assert.equal((await lib.getExternalBusy(env, ["host"])).closed, false);
+});
+
+test("OAuth callback retains authorization for review and the authenticated API exposes recovery without secrets", async t => {
+	const { env, database } = await fixture(t);
+	env.testUser = { id: "host", calendarEnabled: true };
+	lib.setTestEnv(env);
+	database.db.prepare("INSERT INTO booking_rules (key,user_id,value,updated_at) VALUES (?,?,?,?)")
+		.run(lib.googleCalendarSettingsKey("host"), "host", JSON.stringify({ hidden: [], blocking: ["deleted"], destination: "primary" }), 1);
+	t.mock.method(globalThis, "fetch", google().fetch);
+	const start = new URL(await lib.startGoogleConnect(env, "host", REDIRECT, "UTC"));
+	const callback = await lib.googleCallback(new Request(`${REDIRECT}?code=code&state=${start.searchParams.get("state")}`));
+	assert.match(callback.headers.get("Location"), /google=review$/);
+	assert.equal(await lib.googleRefreshToken(env, "host"), "refresh-token-secret");
+	const response = await lib.googleCalendarApi.GET(new Request("https://mail.example.com/api/booking/google/calendars"));
+	assert.equal(response.status, 200);
+	assert.match(response.headers.get("Cache-Control"), /private, no-store/);
+	const data = await response.json();
+	assert.equal(data.reviewRequired, true);
+	assert.deepEqual(data.calendars.map(item => item.id), ["primary"]);
+	assert.ok(!JSON.stringify(data).includes("refresh-token-secret"));
+	assert.ok(!JSON.stringify(data).includes(SECRET));
+	env.testUser = null;
+	assert.equal((await lib.googleCalendarApi.GET(new Request("https://mail.example.com/api/booking/google/calendars"))).status, 401);
+});
+
+test("calendar discovery immediately pauses a newly missing selection and rejects cross-origin changes", async t => {
+	const { env, database } = await fixture(t); await connect(env);
+	env.testUser = { id: "host", calendarEnabled: true }; lib.setTestEnv(env);
+	database.db.prepare("INSERT INTO booking_rules (key,user_id,value,updated_at) VALUES (?,?,?,?)")
+		.run(lib.googleCalendarSettingsKey("host"), "host", JSON.stringify({ hidden: [], blocking: ["deleted"], destination: "primary" }), 1);
+	t.mock.method(globalThis, "fetch", google().fetch);
+	const url = "https://mail.example.com/api/booking/google/calendars";
+	assert.equal((await lib.getExternalBusy(env, ["host"])).closed, false);
+	assert.equal((await (await lib.googleCalendarApi.GET(new Request(url))).json()).reviewRequired, true);
+	assert.equal((await lib.getExternalBusy(env, ["host"])).closed, true);
+	const body = JSON.stringify({ hidden: [], blocking: ["primary"], destination: "primary" });
+	assert.equal((await lib.googleCalendarApi.PUT(new Request(url, { method: "PUT", headers: { Origin: "https://other.example" }, body }))).status, 403);
+	assert.equal((await lib.getExternalBusy(env, ["host"])).closed, true);
+	assert.equal((await lib.googleCalendarApi.PUT(new Request(url, { method: "PUT", headers: { Origin: "https://mail.example.com" }, body }))).status, 200);
+	assert.equal((await lib.getExternalBusy(env, ["host"])).closed, false);
 });
 
 test("consent is tied to one person, once, for a few minutes, and needs both permissions", async (t) => {

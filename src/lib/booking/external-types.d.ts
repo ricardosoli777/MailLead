@@ -17,6 +17,12 @@ export type ExternalCalendar = {
 	events: number;
 	unusual: number;
 	busy: BusyInterval[];
+	/** Google authorization is saved, but bookings wait for valid calendar choices and a fresh reading. */
+	reviewRequired?: boolean;
+	/** Changes whenever Google credentials or choices are replaced, invalidating older reads. */
+	revision?: string;
+	/** Calendar choices used for the last successful Google reading. */
+	settingsRevision?: string;
 };
 
 export type ExternalCalendarView = Omit<ExternalCalendar, "url" | "busy"> & { times: number };

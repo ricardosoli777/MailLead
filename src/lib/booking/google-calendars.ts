@@ -2,7 +2,8 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { bookingRules } from "@/db/schema";
 import { googleApi } from "./google";
-import { googleRefreshToken, refreshGoogleCalendar } from "./external";
+import { googleRefreshToken, refreshGoogleCalendar, requireGoogleCalendarReview } from "./external";
+import { listGoogleCalendarsWithToken } from "./google-calendar-list";
 import { ExternalCalendarError } from "./external-utils";
 import { readValues, writeValue } from "./rules";
 import { googleCalendarSettings, googleCalendarSettingsKey } from "./google-calendar-settings";
@@ -11,23 +12,7 @@ import type { ExternalNet } from "./external-types";
 
 export async function listGoogleCalendars(env: CloudflareEnv, userId: string, net: ExternalNet = {}): Promise<GoogleCalendar[]> {
 	const token = await googleRefreshToken(env, userId); if (!token) throw new ExternalCalendarError("reconnect");
-	const params = new URLSearchParams({ maxResults: "250", minAccessRole: "owner", showHidden: "true", fields: "nextPageToken,items(id,summary,summaryOverride,backgroundColor,primary,timeZone,accessRole,deleted)" });
-	const calendars: GoogleCalendar[] = [], seen = new Set<string>();
-	for (let page = 0; page < 4; page++) {
-		const response = await googleApi(env, token, `/users/me/calendarList?${params}`, { method: "GET" }, net);
-		if (response.status === 403) throw new ExternalCalendarError("permission");
-		const data = await response.json().catch(() => null) as { items?: Array<{id?: string; summary?: string; summaryOverride?: string; primary?: boolean; timeZone?: string; backgroundColor?: string; accessRole?: string; deleted?: boolean}>; nextPageToken?: string } | null;
-		if (!response.ok || !Array.isArray(data?.items)) throw new ExternalCalendarError("unreachable");
-		for (const item of data.items) {
-			if (!item.id || typeof item.id !== "string" || item.accessRole !== "owner" || item.deleted || seen.has(item.id)) continue;
-			seen.add(item.id);
-			calendars.push({ id: item.primary ? "primary" : item.id, name: String(item.summaryOverride || item.summary || "Google Agenda").slice(0, 200), primary: !!item.primary, color: /^#[a-f0-9]{6}$/i.test(item.backgroundColor ?? "") ? item.backgroundColor! : "#7c3aed", zone: item.timeZone || "UTC" });
-		}
-		if (!data.nextPageToken) return calendars;
-		if (typeof data.nextPageToken !== "string" || data.nextPageToken.length > 4096 || seen.has(`page:${data.nextPageToken}`)) break;
-		seen.add(`page:${data.nextPageToken}`); params.set("pageToken", data.nextPageToken);
-	}
-	throw new ExternalCalendarError("too_big");
+	return listGoogleCalendarsWithToken(env, token, net);
 }
 
 export async function saveGoogleCalendarSettings(env: CloudflareEnv, userId: string, input: unknown, net: ExternalNet = {}) {
@@ -36,7 +21,9 @@ export async function saveGoogleCalendarSettings(env: CloudflareEnv, userId: str
 	if (!Array.isArray(value.hidden) || !Array.isArray(value.blocking) || value.hidden.length > 1000 || value.blocking.length > 25 || typeof value.destination !== "string") return false;
 	const calendars = await listGoogleCalendars(env, userId, net), ids = new Set(calendars.map(item => item.id));
 	if (![...value.hidden, ...value.blocking, value.destination].every(id => typeof id === "string" && ids.has(id))) return false;
-	await writeValue(getDb(env), googleCalendarSettingsKey(userId), userId, { hidden: [...new Set(value.hidden)], blocking: [...new Set(value.blocking)], destination: value.destination, changedAt: Date.now() });
+	// Invalidate earlier reads before changing choices, even when timestamps share a millisecond.
+	await requireGoogleCalendarReview(env, userId);
+	await writeValue(getDb(env), googleCalendarSettingsKey(userId), userId, { hidden: [...new Set(value.hidden)], blocking: [...new Set(value.blocking)], destination: value.destination, changedAt: Date.now(), revision: crypto.randomUUID() });
 	// Old busy intervals must not survive a deliberate change to which calendars block reservations.
 	await refreshGoogleCalendar(env, userId, net);
 	return true;

@@ -10,7 +10,7 @@ import { GoogleCalendars } from "./google-calendars";
 
 type Setup = { configured: boolean; admin?: { clientId: string | null; redirectUri: string } };
 
-const RESULTS = ["ok", "denied", "expired", "permission", "google_app", "reconnect", "unreachable", "unreadable_key"] as const;
+const RESULTS = ["ok", "review", "denied", "expired", "permission", "google_app", "reconnect", "unreachable", "unreadable_key"] as const;
 
 const GUIDE = [
 	{ step: "project", href: "https://console.cloud.google.com/projectcreate" },
@@ -60,7 +60,7 @@ export function GoogleCard({ connected }: { connected: boolean }) {
 		<section className="space-y-3 rounded-2xl border border-neutral-200 p-4">
 			<h2 className="font-semibold text-neutral-900">{t("calendar.google.title")}</h2>
 			<p className="text-sm text-neutral-600">{t("calendar.google.intro")}</p>
-			{known && <p role="status" className={known === "ok" ? "rounded-xl bg-green-50 px-4 py-3 text-sm text-green-800" : "rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"}>{t(`calendar.google.result.${known}`)}</p>}
+			{known && <p role="status" className={known === "ok" ? "rounded-xl bg-green-50 px-4 py-3 text-sm text-green-800" : known === "review" ? "rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900" : "rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"}>{t(`calendar.google.result.${known}`)}</p>}
 			{setup.configured
 				? (
 					<div className="flex justify-end">

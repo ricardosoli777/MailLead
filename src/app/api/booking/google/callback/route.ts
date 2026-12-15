@@ -19,8 +19,8 @@ export async function GET(request: Request) {
 	if (!code) return back("denied");
 	try {
 		const { refreshToken, zone } = await finishGoogleConnect(env, user.id, { code, state: url.searchParams.get("state") ?? "", redirect: redirectUri(env, url.origin) });
-		await saveGoogleCalendar(env, user.id, refreshToken, zone);
-		return back("ok");
+		const ready = await saveGoogleCalendar(env, user.id, refreshToken, zone);
+		return back(ready ? "ok" : "review");
 	} catch (failure) {
 		if (failure instanceof ExternalCalendarError) return back(failure.code);
 		console.error("Google connection failed", failure instanceof Error ? failure.message : String(failure));

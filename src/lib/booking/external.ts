@@ -15,6 +15,8 @@ import { normalizeTimeZone } from "@/lib/time/utils";
 import { busyFromIcs, ExternalCalendarError, subtractIntervals, type BusyInterval } from "./external-utils";
 import { readGoogleBusy, revokeGoogle } from "./google";
 import { googleCalendarSettings } from "./google-calendar-settings";
+import { listGoogleCalendarsWithToken } from "./google-calendar-list";
+import { googleReadingNeedsReview, missingGoogleBookingCalendar } from "./google-calendar-settings-utils";
 import { readCaldavBusy, readCaldavCredentials } from "./caldav";
 import { readMicrosoftBusy } from "./microsoft";
 import { disconnectProvider } from "./provider-oauth";
@@ -114,7 +116,7 @@ async function rows(env: CloudflareEnv, userIds?: string[]): Promise<Row[]> {
 	}
 }
 
-const view = ({ id, kind, name, host, zone, onError, checkedAt, okAt, error, fails, events, unusual, busy }: ExternalCalendar): ExternalCalendarView => ({ id, kind, name, host, zone, onError, checkedAt, okAt, error, fails, events, unusual, times: busy.length });
+const view = ({ id, kind, name, host, zone, onError, checkedAt, okAt, error, fails, events, unusual, busy, reviewRequired }: ExternalCalendar): ExternalCalendarView => ({ id, kind, name, host, zone, onError, checkedAt, okAt, error, fails, events, unusual, times: busy.length, ...(reviewRequired ? { reviewRequired } : {}) });
 
 export async function listExternalCalendars(env: CloudflareEnv, userId: string): Promise<ExternalCalendarView[]> {
 	return (await rows(env, [userId])).flatMap((row) => { const item = parse(row); return item ? [view(item)] : []; }).sort((a, b) => a.name.localeCompare(b.name));
@@ -149,25 +151,43 @@ export async function addExternalCalendar(env: CloudflareEnv, userId: string, in
 }
 
 /** Written with an update only, so a read finishing after the owner removed the link does not bring it back. */
-const store = (env: CloudflareEnv, key: string, item: ExternalCalendar, now: number) =>
-	getDb(env).update(bookingRules).set({ value: JSON.stringify(item), updatedAt: new Date(now) }).where(eq(bookingRules.key, key));
+const store = (env: CloudflareEnv, key: string, item: ExternalCalendar, now: number, expectedValue?: string) =>
+	getDb(env).update(bookingRules).set({ value: JSON.stringify(item), updatedAt: new Date(now) })
+		.where(and(eq(bookingRules.key, key), expectedValue === undefined ? undefined : eq(bookingRules.value, expectedValue)))
+		.returning({ key: bookingRules.key });
 
-/** Keeps the Google connection beside the links, after reading it once. */
-export async function saveGoogleCalendar(env: CloudflareEnv, userId: string, refreshToken: string, zone: string, net: ExternalNet = {}, now = Date.now()): Promise<void> {
-	const busy = await readGoogleBusy(env, refreshToken, now - 2 * 86_400_000, now + AHEAD_MS, net, (await googleCalendarSettings(env, userId)).blocking);
+/** Save renewed authorization first. Unavailable old choices must not trap the owner with an expired token. */
+export async function saveGoogleCalendar(env: CloudflareEnv, userId: string, refreshToken: string, zone: string, net: ExternalNet = {}, now = Date.now()): Promise<boolean> {
+	const previous = await googleRow(env, userId);
 	const item: ExternalCalendar = {
 		id: "google", kind: "google", name: "Google Agenda", host: "google.com", zone: normalizeTimeZone(zone),
 		url: await seal(refreshToken, await keyFor(env)),
-		onError: "keep", checkedAt: now, okAt: now, error: "", fails: 0, events: busy.length, unusual: 0, busy,
+		onError: previous?.item.onError ?? "keep", checkedAt: now, okAt: 0, error: "review", fails: 0,
+		events: previous?.item.events ?? 0, unusual: 0, busy: previous?.item.busy ?? [],
+		reviewRequired: true, revision: crypto.randomUUID(),
 	};
 	const values = { value: JSON.stringify(item), updatedAt: new Date(now) };
 	await getDb(env).insert(bookingRules).values({ key: `${prefix(userId)}google`, userId, ...values }).onConflictDoUpdate({ target: bookingRules.key, set: values });
+	await refreshGoogleCalendar(env, userId, net, now);
+	const saved = await googleRow(env, userId);
+	return !!saved && !saved.item.error && !googleReadingNeedsReview(saved.item, await googleCalendarSettings(env, userId));
 }
 
 async function googleRow(env: CloudflareEnv, userId: string) {
 	const row = (await rows(env, [userId])).find((candidate) => candidate.key === `${prefix(userId)}google`);
 	const item = row && parse(row);
 	return row && item ? { row, item } : null;
+}
+
+/** A new revision prevents an in-flight read from reopening bookings for previous choices. */
+export async function requireGoogleCalendarReview(env: CloudflareEnv, userId: string): Promise<void> {
+	for (let attempt = 0; attempt < 3; attempt++) {
+		const found = await googleRow(env, userId);
+		if (!found) throw new ExternalCalendarError("reconnect");
+		const next = { ...found.item, reviewRequired: true, revision: crypto.randomUUID() };
+		if ((await store(env, found.row.key, next, Date.now(), found.row.value)).length) return;
+	}
+	throw new ExternalCalendarError("unreachable");
 }
 
 export async function saveMicrosoftCalendar(env: CloudflareEnv, userId: string, zone: string, net: ExternalNet = {}, now = Date.now()): Promise<void> {
@@ -183,6 +203,11 @@ export async function googleRefreshToken(env: CloudflareEnv, userId: string): Pr
 	return found ? open(found.item.url, await keyFor(env)) : null;
 }
 
+export async function googleCalendarReviewRequired(env: CloudflareEnv, userId: string): Promise<boolean> {
+	const found = await googleRow(env, userId);
+	return !!found && googleReadingNeedsReview(found.item, await googleCalendarSettings(env, userId));
+}
+
 export async function refreshGoogleCalendar(env: CloudflareEnv, userId: string, net: ExternalNet = {}, now = Date.now()): Promise<void> {
 	const found = await googleRow(env, userId);
 	if (found) await refreshRow(env, found.row, found.item, net, now);
@@ -190,7 +215,7 @@ export async function refreshGoogleCalendar(env: CloudflareEnv, userId: string, 
 
 async function alertOwner(env: CloudflareEnv, userId: string, item: ExternalCalendar) {
 	const title = "Agenda externa sem leitura";
-	const effect = item.onError === "pause" ? "Os horários ficam fechados até a leitura voltar." : "Continuam valendo os horários ocupados da última leitura.";
+	const effect = item.reviewRequired || item.onError === "pause" ? "Os horários ficam fechados até revisar as agendas e concluir uma leitura válida." : "Continuam valendo os horários ocupados da última leitura.";
 	const text = `Não foi possível ler a agenda "${item.name}". ${effect}`;
 	try {
 		await sendPushContent(env, [userId], { title, body: text, tag: `ics:${item.id}`, url: "/calendar/connections" });
@@ -207,17 +232,24 @@ async function refreshRow(env: CloudflareEnv, row: Row, item: ExternalCalendar, 
 	try {
 		const url = await open(item.url, await keyFor(env));
 		if (!url) throw new ExternalCalendarError("unreadable_key");
+		const settings = item.kind === "google" ? await googleCalendarSettings(env, row.userId) : null;
+		if (settings && missingGoogleBookingCalendar(settings, await listGoogleCalendarsWithToken(env, url, net))) throw new ExternalCalendarError("calendar_unavailable");
 		const read = item.kind === "google"
-			? await readGoogleBusy(env, url, now - 2 * 86_400_000, now + AHEAD_MS, net, (await googleCalendarSettings(env, row.userId)).blocking).then((busy) => ({ busy, events: busy.length, unusual: 0 }))
+			? await readGoogleBusy(env, url, now - 2 * 86_400_000, now + AHEAD_MS, net, settings!.blocking).then((busy) => ({ busy, events: busy.length, unusual: 0 }))
 			: item.kind === "microsoft" ? await readMicrosoftBusy(env, row.userId, now - 2 * 86_400_000, now + AHEAD_MS, net).then((busy) => ({ busy, events: busy.length, unusual: 0 }))
 			: item.kind === "caldav" ? await readCaldavBusy(JSON.parse(url), item.zone, now - 2 * 86_400_000, now + AHEAD_MS, net)
 			: await readBusy(url, item.zone, now, net);
 		next = { ...item, checkedAt: now, okAt: now, error: "", fails: 0, events: read.events, unusual: read.unusual, busy: read.busy };
+		if (item.kind === "google") {
+			next.reviewRequired = false;
+			next.settingsRevision = settings?.revision;
+		}
 	} catch (error) {
 		const code = error instanceof ExternalCalendarError ? error.code : "unreachable";
 		next = { ...item, checkedAt: now, error: code, fails: item.fails + 1 };
+		if (item.kind === "google" && code === "calendar_unavailable") next.reviewRequired = true;
 	}
-	await store(env, row.key, next, now);
+	if (!(await store(env, row.key, next, now, row.value)).length) return item;
 	if (next.fails === FAILS_BEFORE_ALERT) await alertOwner(env, row.userId, next);
 	return next;
 }
@@ -229,7 +261,8 @@ export async function updateExternalCalendar(env: CloudflareEnv, userId: string,
 	if (!row || !item) return null;
 	if (change.onError === "pause" || change.onError === "keep") {
 		item = { ...item, onError: change.onError };
-		await store(env, row.key, item, now);
+		if (!(await store(env, row.key, item, now, row.value)).length) throw new ExternalCalendarError("unreachable");
+		row.value = JSON.stringify(item);
 	}
 	if (change.refresh) item = await refreshRow(env, row, item, net, now);
 	return view(item);
@@ -274,7 +307,10 @@ export async function getExternalBusy(env: CloudflareEnv, userIds: string[]): Pr
 	for (const row of await rows(env, userIds)) {
 		const item = parse(row);
 		if (!item) continue;
-		if (item.kind === "google" && ((await googleCalendarSettings(env, row.userId)).changedAt ?? 0) > item.okAt) closed = true;
+		if (item.kind === "google") {
+			const settings = await googleCalendarSettings(env, row.userId);
+			if (googleReadingNeedsReview(item, settings)) closed = true;
+		}
 		if (item.onError === "pause" && item.fails >= FAILS_BEFORE_ALERT) closed = true;
 		byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), ...item.busy]);
 	}

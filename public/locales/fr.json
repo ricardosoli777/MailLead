@@ -3635,5 +3635,14 @@
 	"booking.rules.busyTitle": "Look busy",
 	"booking.rules.busyHint": "Visitors see these times and days as booked. Your own screens show everything.",
 	"booking.editor.lunch": "Lunch break",
-	"booking.editor.lunchHint": "No time is offered during the break, on any day."
+	"booking.editor.lunchHint": "No time is offered during the break, on any day.",
+	"calendar.google.result.review": "Google authorization renewed. Review the calendar choices below to finish validation.",
+	"calendar.external.error.review": "Google is authorized. New reservations are paused until calendar choices have a valid reading.",
+	"calendar.external.error.calendar_unavailable": "A selected Google calendar is no longer available. Review your Google calendar choices; new reservations are paused.",
+	"calendar.googleCalendars.review": "New reservations are paused. Review the calendars and destination, then save your choices. Reservations resume only after a valid reading; if the reading fails, try saving again or use Read now.",
+	"calendar.googleCalendars.unavailable": "These saved calendars are not available in this Google account. Remove them from the selection and choose an available destination before saving. This does not delete calendars or appointments in Google.",
+	"calendar.googleCalendars.removeUnavailable": "Remove unavailable calendars from selection",
+	"calendar.googleCalendars.primary": "Primary calendar",
+	"calendar.googleCalendars.chooseDestination": "Choose a destination calendar",
+	"calendar.googleCalendars.destinationUnavailable": "Destination unavailable — choose another calendar"
 }

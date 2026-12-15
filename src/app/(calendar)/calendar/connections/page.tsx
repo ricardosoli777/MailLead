@@ -18,7 +18,7 @@ const HELP = [
 	{ id: "apple", name: "Apple (iCloud)", href: "https://support.apple.com/guide/icloud/mm6b1a9479/icloud" },
 ] as const;
 
-const ERRORS = ["bad_url", "unreachable", "not_calendar", "too_big", "unreadable_key", "limit", "google_app", "reconnect", "permission"] as const;
+const ERRORS = ["bad_url", "unreachable", "not_calendar", "too_big", "unreadable_key", "limit", "google_app", "reconnect", "permission", "calendar_unavailable", "review"] as const;
 
 export default function ConnectionsPage() {
 	const { t } = useLanguage();
@@ -99,7 +99,7 @@ export default function ConnectionsPage() {
 							<span className="min-w-0 break-all text-xs text-neutral-500">{item.host}</span>
 						</div>
 						{item.error
-							? <p className="text-sm text-red-700">{errorText(item.error)} {t("calendar.external.lastRead", { when: formatUserDate(new Date(item.okAt).toISOString(), { dateStyle: "short", timeStyle: "short" }) })}</p>
+							? <p className="text-sm text-red-700">{errorText(item.error)} {item.okAt > 0 && t("calendar.external.lastRead", { when: formatUserDate(new Date(item.okAt).toISOString(), { dateStyle: "short", timeStyle: "short" }) })}</p>
 							: <p className="text-sm text-neutral-600">{t("calendar.external.read", { count: item.events, when: formatUserDate(new Date(item.okAt).toISOString(), { dateStyle: "short", timeStyle: "short" }) })}</p>}
 						{item.unusual > 0 && <p className="text-xs text-amber-700">{t("calendar.external.unusual", { count: item.unusual })}</p>}
 						<label className="block text-sm font-medium text-neutral-700">{t("calendar.external.onError")}<span className="mt-1 block">{policy(item.onError, (value) => void call(`/api/booking/external?id=${item.id}`, "PATCH", { onError: value }))}</span></label>

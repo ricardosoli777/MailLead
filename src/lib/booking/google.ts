@@ -106,10 +106,11 @@ export async function readGoogleBusy(env: CloudflareEnv, refreshToken: string, f
 	if (!ids.length) return busy;
 	for (let start = from; start < to; start += CHUNK_MS) {
 		const response = await googleApi(env, refreshToken, "/freeBusy", { method: "POST", body: { timeMin: new Date(start).toISOString(), timeMax: new Date(Math.min(start + CHUNK_MS, to)).toISOString(), items: ids.map(id => ({id})) } }, net);
-		const data = await response.json().catch(() => null) as { calendars?: Record<string, { busy?: { start: string; end: string }[]; errors?: unknown[] }> } | null;
+		const data = await response.json().catch(() => null) as { calendars?: Record<string, { busy?: { start: string; end: string }[]; errors?: { reason?: string }[] }> } | null;
 		// An answer with errors is not "free": keeping the last reading is safer than offering everything.
 		for (const id of ids) {
 			const calendar = data?.calendars?.[id];
+			if (calendar?.errors?.some(error => error.reason === "notFound" || error.reason === "forbidden")) throw new ExternalCalendarError("calendar_unavailable");
 			if (!response.ok || !calendar || calendar.errors?.length) throw new ExternalCalendarError("unreachable");
 			for (const time of calendar.busy ?? []) busy.push([Math.floor(Date.parse(time.start) / 1000), Math.ceil(Date.parse(time.end) / 1000)]);
 		}
