@@ -1,10 +1,22 @@
 import en from "./en.json";
+import ptBR from "../../../public/locales/pt-BR.json";
 import { DEFAULT_LOCALE, FALLBACK_LOCALE, locales } from "./locales";
 import type { Locale, Messages, PluralKey, TranslationKey } from "./types";
 
 export { DEFAULT_LOCALE, FALLBACK_LOCALE } from "./locales";
 export const LOCALE_COOKIE = "mailflare-locale";
 export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+// Bundle both the fallback (English) and default (pt-BR) catalogs so SSR/RSC never
+// fetches, parses, or serializes a 240 KB translation object into every HTML/RSC payload.
+const bundledCatalogs: Partial<Record<Locale, Partial<Messages>>> = {
+	en,
+	"pt-BR": ptBR,
+};
+
+export function getBundledMessages(locale: Locale): Partial<Messages> | undefined {
+	return bundledCatalogs[locale];
+}
 
 export function resolveLocale(value: unknown): Locale {
 	return typeof value === "string" && Object.hasOwn(locales, value) ? value as Locale : DEFAULT_LOCALE;
@@ -17,9 +29,10 @@ export function getDirection(locale: Locale): "ltr" | "rtl" {
 /** Reads a static asset by path. The browser uses `fetch`; server code passes the `ASSETS` binding. */
 export type AssetReader = (path: string) => Promise<Response>;
 
-/** Fetches the catalog for a locale; English is already bundled, others load on demand from `public/locales`. */
+/** Fetches the catalog for a locale; bundled locales return immediately, others load on demand from `public/locales`. */
 export async function loadMessages(locale: Locale, read: AssetReader = (path) => fetch(path)): Promise<Partial<Messages>> {
-	if (locale === FALLBACK_LOCALE) return en;
+	const bundled = bundledCatalogs[locale];
+	if (bundled) return bundled;
 	const response = await read(`/locales/${locale}.json`);
 	if (!response.ok) throw new Error(`Catalog for ${locale} is unavailable (${response.status})`);
 	return response.json();
@@ -40,18 +53,19 @@ export function translate(messages: Partial<Messages>, key: TranslationKey, vars
 // Server-safe translator. A numeric `count` var selects a plural variant: with
 // `inbox.unread.one` / `inbox.unread.other` catalog entries, `t("inbox.unread", { count })`
 // uses the locale's CLDR category and falls back to the bare key when no variant exists.
-export function createTranslator(locale: Locale, messages: Partial<Messages> = en): Translator {
+export function createTranslator(locale: Locale, messages?: Partial<Messages>): Translator {
+	const catalog = messages ?? bundledCatalogs[locale] ?? en;
 	const rules = new Intl.PluralRules(locale);
-	const known = (key: string) => key in messages || key in en;
+	const known = (key: string) => key in catalog || key in en;
 	return (key, vars) => {
 		const count = vars?.count;
 		if (typeof count === "number") {
 			for (const category of [rules.select(count), "other"]) {
 				const variant = `${key}.${category}`;
-				if (known(variant)) return translate(messages, variant as TranslationKey, vars);
+				if (known(variant)) return translate(catalog, variant as TranslationKey, vars);
 			}
 		}
-		return translate(messages, key as TranslationKey, vars);
+		return translate(catalog, key as TranslationKey, vars);
 	};
 }
 

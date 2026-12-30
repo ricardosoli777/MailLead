@@ -19,7 +19,7 @@ function MenuItem({ href, label, icon: Icon, minimal }: CalendarMenuItemProps) {
 	const pathname = usePathname();
 	const active = pathname === href;
 	return (
-		<Link href={href} aria-current={active ? "page" : undefined} aria-label={minimal ? label : undefined} title={minimal ? label : undefined}
+		<Link href={href} prefetch={false} aria-current={active ? "page" : undefined} aria-label={minimal ? label : undefined} title={minimal ? label : undefined}
 			className={clsx(itemClass, minimal && "justify-center px-0", active ? "bg-white text-neutral-900 shadow-sm" : idleClass)}>
 			{active && <span aria-hidden="true" className="absolute -left-3 top-2 h-6 w-1 rounded-r-full bg-blue-600" />}
 			<Icon className="h-[18px] w-[18px] shrink-0" />

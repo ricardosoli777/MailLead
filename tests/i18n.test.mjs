@@ -150,17 +150,28 @@ test("provider server rendering uses initial locale and labels the native langua
 });
 
 test("root layout passes the same cookie locale to HTML and provider on first render", async () => {
-	const pt = await i18n.renderLayout("pt-BR");
-	assert.match(pt, /<html lang="pt-BR"/);
-	assert.match(pt, /<span>Entrada<\/span>/);
-	for (const value of [undefined, "bad"]) {
-		const preferred = await i18n.renderLayout(value);
-		assert.match(preferred, /<html lang="pt-BR"/);
-		assert.match(preferred, />Entrada<\/span>/);
+	let ptAssetReads = 0;
+	const originalRead = globalThis.readTestAsset;
+	globalThis.readTestAsset = async (input) => {
+		if (String(input).includes("/locales/pt-BR.json")) ptAssetReads += 1;
+		return originalRead(input);
+	};
+	try {
+		const pt = await i18n.renderLayout("pt-BR");
+		assert.match(pt, /<html lang="pt-BR"/);
+		assert.match(pt, /<span>Entrada<\/span>/);
+		for (const value of [undefined, "bad"]) {
+			const preferred = await i18n.renderLayout(value);
+			assert.match(preferred, /<html lang="pt-BR"/);
+			assert.match(preferred, />Entrada<\/span>/);
+		}
+		assert.equal(ptAssetReads, 0, "bundled pt-BR catalog should not fetch from ASSETS during SSR");
+		const english = await i18n.renderLayout("en");
+		assert.match(english, /<html lang="en"/);
+		assert.match(english, />Inbox<\/span>/);
+	} finally {
+		globalThis.readTestAsset = originalRead;
 	}
-	const english = await i18n.renderLayout("en");
-	assert.match(english, /<html lang="en"/);
-	assert.match(english, />Inbox<\/span>/);
 });
 
 test("a locale registered once reaches resolution, translation, cookie, selector and SSR", async () => {

@@ -32,6 +32,7 @@ export function AccountSettingsNav() {
 							<Link
 								key={item.segment || "details"}
 								href={href}
+								prefetch={false}
 								aria-current={active ? "page" : undefined}
 								className={cn(
 									"block rounded-full px-4 py-2.5 text-sm font-medium transition-colors",

@@ -229,6 +229,7 @@ function MessageListRowComponent({
 				/>
 				<Link
 					href={href}
+					prefetch={false}
 					onClick={config.folder === "drafts" ? undefined : onMessageNavigate}
 					onPointerEnter={config.folder === "drafts" ? undefined : navigation.prefetch}
 					onPointerLeave={config.folder === "drafts" ? undefined : navigation.cancelPrefetch}
@@ -341,6 +342,7 @@ function MessageListRowComponent({
 				</span>
 				<Link
 					href={href}
+					prefetch={false}
 					onClick={config.folder === "drafts" ? undefined : onMessageNavigate}
 					onPointerEnter={config.folder === "drafts" ? undefined : navigation.prefetch}
 					onPointerLeave={config.folder === "drafts" ? undefined : navigation.cancelPrefetch}

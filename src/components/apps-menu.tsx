@@ -40,6 +40,7 @@ export function AppsMenu({ user }: AppsMenuProps) {
 						<Link
 							key={href}
 							href={href}
+							prefetch={false}
 							onClick={() => setOpen(false)}
 							className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-[#f2f6fc]"
 						>

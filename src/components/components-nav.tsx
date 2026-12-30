@@ -112,6 +112,7 @@ export function NavItem({ link, iconClassName, labelClassName, wrap }: Props) {
   const navLink = (
     <Link
       href={link.href}
+      prefetch={false}
       onPointerEnter={prefetch}
       onFocus={prefetch}
       aria-current={active ? "page" : undefined}
