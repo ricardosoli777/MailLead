@@ -44,13 +44,29 @@ export async function analyzeSpam(db: AppDatabase, input: SpamAnalysisInput): Pr
 		...analyzeStructure(input.message, input.headers, prepared),
 		...analyzeImpersonation(input.message.fromAddr ?? input.envelopeFrom, await listKnownDomains(db, input.userId), input.brands),
 	];
-	const intelligenceProvider = input.intelligenceProvider ?? new LocalSpamIntelligenceProvider();
-	signals.push(...await intelligenceProvider.check({
-		senderDomain: getDomain(sender),
-		urlDomains: prepared.urlDomains,
-		fingerprint,
-		senderIp: input.senderIp ?? extractSenderIp(input.headers),
-	}).catch(() => []));
+	const [contact] = sender ? await db.select().from(contacts).where(and(eq(contacts.userId, input.userId), eq(contacts.email, sender))).limit(1) : [];
+	if (contact?.blocked) {
+		return { score: 100, verdict: "spam", signals: [{ id: "blocked_sender", score: 100, reason: "Sender is blocked" }], fingerprint };
+	}
+
+	const initialIds = new Set(signals.map((signal) => signal.id));
+	const initialAuthFailure = initialIds.has("dmarc_failed")
+		|| (initialIds.has("spf_failed") && initialIds.has("dkim_failed"))
+		|| initialIds.has("provider_spam_verdict");
+	const trustedKnownSender = !initialAuthFailure
+		&& initialIds.has("dmarc_passed")
+		&& (contact?.source === "manual" || contact?.source === "outbound" || contact?.source === "import");
+	// Skip slow external network lookups (RDAP/URLhaus) for DMARC-authenticated known contacts with no external links.
+	const skipExternalCheck = trustedKnownSender && prepared.urlDomains.length === 0;
+	if (!skipExternalCheck) {
+		const intelligenceProvider = input.intelligenceProvider ?? new LocalSpamIntelligenceProvider();
+		signals.push(...await intelligenceProvider.check({
+			senderDomain: getDomain(sender),
+			urlDomains: prepared.urlDomains,
+			fingerprint,
+			senderIp: input.senderIp ?? extractSenderIp(input.headers),
+		}).catch(() => []));
+	}
 
 	// Relationship trust must not offset a failed authentication: a spoofed known contact is the attack.
 	const failed = new Set(signals.map((signal) => signal.id));
@@ -62,10 +78,6 @@ export async function analyzeSpam(db: AppDatabase, input: SpamAnalysisInput): Pr
 				? "The receiving mail provider classified this message as spam"
 				: null;
 
-	const [contact] = sender ? await db.select().from(contacts).where(and(eq(contacts.userId, input.userId), eq(contacts.email, sender))).limit(1) : [];
-	if (contact?.blocked) {
-		return { score: 100, verdict: "spam", signals: [{ id: "blocked_sender", score: 100, reason: "Sender is blocked" }], fingerprint };
-	}
 	if (!authPolicyReason && (contact?.source === "manual" || contact?.source === "import")) signals.push({ id: "manual_contact", score: SPAM_WEIGHTS.relationships.manuallySavedContact, reason: "Sender is in your saved or imported contacts" });
 	if (!authPolicyReason && contact?.source === "outbound") signals.push({ id: "previously_sent", score: SPAM_WEIGHTS.relationships.previouslySentTo, reason: "You have previously sent email to this address" });
 

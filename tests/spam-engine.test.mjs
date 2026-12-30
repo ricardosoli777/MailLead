@@ -210,3 +210,16 @@ test("a failed DMARC is still filed as spam at every strictness", async (t) => {
 		assert.equal(result.verdict, "spam", strictness);
 	}
 });
+
+test("DMARC-authenticated known contacts without links skip slow external lookups, while spoofed or linked mail still runs them", async (t) => {
+	const { addContact, analyze } = await createFixture(t);
+	addContact("friend@known.example", "outbound");
+	let calls = 0;
+	const provider = { check: async () => { calls += 1; return []; } };
+	await analyze("friend@known.example", { text: "Quick reply without links." }, PASS, provider);
+	assert.equal(calls, 0, "authenticated known contact without links skips external check");
+	await analyze("friend@known.example", { text: "Check https://outside.example/deal" }, PASS, provider);
+	assert.equal(calls, 1, "external links still trigger external check");
+	await analyze("friend@known.example", { text: "Quick reply without links." }, { spf: "pass", dkim: "pass", dmarc: "fail" }, provider);
+	assert.equal(calls, 2, "spoofed known contact with failed DMARC still runs external check");
+});

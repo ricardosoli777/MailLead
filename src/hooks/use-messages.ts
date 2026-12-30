@@ -351,7 +351,7 @@ export function useMessages(
 			dispatch({ type: "restored", rows });
 		}
 		function onMessagesChanged(event: Event) {
-			const detail = (event as CustomEvent<{ kind?: string; realtime?: boolean }>).detail;
+			const detail = (event as CustomEvent<{ kind?: string; realtime?: boolean; immediate?: boolean }>).detail;
 			const readOnly = detail?.kind === "read";
 			const fresh = !!detail?.realtime;
 			// A read patch can overtake a list request that started before it.
@@ -361,7 +361,14 @@ export function useMessages(
 				clearMessageCountsCache();
 			}
 			if (document.visibilityState !== "visible") return;
-			if (refreshTimer) window.clearTimeout(refreshTimer);
+			if (refreshTimer) {
+				window.clearTimeout(refreshTimer);
+				refreshTimer = null;
+			}
+			if (detail?.immediate) {
+				void loadMessages(true, false, fresh).catch(() => undefined);
+				return;
+			}
 			refreshTimer = window.setTimeout(() => {
 				refreshTimer = null;
 				void loadMessages(true, false, fresh).catch(() => undefined);

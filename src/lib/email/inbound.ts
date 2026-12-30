@@ -2,12 +2,12 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { messages, outboundJobs, users } from "@/db/schema";
 import { newId } from "@/lib/ids";
-import { buildSnippet, parseRawMime } from "@/lib/email/parse";
+import { buildSnippet, parseRawMime, type ParsedEmail } from "@/lib/email/parse";
 import { matchReportAddress } from "@/lib/deliverability/report-address";
 import { ingestReportMail, type BatchBudget } from "@/lib/deliverability/ingest";
 import { readTrustedDmarcResult } from "@/lib/spam/analyzers/authentication";
 import { boundParsedEmail } from "@/lib/email/inbound-limits";
-import { resolveInboundAddress, resolveInboxRuleDestination } from "@/lib/email/routing";
+import { resolveInboundAddress, resolveInboxRuleDestination, type RoutingDecision } from "@/lib/email/routing";
 import { dispatchWebhooks } from "@/lib/email/webhooks";
 import { getMessageContactNames, populateContactAvatarIfMissing, upsertContactFromAddress } from "@/lib/contacts/service";
 import { getEmailAddress } from "@/lib/email/address";
@@ -49,24 +49,38 @@ export type InboundQueueMessage = {
 	senderIp?: string;
 };
 
+export type ProcessInboundOptions = {
+	reportBudget?: BatchBudget;
+	/** Raw MIME bytes already in memory on the inline Worker fast-path, avoiding a second R2 read. */
+	prefetchedRaw?: ArrayBuffer;
+	/** Parsed MIME already produced by attachment pre-checking on the inline fast-path. */
+	prefetchedParsed?: ParsedEmail;
+	/** Routing decision already resolved by `resolveIncomingMail` on the inline fast-path. */
+	preResolvedDecision?: RoutingDecision;
+	/** Schedule non-critical post-delivery work (reputation, auto-reply, webhooks, avatar, auto-draft) off the critical path. */
+	waitUntil?: (promise: Promise<unknown>) => void;
+};
+
 /** True when the address is a mailbox or alias owned by the user, so their own mail never counts as unread. */
 export async function processInboundMessage(
 	env: CloudflareEnv,
 	payload: InboundQueueMessage,
-	options: { reportBudget?: BatchBudget } = {},
+	options: ProcessInboundOptions = {},
 ): Promise<void> {
 	const db = getDb(env);
 	// DMARC aggregate reports bypass mailboxes entirely (see report-address.ts); they are parsed into stats and discarded.
-	const reportTarget = await matchReportAddress(env, payload.to);
-	if (reportTarget) {
-		// The From header, not the envelope sender: it is what the DMARC verdict aligned to.
-		const from = Object.entries(payload.headers ?? {}).find(([name]) => name.toLowerCase() === "from")?.[1] ?? null;
-		await ingestReportMail(env, reportTarget, { rawR2Key: payload.rawR2Key, authenticated: readTrustedDmarcResult(payload.headers, payload.verdicts) === "pass", from }, { batchBudget: options.reportBudget });
-		return;
+	if (!options.preResolvedDecision) {
+		const reportTarget = await matchReportAddress(env, payload.to);
+		if (reportTarget) {
+			// The From header, not the envelope sender: it is what the DMARC verdict aligned to.
+			const from = Object.entries(payload.headers ?? {}).find(([name]) => name.toLowerCase() === "from")?.[1] ?? null;
+			await ingestReportMail(env, reportTarget, { rawR2Key: payload.rawR2Key, authenticated: readTrustedDmarcResult(payload.headers, payload.verdicts) === "pass", from }, { batchBudget: options.reportBudget });
+			return;
+		}
 	}
 	// The sender is passed so that sender-based block rules resolve the same way here as they
 	// do in the Worker email handler.
-	const decision = await resolveInboundAddress(db, payload.to, payload.from, { headers: payload.headers });
+	const decision = options.preResolvedDecision ?? await resolveInboundAddress(db, payload.to, payload.from, { headers: payload.headers });
 
 	// Nothing references the raw object on these paths, so keep it from piling up in storage.
 	const dropRaw = () => env.BUCKET.delete(payload.rawR2Key).catch((error) => console.error(`Raw cleanup failed for ${payload.rawR2Key}`, error));
@@ -101,16 +115,20 @@ export async function processInboundMessage(
 		return;
 	}
 
-	const raw = await env.BUCKET.get(payload.rawR2Key);
-	if (!raw) {
-		console.error(`Missing R2 object: ${payload.rawR2Key}`);
-		return;
+	let buffer: ArrayBuffer;
+	if (options.prefetchedRaw) {
+		buffer = options.prefetchedRaw;
+	} else {
+		const raw = await env.BUCKET.get(payload.rawR2Key);
+		if (!raw) {
+			console.error(`Missing R2 object: ${payload.rawR2Key}`);
+			return;
+		}
+		buffer = await raw.arrayBuffer();
 	}
-
-	const buffer = await raw.arrayBuffer();
 	let parsed: Awaited<ReturnType<typeof parseRawMime>>;
 	try {
-		parsed = boundParsedEmail(await parseRawMime(buffer));
+		parsed = boundParsedEmail(options.prefetchedParsed ?? await parseRawMime(buffer));
 	} catch (error) {
 		// Deterministic: a retry would repeat the same expensive parse, so drop the message.
 		console.warn(`Inbound MIME rejected for ${payload.to}`, error);
@@ -244,49 +262,13 @@ export async function processInboundMessage(
 		if (!inserted.length) return;
 
 		await storeMessageAttachments(env, messageId, parsed.attachments);
-		if (status !== "spam" && status !== "trash") {
-			await registerInboundInvite(env, { userId: decision.mailbox.userId, mailboxId: decision.mailbox.mailboxId, messageId, senderAddress: fromAddr, attachments: parsed.attachments });
-		}
-		if (spamAnalysis) {
-			try {
-				await recordReputationObservation(env, decision.mailbox.mailboxId, getReputationKeys(parsed, spamAnalysis.fingerprint));
-			} catch (error) {
-				console.error(`Spam reputation observation failed for ${messageId}`, error);
-			}
-			console.info(JSON.stringify({
-				messageId,
-				spamScore: spamAnalysis.score,
-				verdict: spamAnalysis.verdict,
-				signals: spamAnalysis.signals.map((signal) => signal.id),
-			}));
-		}
 	} catch (error) {
 		await db.delete(messages).where(eq(messages.id, messageId));
 		throw error;
 	}
 
-	// A returned message is still delivered to the mailbox; recording its failed recipients is best effort.
-	try {
-		await recordDsnBounces(env, { mailboxId: decision.mailbox.mailboxId, raw: buffer });
-	} catch (error) {
-		console.error(`Bounce recording failed for ${messageId}`, error);
-	}
-
-	if (status === "received") {
-		try {
-			await sendMailboxAutoReply(env, {
-				mailboxId: decision.mailbox.mailboxId,
-				userId: decision.mailbox.userId,
-				deliveredAddress,
-				fromAddress: fromAddr,
-				incomingMessageId: parsed.messageId,
-				headers: payload.headers,
-			});
-		} catch (error) {
-			console.error(`Auto-reply failed for mailbox ${decision.mailbox.mailboxId}`, error);
-		}
-	}
-
+	// Notify open clients right after the message and attachments are committed,
+	// before running secondary post-delivery work (reputation, invites, auto-reply, webhooks, avatar, auto-draft).
 	if (status === "spam" || status === "trash") {
 		console.info(`No notification for ${messageId}: filed as ${status}`);
 	} else {
@@ -308,29 +290,79 @@ export async function processInboundMessage(
 			category,
 		}), { silent: isSilentPromotion(category, mode) });
 	}
-	// Spam senders are strangers at best; only fetch Gravatar for legitimate mail after the user has been notified.
-	if (status !== "spam" && status !== "trash" && contact && !contact.avatarKey) {
-		await populateContactAvatarIfMissing(env, decision.mailbox.userId, contact.id, contact.email).catch((error) => {
-			console.error(`Contact avatar lookup failed for ${messageId}`, error);
-		});
-	}
-	// Spam and blocked mail carry an unauthenticated From; consumers acting on it would be fooled.
-	if (status !== "spam" && status !== "trash") {
-		await dispatchWebhooks(env, decision.mailbox.userId, "message.inbound", {
-			messageId,
-			from: fromAddr,
-			to: payload.to,
-			cc: parsed.ccAddr ?? undefined,
-			subject: parsed.subject,
-			threadId,
-			spamScore: spamAnalysis?.score,
-			spamVerdict: spamAnalysis?.verdict,
-			category,
-		});
-	}
-	try {
-		await scheduleAutoDraft(env, { mailboxId: decision.mailbox.mailboxId, sourceMessageId: messageId, ownerUserId: decision.mailbox.userId, sender: fromAddr, headers: payload.headers, status, folderId, spamVerdict: spamAnalysis?.verdict, spamAnalysisError });
-	} catch (error) { console.error("Auto-draft scheduling failed", error); }
+
+	const postDelivery = (async () => {
+		if (status !== "spam" && status !== "trash") {
+			try {
+				await registerInboundInvite(env, { userId: decision.mailbox!.userId, mailboxId: decision.mailbox!.mailboxId, messageId, senderAddress: fromAddr, attachments: parsed.attachments });
+			} catch (error) {
+				console.error(`Inbound invite registration failed for ${messageId}`, error);
+			}
+		}
+		if (spamAnalysis) {
+			try {
+				await recordReputationObservation(env, decision.mailbox!.mailboxId, getReputationKeys(parsed, spamAnalysis.fingerprint));
+			} catch (error) {
+				console.error(`Spam reputation observation failed for ${messageId}`, error);
+			}
+			console.info(JSON.stringify({
+				messageId,
+				spamScore: spamAnalysis.score,
+				verdict: spamAnalysis.verdict,
+				signals: spamAnalysis.signals.map((signal) => signal.id),
+			}));
+		}
+
+		// A returned message is still delivered to the mailbox; recording its failed recipients is best effort.
+		try {
+			await recordDsnBounces(env, { mailboxId: decision.mailbox!.mailboxId, raw: buffer });
+		} catch (error) {
+			console.error(`Bounce recording failed for ${messageId}`, error);
+		}
+
+		if (status === "received") {
+			try {
+				await sendMailboxAutoReply(env, {
+					mailboxId: decision.mailbox!.mailboxId,
+					userId: decision.mailbox!.userId,
+					deliveredAddress,
+					fromAddress: fromAddr,
+					incomingMessageId: parsed.messageId,
+					headers: payload.headers,
+				});
+			} catch (error) {
+				console.error(`Auto-reply failed for mailbox ${decision.mailbox!.mailboxId}`, error);
+			}
+		}
+
+		// Spam senders are strangers at best; only fetch Gravatar for legitimate mail after the user has been notified.
+		if (status !== "spam" && status !== "trash" && contact && !contact.avatarKey) {
+			await populateContactAvatarIfMissing(env, decision.mailbox!.userId, contact.id, contact.email).catch((error) => {
+				console.error(`Contact avatar lookup failed for ${messageId}`, error);
+			});
+		}
+
+		// Spam and blocked mail carry an unauthenticated From; consumers acting on it would be fooled.
+		if (status !== "spam" && status !== "trash") {
+			await dispatchWebhooks(env, decision.mailbox!.userId, "message.inbound", {
+				messageId,
+				from: fromAddr,
+				to: payload.to,
+				cc: parsed.ccAddr ?? undefined,
+				subject: parsed.subject,
+				threadId,
+				spamScore: spamAnalysis?.score,
+				spamVerdict: spamAnalysis?.verdict,
+				category,
+			});
+		}
+		try {
+			await scheduleAutoDraft(env, { mailboxId: decision.mailbox!.mailboxId, sourceMessageId: messageId, ownerUserId: decision.mailbox!.userId, sender: fromAddr, headers: payload.headers, status, folderId, spamVerdict: spamAnalysis?.verdict, spamAnalysisError });
+		} catch (error) { console.error("Auto-draft scheduling failed", error); }
+	})();
+
+	if (options.waitUntil) options.waitUntil(postDelivery);
+	else await postDelivery;
 }
 
 export async function storeRawToR2(

@@ -3,7 +3,7 @@ import {
 	MAX_ATTACHMENT_SIZE,
 	MAX_TOTAL_ATTACHMENT_SIZE,
 } from "@/lib/email/attachments";
-import { MimeLimitError, parseRawMime } from "@/lib/email/parse";
+import { MimeLimitError, parseRawMime, type ParsedEmail } from "@/lib/email/parse";
 import type { AttachmentContent } from "@/lib/email/attachment-types";
 
 export function inboundAttachmentLimitReason(attachments: AttachmentContent[]): string | null {
@@ -24,13 +24,20 @@ export function inboundAttachmentLimitReason(attachments: AttachmentContent[]): 
 	return null;
 }
 
-export async function inboundAttachmentLimitReasonFromRaw(raw: ArrayBuffer): Promise<string | null> {
+export async function parseAndCheckInboundAttachments(
+	raw: ArrayBuffer,
+): Promise<{ parsed: ParsedEmail | null; rejectReason: string | null }> {
 	try {
 		const parsed = await parseRawMime(raw);
-		return inboundAttachmentLimitReason(parsed.attachments);
+		const rejectReason = inboundAttachmentLimitReason(parsed.attachments);
+		return { parsed: rejectReason ? null : parsed, rejectReason };
 	} catch (error) {
-		if (error instanceof MimeLimitError) return error.message;
+		if (error instanceof MimeLimitError) return { parsed: null, rejectReason: error.message };
 		console.warn("Inbound MIME parse failed", error);
-		return "Message rejected: the message could not be parsed.";
+		return { parsed: null, rejectReason: "Message rejected: the message could not be parsed." };
 	}
+}
+
+export async function inboundAttachmentLimitReasonFromRaw(raw: ArrayBuffer): Promise<string | null> {
+	return (await parseAndCheckInboundAttachments(raw)).rejectReason;
 }

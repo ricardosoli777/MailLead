@@ -26,7 +26,7 @@ import { resolveIncomingMail, forwardMessage } from "./src/lib/email/incoming";
 import { createBatchBudget } from "./src/lib/deliverability/ingest";
 import { getUserFromSession } from "./src/lib/auth/session";
 import { getSessionTokenFromRequest } from "./src/lib/realtime/utils";
-import { inboundAttachmentLimitReasonFromRaw } from "./src/lib/email/inbound-attachments";
+import { parseAndCheckInboundAttachments } from "./src/lib/email/inbound-attachments";
 import { hasValidSessionMutationOrigin } from "./src/lib/auth/origin";
 import {
 	getAccountForwardingDestination,
@@ -57,6 +57,8 @@ import { allowEmbedding } from "./src/lib/security/embed";
 import { allowTracking } from "./src/lib/security/tracking";
 import { embedAncestors } from "./src/lib/booking/embed-domains";
 export { RealtimeHub } from "./src/lib/realtime/hub";
+
+const INLINE_INBOUND_MAX_BYTES = 5 * 1024 * 1024;
 
 export default {
 	async fetch(request: Request, rawEnv: CloudflareEnv, ctx: ExecutionContext) {
@@ -127,7 +129,7 @@ export default {
 				return;
 			}
 			const raw = await new Response(message.raw).arrayBuffer();
-			const attachmentLimitReason = await inboundAttachmentLimitReasonFromRaw(raw);
+			const { parsed, rejectReason: attachmentLimitReason } = await parseAndCheckInboundAttachments(raw);
 			if (attachmentLimitReason) {
 				message.setReject(attachmentLimitReason);
 				return;
@@ -154,6 +156,26 @@ export default {
 				rawR2Key,
 				headers: headerMap,
 			};
+			// Fast-path: deliver normal-sized mail inline without waiting on the queue batch or
+			// re-reading R2 / re-parsing MIME. Any failure falls back to INBOUND_QUEUE so retries
+			// and schema-migration backoff keep working without losing mail.
+			if (decision && decision.action !== "report" && decision.mailbox && parsed && raw.byteLength <= INLINE_INBOUND_MAX_BYTES) {
+				try {
+					await processInboundMessage(env, payload, {
+						prefetchedRaw: raw,
+						prefetchedParsed: parsed,
+						preResolvedDecision: decision,
+						waitUntil: (promise) => ctx.waitUntil(promise),
+					});
+					return;
+				} catch (inlineErr) {
+					console.warn("Inline inbound processing failed; falling back to queue", {
+						rawR2Key,
+						recipient: message.to,
+						error: inlineErr,
+					});
+				}
+			}
 			await env.INBOUND_QUEUE.send(payload);
 		} catch (err) {
 			console.error("Inbound enqueue failed", err);

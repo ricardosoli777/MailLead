@@ -51,9 +51,16 @@ export function useMessageCounts(mailboxId?: string | null, enabled = true) {
 			}
 		}
 
-		function scheduleCountsLoad(fresh = false) {
+		function scheduleCountsLoad(fresh = false, immediate = false) {
 			if (document.visibilityState !== "visible") return;
-			if (refreshTimer) window.clearTimeout(refreshTimer);
+			if (refreshTimer) {
+				window.clearTimeout(refreshTimer);
+				refreshTimer = null;
+			}
+			if (immediate) {
+				void loadCounts(false, false, fresh).catch(() => undefined);
+				return;
+			}
 			refreshTimer = window.setTimeout(() => {
 				refreshTimer = null;
 				// The cache was cleared above, so hooks refreshing for the same change share one request.
@@ -71,9 +78,9 @@ export function useMessageCounts(mailboxId?: string | null, enabled = true) {
 		const unregisterRefresh = registerMessageRefresh(() => loadCounts(false, false, true));
 		function onMessagesChanged(event: Event) {
 			if (hasPending()) return;
-			const fresh = !!(event as CustomEvent<{ realtime?: boolean }> | undefined)?.detail?.realtime;
+			const detail = (event as CustomEvent<{ realtime?: boolean; immediate?: boolean }> | undefined)?.detail;
 			clearMessageCountsCache();
-			scheduleCountsLoad(fresh);
+			scheduleCountsLoad(!!detail?.realtime, !!detail?.immediate);
 		}
 		function onMessageCountsDelta(event: Event) {
 			const detail = (event as CustomEvent<MessageCountsDelta>).detail;

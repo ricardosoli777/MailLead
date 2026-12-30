@@ -5,7 +5,7 @@ import { cachedLookup } from "../lookup-cache";
 import type { SpamIntelligenceConfig, SpamIntelligenceInput, SpamIntelligenceProvider, SpamSignal } from "../types";
 import { SPAM_WEIGHTS } from "../weights";
 
-const LOOKUP_TIMEOUT_MS = 1500;
+const LOOKUP_TIMEOUT_MS = 800;
 const MAX_LINK_DOMAINS = 5;
 const MAX_AGE_LINK_DOMAINS = 3;
 const DAY = 24 * 60 * 60;

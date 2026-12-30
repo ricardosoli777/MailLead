@@ -92,7 +92,7 @@ export function useMessagePolling(): MessageRealtimeState {
 			if (!event) return;
 			const countsDelta = countsDeltaForNewMessage(event);
 			if (countsDelta) window.dispatchEvent(new CustomEvent("mailflare:message-counts-delta", { detail: countsDelta }));
-			dispatchMessagesChanged();
+			dispatchMessagesChanged({ immediate: true });
 			setNotification(event);
 			if (fromSocket) {
 				void showBrowserNewMessageNotification(event);
