@@ -2,7 +2,7 @@
  * Sending through the owner's own Evolution Go server. Only the token of one instance is used, and
  * only to ask its status and to send: nothing here creates, connects or changes an instance.
  */
-export const WHATSAPP_SERVER_URL = "https://go.klead.com.br";
+export const WHATSAPP_SERVER_URL = "https://evolution.imobos.win";
 
 export type WhatsAppConfig = { url: string; token: string };
 

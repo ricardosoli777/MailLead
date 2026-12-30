@@ -13,7 +13,7 @@ after(() => rmSync(outDir, { recursive: true, force: true }));
 await build({ entryPoints: [join(root, "src/lib/marketing/whatsapp.ts")], outfile: join(outDir, "whatsapp.mjs"), bundle: true, platform: "node", format: "esm", target: "node22", logLevel: "silent" });
 const wa = await import(pathToFileURL(join(outDir, "whatsapp.mjs")).href);
 
-const config = { url: "https://go.klead.com.br", token: "token-da-instancia" };
+const config = { url: "https://evolution.imobos.win", token: "token-da-instancia" };
 
 function server(status = 200, body = { message: "success" }) {
 	const calls = [];

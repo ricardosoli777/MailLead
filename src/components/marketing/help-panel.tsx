@@ -80,7 +80,7 @@ const TOPICS: Topic[] = [
 	{
 		title: "WhatsApp no funil",
 		steps: [
-			"Em WhatsApp, salve o token da instância no servidor fixo https://go.klead.com.br e envie um teste.",
+			"Em WhatsApp, salve o token da instância no servidor fixo https://evolution.imobos.win e envie um teste.",
 			"Em Captura, ligue \"Pedir WhatsApp\" no formulário e salve. Se já colou o código no site, copie de novo.",
 			"Em Funis, adicione o bloco \"WhatsApp\". Nele há um campo de texto (com variáveis como {{nome}}) e um de áudio: preencha um ou os dois.",
 			"Salve e ative o funil. Depois clique em Testar, dentro do funil, e cadastre-se com os seus dados.",
