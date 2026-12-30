@@ -26,7 +26,7 @@ await build({
 });
 
 const { runWithD1Session, getD1Session } = await import(pathToFileURL(join(outDir, "context.mjs")).href);
-const { D1_SESSION_COOKIE, shouldUseD1Session, d1SessionBookmark, withD1ReadSession, withD1BookmarkCookie } = await import(
+const { D1_SESSION_COOKIE, D1_FRESH_READ_HEADER, shouldUseD1Session, d1SessionBookmark, withD1ReadSession, withD1BookmarkCookie } = await import(
 	pathToFileURL(join(outDir, "utils.mjs")).href
 );
 
@@ -177,6 +177,21 @@ test("a mutation without a bookmark starts the session on the primary", () => {
 	const { db } = fakeD1();
 	withD1ReadSession({ DB: db }, new Request("https://mail.example.com/api/send", { method: "POST" }));
 	assert.deepEqual(db.withSessionArgs, ["first-primary"]);
+});
+
+test("a fresh read request bypasses a stale bookmark cookie, reads the primary, and advances the cookie", () => {
+	const { db, session } = fakeD1("bm-primary-head");
+	const request = new Request("https://mail.example.com/api/messages", {
+		headers: {
+			cookie: `${D1_SESSION_COOKIE}=bm-stale`,
+			[D1_FRESH_READ_HEADER]: "1",
+		},
+	});
+	const result = withD1ReadSession({ DB: db }, request);
+	assert.ok(result);
+	assert.deepEqual(db.withSessionArgs, ["first-primary"]);
+	const response = withD1BookmarkCookie(request, new Response("ok"), session);
+	assert.match(response.headers.get("set-cookie") ?? "", /mf-d1-bm=bm-primary-head/);
 });
 
 test("sign-in, setup and public write endpoints never use a replica session", () => {

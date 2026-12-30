@@ -57,6 +57,18 @@ export async function upsertContactFromAddress(env: CloudflareEnv, input: Contac
 	return created ?? null;
 }
 
+/** Best-effort avatar import run after inbound mail is stored and announced, so slow Gravatar lookups never delay delivery. */
+export async function populateContactAvatarIfMissing(
+	env: CloudflareEnv,
+	userId: string,
+	contactId: string,
+	email: string,
+): Promise<void> {
+	const avatarKey = await importGravatarAvatar(env, userId, email);
+	if (!avatarKey) return;
+	await getDb(env).update(contacts).set({ avatarKey }).where(eq(contacts.id, contactId));
+}
+
 const MAX_AVATAR_LOOKUPS = 20;
 
 export async function upsertContactsFromAddresses(

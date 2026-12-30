@@ -238,7 +238,9 @@ export function clearMessageClientState() {
 	clearMembershipState();
 }
 
-export async function fetchMessageCounts(mailboxId?: string | null, force = false): Promise<MessageCounts | undefined> {
+const FRESH_READ_INIT: RequestInit = { headers: { "X-Mailflare-Fresh": "1" } };
+
+export async function fetchMessageCounts(mailboxId?: string | null, force = false, fresh = false): Promise<MessageCounts | undefined> {
 	const key = mailboxId ?? "all";
 	if (!force && messageCountsCache.has(key)) return messageCountsCache.get(key);
 	if (!force && messageCountsRequests.has(key)) return messageCountsRequests.get(key);
@@ -249,7 +251,7 @@ export async function fetchMessageCounts(mailboxId?: string | null, force = fals
 		const params = new URLSearchParams();
 		if (mailboxId) params.set("mailboxId", mailboxId);
 		const query = params.toString();
-		const res = await authFetch(`/api/messages/counts${query ? `?${query}` : ""}`);
+		const res = await authFetch(`/api/messages/counts${query ? `?${query}` : ""}`, fresh ? FRESH_READ_INIT : undefined);
 		if (!res.ok) throw new Error(`Message counts request failed (${res.status})`);
 		const data = (await res.json()) as { counts?: MessageCounts };
 		const counts = data.counts;
@@ -278,14 +280,14 @@ export function peekMessageList(params: URLSearchParams): MessageListResponse | 
 	return applyMembershipToList(applyPendingToMessageList(response), key);
 }
 
-export async function fetchMessageList(params: URLSearchParams, force = false): Promise<MessageListResponse> {
+export async function fetchMessageList(params: URLSearchParams, force = false, fresh = false): Promise<MessageListResponse> {
 	const key = params.toString();
 	if (!force && messageListCache.has(key)) {
 		return applyMembershipToList(applyPendingToMessageList(messageListCache.get(key) ?? {}), key);
 	}
 	if (!force && messageListRequests.has(key)) return messageListRequests.get(key) ?? {};
 	const requestGeneration = messageCacheGeneration;
-	const request = authFetch(`/api/messages?${key}`)
+	const request = authFetch(`/api/messages?${key}`, fresh ? FRESH_READ_INIT : undefined)
 		.then(async (res) => {
 			// An error body is not a message list; do not cache it or paint it as an empty folder.
 			if (!res.ok) {

@@ -23,19 +23,21 @@ export function useMessageThread(messageId: string, threadId: string | null | un
 		let cancelled = false;
 		let refreshTimer: number | null = null;
 		let loadVersion = 0;
-		async function load() {
+		async function load(fresh = false) {
 			const version = ++loadVersion;
-			const cached = getCachedMessageThread(messageId);
-			if (cached) {
-				if (!cancelled) {
-					setMessages(cached);
-					setLoading(false);
+			if (!fresh) {
+				const cached = getCachedMessageThread(messageId);
+				if (cached) {
+					if (!cancelled) {
+						setMessages(cached);
+						setLoading(false);
+					}
+					return;
 				}
-				return;
 			}
 			setLoading(true);
 			try {
-				const next = await fetchMessageThread(messageId);
+				const next = await fetchMessageThread(messageId, fresh);
 				if (!cancelled && version === loadVersion) setMessages(applyPendingToMessages(next));
 			} catch (error) {
 				// A newer load is queued; keep the conversation on screen.
@@ -69,12 +71,13 @@ export function useMessageThread(messageId: string, threadId: string | null | un
 				};
 			})));
 		}
-		function scheduleLoad() {
+		function scheduleLoad(event: Event) {
 			if (document.visibilityState !== "visible") return;
+			const fresh = !!(event as CustomEvent<{ realtime?: boolean }> | undefined)?.detail?.realtime;
 			if (refreshTimer) window.clearTimeout(refreshTimer);
 			refreshTimer = window.setTimeout(() => {
 				refreshTimer = null;
-				void load();
+				void load(fresh);
 			}, 150);
 		}
 		const unsubscribePending = subscribePendingOverlay(() => {

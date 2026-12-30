@@ -25,6 +25,11 @@ export async function intakeIncomingMail(env: CloudflareEnv, input: IntakeInput,
 		await actions.reject?.(reason);
 		return { action: "reject", reason };
 	}
+	if (decision?.action === "unmatched") {
+		const reason = "Mailbox unavailable";
+		await actions.reject?.(reason);
+		return { action: "reject", reason };
+	}
 
 	let forwardedTo: string | null = null;
 	if (decision?.action === "forward" && decision.forwardTo) {

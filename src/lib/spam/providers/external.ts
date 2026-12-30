@@ -5,7 +5,7 @@ import { cachedLookup } from "../lookup-cache";
 import type { SpamIntelligenceConfig, SpamIntelligenceInput, SpamIntelligenceProvider, SpamSignal } from "../types";
 import { SPAM_WEIGHTS } from "../weights";
 
-const LOOKUP_TIMEOUT_MS = 2500;
+const LOOKUP_TIMEOUT_MS = 1500;
 const MAX_LINK_DOMAINS = 5;
 const MAX_AGE_LINK_DOMAINS = 3;
 const DAY = 24 * 60 * 60;
@@ -14,8 +14,9 @@ const MAX_REDIRECTS = 3;
 /** Follows redirects by hand so every hop must stay on a public https host. */
 async function fetchPublic(fetcher: typeof fetch, url: string, init: RequestInit): Promise<Response> {
 	let current = url;
+	const signal = init.signal ?? AbortSignal.timeout(LOOKUP_TIMEOUT_MS);
 	for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-		const response = await fetcher(current, { ...init, redirect: "manual" });
+		const response = await fetcher(current, { ...init, signal, redirect: "manual" });
 		if (response.status < 300 || response.status >= 400) return response;
 		const location = response.headers.get("location");
 		if (!location) return response;

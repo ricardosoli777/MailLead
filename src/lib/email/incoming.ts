@@ -3,8 +3,11 @@ import { recordRuleMatch, resolveInboundAddress, type RoutingDecision } from "@/
 import { matchReportAddress } from "@/lib/deliverability/report-address";
 import { forwardedMarker, MAILFLARE_FORWARDED_HEADER } from "@/lib/email/account-forwarding";
 
-/** A routing decision, or `report`: DMARC report mail, which only the report queue consumer may touch. */
-export type IncomingDecision = RoutingDecision | { action: "report" };
+/**
+ * A routing decision, `report` (DMARC/TLS-RPT report mail), or `unmatched`
+ * (the lookup succeeded and found no matching mailbox, alias, or catch-all rule).
+ */
+export type IncomingDecision = RoutingDecision | { action: "report" } | { action: "unmatched" };
 
 /**
  * Resolves the routing decision for a live inbound message. Used by the Worker `email`
@@ -29,7 +32,8 @@ export async function resolveIncomingMail(
 			// mailbox rule, so two inboxes forwarding to each other cannot loop.
 			mailboxForwards: headers?.alreadyForwarded ? undefined : { subject: headers?.subject, from: headers?.from },
 		});
-		if (decision?.ruleId) {
+		if (!decision) return { action: "unmatched" };
+		if (decision.ruleId) {
 			await recordRuleMatch(db, decision.ruleId).catch(() => undefined);
 		}
 		return decision;

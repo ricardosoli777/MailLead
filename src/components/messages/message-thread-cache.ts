@@ -59,14 +59,18 @@ export function getCachedMessageThread(messageId: string | null | undefined): Th
 	return applyPendingToMessages(cached.messages);
 }
 
-export function fetchMessageThread(messageId: string): Promise<ThreadMessage[]> {
-	const cached = getCachedMessageThread(messageId);
-	if (cached) return Promise.resolve(cached);
-	const pending = threadRequests.get(messageId);
-	if (pending) return pending;
+const FRESH_READ_INIT: RequestInit = { headers: { "X-Mailflare-Fresh": "1" } };
+
+export function fetchMessageThread(messageId: string, fresh = false): Promise<ThreadMessage[]> {
+	if (!fresh) {
+		const cached = getCachedMessageThread(messageId);
+		if (cached) return Promise.resolve(cached);
+		const pending = threadRequests.get(messageId);
+		if (pending) return pending;
+	}
 
 	const requestGeneration = generation;
-	const request = authFetch(`/api/messages/${messageId}/thread`)
+	const request = authFetch(`/api/messages/${messageId}/thread`, fresh ? FRESH_READ_INIT : undefined)
 		.then(async (response) => {
 			if (!response.ok) return [];
 			const data = await response.json() as ThreadResponse;

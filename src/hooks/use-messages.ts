@@ -226,12 +226,12 @@ export function useMessages(
 		let refreshTimer: number | null = null;
 		let requestNumber = 0;
 		const listKey = getListMembershipKey(getMessageQueryParams(folder, mailboxId, filters, folderId));
-		async function loadMessages(force = false, showLoading = false) {
+		async function loadMessages(force = false, showLoading = false, fresh = false) {
 			const currentRequest = ++requestNumber;
 			if (showLoading) setIsLoading(true);
 			try {
 				const params = getMessageQueryParams(folder, mailboxId, filters, folderId);
-				const data = await fetchMessageList(params, force);
+				const data = await fetchMessageList(params, force, fresh);
 				if (!cancelled && currentRequest === requestNumber) {
 					dispatch({
 						type: "loaded",
@@ -247,7 +247,7 @@ export function useMessages(
 		}
 
 		void loadMessages(false, !peekMessageList(getMessageQueryParams(folder, mailboxId, filters, folderId))).catch(() => undefined);
-		const unregisterRefresh = registerMessageRefresh(() => loadMessages());
+		const unregisterRefresh = registerMessageRefresh(() => loadMessages(true, false, true));
 		function patchReadState(event: Event) {
 			const detail = (event as CustomEvent<{
 				kind?: string;
@@ -351,8 +351,9 @@ export function useMessages(
 			dispatch({ type: "restored", rows });
 		}
 		function onMessagesChanged(event: Event) {
-			const detail = (event as CustomEvent<{ kind?: string }>).detail;
+			const detail = (event as CustomEvent<{ kind?: string; realtime?: boolean }>).detail;
 			const readOnly = detail?.kind === "read";
+			const fresh = !!detail?.realtime;
 			// A read patch can overtake a list request that started before it.
 			requestNumber += 1;
 			if (!readOnly) {
@@ -363,7 +364,7 @@ export function useMessages(
 			if (refreshTimer) window.clearTimeout(refreshTimer);
 			refreshTimer = window.setTimeout(() => {
 				refreshTimer = null;
-				void loadMessages(true).catch(() => undefined);
+				void loadMessages(true, false, fresh).catch(() => undefined);
 			}, REFRESH_DEBOUNCE_MS);
 		}
 		const unsubscribePending = subscribePendingOverlay(() => {

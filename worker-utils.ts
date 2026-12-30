@@ -41,6 +41,17 @@ export function isImportJobMessage(payload: unknown): payload is ImportJobMessag
  */
 export const D1_SESSION_COOKIE = "mf-d1-bm";
 
+/**
+ * Request header asking for a fresh primary-anchored D1 session on a read request (e.g.
+ * right after a WebSocket inbound-mail notification or manual refresh), bypassing any
+ * lagging read replica and advancing the client's bookmark cookie to the primary's head.
+ */
+export const D1_FRESH_READ_HEADER = "x-mailflare-fresh";
+
+export function isFreshReadRequest(request: Request): boolean {
+	return request.headers.get(D1_FRESH_READ_HEADER) === "1";
+}
+
 /** The bookmark the client's last response left on it, if any. */
 export function d1SessionBookmark(request: Request): string | undefined {
 	const cookie = request.headers.get("cookie");
@@ -78,9 +89,12 @@ export function withD1ReadSession(env: CloudflareEnv, request: Request): D1ReadS
 	if (getDatabaseConfig(env).driver !== "d1") return null;
 	const database = env.DB;
 	if (!database || typeof database.withSession !== "function") return null;
-	// A mutation without a bookmark starts on the primary; reads may start anywhere.
-	const fallback = isReadRequest(request) ? "first-unconstrained" : "first-primary";
-	const session = database.withSession(d1SessionBookmark(request) ?? fallback);
+	// A mutation without a bookmark, or an explicit fresh read (triggered by a realtime
+	// inbound-mail event or manual refresh), starts on the primary so writes from queues
+	// or other devices are visible immediately instead of hitting a lagging replica.
+	const freshRead = isFreshReadRequest(request);
+	const fallback = !freshRead && isReadRequest(request) ? "first-unconstrained" : "first-primary";
+	const session = database.withSession((freshRead ? undefined : d1SessionBookmark(request)) ?? fallback);
 	// `DB_PRIMARY` keeps the raw primary binding reachable: authentication reads must not
 	// accept a lagging replica's copy of sessions/users (a session revoked on another
 	// device, or a freshly disabled account, has no bookmark covering it).
@@ -115,7 +129,7 @@ export function shouldUseD1Session(request: Request): boolean {
  * primary, so whichever lands last stays consistent.
  */
 export function withD1BookmarkCookie(request: Request, response: Response, session: D1ReadSession["session"] | null | undefined): Response {
-	if ((request.method === "GET" || request.method === "HEAD") && d1SessionBookmark(request)) return response;
+	if ((request.method === "GET" || request.method === "HEAD") && d1SessionBookmark(request) && !isFreshReadRequest(request)) return response;
 	const bookmark = typeof session?.getBookmark === "function" ? session.getBookmark() : null;
 	if (!bookmark) return response;
 	const copy = new Response(response.body, response);

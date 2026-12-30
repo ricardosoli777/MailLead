@@ -122,6 +122,10 @@ export default {
 				message.setReject(decision.rejectReason ?? "Message rejected by routing rule");
 				return;
 			}
+			if (decision?.action === "unmatched") {
+				message.setReject("550 5.1.1 Mailbox unavailable");
+				return;
+			}
 			const raw = await new Response(message.raw).arrayBuffer();
 			const attachmentLimitReason = await inboundAttachmentLimitReasonFromRaw(raw);
 			if (attachmentLimitReason) {

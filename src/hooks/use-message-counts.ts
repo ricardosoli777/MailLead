@@ -38,11 +38,11 @@ export function useMessageCounts(mailboxId?: string | null, enabled = true) {
 		let requestNumber = 0;
 		const hasPending = () => hasPendingOverlay() || hasMembershipOverlay();
 
-		async function loadCounts(force = false, showLoading = true) {
+		async function loadCounts(force = false, showLoading = true, fresh = false) {
 			const currentRequest = ++requestNumber;
 			if (showLoading) setIsLoading(true);
 			try {
-				const nextCounts = await fetchMessageCounts(mailboxId, force);
+				const nextCounts = await fetchMessageCounts(mailboxId, force, fresh);
 				if (!cancelled && currentRequest === requestNumber && !hasPending()) {
 					setCounts(nextCounts ?? emptyCounts);
 				}
@@ -51,13 +51,13 @@ export function useMessageCounts(mailboxId?: string | null, enabled = true) {
 			}
 		}
 
-		function scheduleCountsLoad() {
+		function scheduleCountsLoad(fresh = false) {
 			if (document.visibilityState !== "visible") return;
 			if (refreshTimer) window.clearTimeout(refreshTimer);
 			refreshTimer = window.setTimeout(() => {
 				refreshTimer = null;
 				// The cache was cleared above, so hooks refreshing for the same change share one request.
-				void loadCounts().catch(() => undefined);
+				void loadCounts(false, false, fresh).catch(() => undefined);
 			}, REFRESH_DEBOUNCE_MS);
 		}
 
@@ -68,11 +68,12 @@ export function useMessageCounts(mailboxId?: string | null, enabled = true) {
 		} else {
 			void loadCounts().catch(() => undefined);
 		}
-		const unregisterRefresh = registerMessageRefresh(() => loadCounts(false, false));
-		function onMessagesChanged() {
+		const unregisterRefresh = registerMessageRefresh(() => loadCounts(false, false, true));
+		function onMessagesChanged(event: Event) {
 			if (hasPending()) return;
+			const fresh = !!(event as CustomEvent<{ realtime?: boolean }> | undefined)?.detail?.realtime;
 			clearMessageCountsCache();
-			scheduleCountsLoad();
+			scheduleCountsLoad(fresh);
 		}
 		function onMessageCountsDelta(event: Event) {
 			const detail = (event as CustomEvent<MessageCountsDelta>).detail;

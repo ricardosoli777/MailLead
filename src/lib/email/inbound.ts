@@ -9,7 +9,7 @@ import { readTrustedDmarcResult } from "@/lib/spam/analyzers/authentication";
 import { boundParsedEmail } from "@/lib/email/inbound-limits";
 import { resolveInboundAddress, resolveInboxRuleDestination } from "@/lib/email/routing";
 import { dispatchWebhooks } from "@/lib/email/webhooks";
-import { getMessageContactNames, upsertContactFromAddress } from "@/lib/contacts/service";
+import { getMessageContactNames, populateContactAvatarIfMissing, upsertContactFromAddress } from "@/lib/contacts/service";
 import { getEmailAddress } from "@/lib/email/address";
 import { sendMailboxAutoReply } from "@/lib/email/auto-reply";
 import { isOthersDraft } from "@/lib/email/draft-access";
@@ -174,12 +174,12 @@ export async function processInboundMessage(
 		: destination.status;
 	const folderId = status === "spam" ? null : destination.folderId;
 	// A contact the database cannot hold (e.g. an over-long address) must not lose the mail.
+	// Defer Gravatar fetches until after storage and realtime notification so new senders arrive immediately.
 	const contact = await upsertContactFromAddress(env, {
 		userId: decision.mailbox.userId,
 		address: fromAddr,
 		source: "inbound",
-		// Spam senders are strangers at best; do not announce them to Gravatar.
-		lookupAvatar: status !== "spam" && status !== "trash",
+		lookupAvatar: false,
 	}).catch((error) => {
 		console.error(`Contact upsert failed for ${messageId}`, error);
 		return null;
@@ -307,6 +307,12 @@ export async function processInboundMessage(
 			subject: parsed.subject,
 			category,
 		}), { silent: isSilentPromotion(category, mode) });
+	}
+	// Spam senders are strangers at best; only fetch Gravatar for legitimate mail after the user has been notified.
+	if (status !== "spam" && status !== "trash" && contact && !contact.avatarKey) {
+		await populateContactAvatarIfMissing(env, decision.mailbox.userId, contact.id, contact.email).catch((error) => {
+			console.error(`Contact avatar lookup failed for ${messageId}`, error);
+		});
 	}
 	// Spam and blocked mail carry an unauthenticated From; consumers acting on it would be fooled.
 	if (status !== "spam" && status !== "trash") {
